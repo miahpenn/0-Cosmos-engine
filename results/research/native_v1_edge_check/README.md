@@ -59,3 +59,17 @@ Background-state dependence (Lumen²'s note): the matched-trace growth is a prop
 not grid-converged there.
 
 Files: `mode_check.py`, `mode_check_results.json` (SHA256 7561215b581238799907ca625c0b4daa3be6a931ae7b99d1d2a18ff998c0f472).
+
+## Readback: R2 smooth low modes (`readback_low_modes.py`, stored spectra only)
+
+Criteria B1 to B3 were committed in f6ad7f9 before reading. Only the N8 and N16 spectra (eigenvalues) are stored, so there is no N32 point.
+The per-node energy of the slowest mode (Lumen²'s item a) needs node positions or mass weights, which are not stored, so it was not done.
+
+| State | Lowest-|Im| R2 root, N8 | N16 | Change | B2 | In Lumen²'s band [-1, -0.1] |
+|---|---|---|---|---|---|
+| A12 compatible | -2.857 (real) | -2.854 (real) | 0.1% | CONVERGING | no, more damped |
+| Homogeneous V1 | -6.04 + 0.90i | -7.04 + 0.96i | 17% | CONVERGING (two-point) | no, more damped |
+
+Next roots on A12 (both grids): -2.48 + 3.22i, unchanged, and a real root that moves from -14.2 to -21.2 (not converged).
+Reading: the smooth low modes are well damped and do not shrink with refinement. They are 3 to 7 times more strongly damped than
+Lumen²'s band. On the homogeneous state the 17% change is inside the 20% criterion but is a two-grid reading only.
