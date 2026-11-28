@@ -1,0 +1,17 @@
+# Native V1 I2a — initial-only adapter review candidate
+
+Baseline I1 accepted at bc90662f82114fbfb70d7b153db11d7a68a8bc03: 5/5 hosted workflows, full regression 1228 passed, 2 skipped, 2 xfailed; Ricci diagnostic completed (run 46184350145). The existing owner-authorized I1 blob is unchanged. This is a draft research candidate, not a ProductionKernel or admission.
+
+## Scope
+
+The only evaluation entry point is evaluate_initial at accepted tick 0, N8/N16, stride 1/2, R=1. stage_half_tick calculates schedule positions only, never executes future stages. The engine owns source/reference binding, fresh private assembly, path ownership and detached output. Frozen guards.attempt remains the single implementation of physical guard ordering, same-incoming CMC solve, explicit reference-incoming flux, second-refresh diagnostic and attempt record. No alternative boundary, no fallback, no stage update, no temporal advancement or acceptance. Interface rejection precedes the attempt; once attempted, a failure retains the original row and failed binding status. Existing directory is rejected, no overwrite. The binding metadata is separate from the frozen record. It is not I4 restart persistence, a security sandbox, a claim of live imported-code integrity, or cross-platform equivalence. Runtime checks pin disk bytes and versions/thread environment variables; CI records actual CPU and BLAS provenance. The reference has no interpolation or fresh reference integration path.
+
+## Local evidence
+
+Rechecked in the isolated source package, Python 3.13.5 / NumPy 2.3.5 / SciPy 1.17.0 / pytest 9.0.2, OPENBLAS_NUM_THREADS=OMP_NUM_THREADS=1, V1_FROZEN_REPLAY=1: 12 passed in 13.56 s. Four initial records compared exactly to the formal checkpoint (all JSON values, same-incoming CMC difference 0, scalar flux [0,0,0]); four invalid homogeneous-departure attempts stopped and preserved their failed records; all 17 archived reference samples exactly match. The unit tests compare to the static N8/N16 records with only kind renamed from dry_initial to initial; separate local readback compared the four actual formal initial records without renaming. No advances or reference solves. This is not a full repository test of the new head.
+
+Reference provenance: frozen checkpoint SHA256 d83c71a7a4d9b50a65b4682af9f906145370ec35decb4f335afefe991eba446c; nested formal/V1_formal_research_results.zip, results/reference.json, original uncompressed SHA256 ff57708dc1e6b10b577ea225dcc35d10824105f63119ab3db46afbd70a5c15d3. Stored losslessly as reference.json.gz (Git 2a46d1922d207aaab542ba546c4d1c362923a9ee; SHA256 6603237f83d77aff977a6b58c9713184f6ced3b8e96015e0c72508125742f04a). Both reference solutions, tolerances and 17 scheduled times retained. No new physical claims.
+
+Tested adapter Git e927da861343eedff28294cafd181790bf84b63d, SHA256 f86a61000326f71f576b594ab1c95d6b3b35d2abdff953df6edea4e6ba59eee6. Tests Git c264a47de6e930d367c74f2ba7c8c9f23a18c845, SHA256 f642c9d9e397100cdc1fb004bcd91c202906c1afecdd82addc375516cafa1338.
+
+Pinned CI extended to run the same adapter tests; outside pinned replay the eight initial evaluation tests skip intentionally, not passes. Independent review and hosted checks required. Historical Ricci must fail closed on the new adapter until separately authorized; the I1 authorization does not extend to it. I2b stage evaluation and I3 composition remain unimplemented. Track B port choice deferred. No A8, frozen mathematical package, production dispatch, numerical thresholds, or scientific admission change.

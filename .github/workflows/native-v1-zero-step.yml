@@ -8,6 +8,8 @@ on:
       - 'results/research/native_v1_static_consolidation/**'
       - '.github/workflows/native-v1-zero-step.yml'
       - 'tests/test_native_v1_contract.py'
+      - 'tests/test_native_v1_adapter.py'
+      - 'results/research/native_v1_i2a/**'
       - 'vendor/**'
       - '.gitmodules'
       - 'requirements.txt'
@@ -100,6 +102,10 @@ jobs:
         env:
           V1_FROZEN_REPLAY: '1'
         run: python -m pytest -q tests/test_native_v1_contract.py --basetemp=/tmp/v1-replay/state-contract
+      - name: Test initial-only spatial adapter and archived reference binding
+        env:
+          V1_FROZEN_REPLAY: '1'
+        run: python -m pytest -q tests/test_native_v1_adapter.py --basetemp=/tmp/v1-replay/initial-adapter
       - name: Preserve attempted records and runtime provenance
         if: always()
         uses: actions/upload-artifact@v4
