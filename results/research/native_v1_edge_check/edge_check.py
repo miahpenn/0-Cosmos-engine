@@ -58,7 +58,8 @@ def matrices(n, fixture):
     T = np.linalg.solve(np.linalg.cholesky(M), np.eye(A.n))
     chk = dict(port=abs(np.linalg.norm(T @ np.outer(e, factor * d) @ T.T, 2) - info['boundary_mass_norm']),
                stiff=abs(np.linalg.norm(T @ K @ T.T, 2) - info['stiffness_mass_norm']))
-    return dict(A=A, M=M, Aal=Aal, K=K, e=e, d=d, factor=factor, sR=float(np.sqrt(sR2[0])), Rad=float(np.sqrt(A.Y)), chk=chk)
+    return dict(A=A, M=M, Aal=Aal, K=K, e=e, d=d, factor=factor, sR=float(np.sqrt(sR2[0])), Rad=float(np.sqrt(A.Y)), chk=chk,
+                geom=(r, wr, y, J), Bq=B)
 
 
 def first_order(m, closure):
