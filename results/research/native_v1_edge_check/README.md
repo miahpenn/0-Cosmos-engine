@@ -28,3 +28,34 @@ So the +6.06 mode Audits reported belongs to the inhomogeneous A12 fixture; on V
 Scope: frozen principal scalar subsystem only (no local source, geometry or lapse perturbation, no coupled stability claim). R1 and R2 are not selected for the engine here.
 
 Files: `edge_check.py` (run from repo root), `edge_check_results.json` (full spectra).
+
+## Follow-up: shape of the least-damped R2 mode, and N32 (`mode_check.py`)
+
+Asked by Lumen² after R2's margin shrank from N8 to N16. Criteria Q1 to Q3 were committed in 254971b before any eigenvector was read.
+
+Q1: N32 needs the engine's quadrature branch (`moments.json` has exact tables for N8 and N16 only), switched on from the script.
+That branch reproduces the exact branch at N8 and N16 for matched, R1 and R2 on both states, so N32 is admitted. PASS.
+
+| State, grid | Matched | R1 | R2 | R2 least-damped mode |
+|---|---|---|---|---|
+| A12 compatible, N8 | +2.4616 | +1.2e-14 | -0.1079 | GRID, S 6, G 0.997, Ed 0.019 |
+| A12 compatible, N16 | +2.4919 | +3.5e-14 | -6.14e-3 | GRID, S 14, G 1.000, Ed 0.003 |
+| A12 compatible, N32 | +2.5116 (second-order +6.3084) | +3.3e-14 | -4.30e-5 | GRID, S 30, G 1.000, Ed 0.000 |
+| Homogeneous V1, N8 | +0.1434 | +3.7e-14 | -0.1077 | GRID, S 6, G 0.997, Ed 0.018 |
+| Homogeneous V1, N16 | +0.1410 | -2.3e-14 | -5.14e-3 | GRID, S 14, G 1.000, Ed 0.002 |
+| Homogeneous V1, N32 | +0.1927 | -3.8e-14 | -1.69e-5 | GRID, S 30, G 1.000, Ed 0.000 |
+
+S = sign changes of the node values, G = share of energy in the upper half of the stiffness spectrum, Ed = share of energy in r >= 0.75 R
+(a uniform profile gives 0.58 to 0.59). Its frequency is about 3 per node (24, 50, 100 at N8, N16, N32).
+
+Reading: under the predeclared criterion the least-damped R2 mode is a grid-scale sawtooth on every grid and state, and it sits at
+the centre, not the edge (at N16 its node values fall from 40 at the first node to below 0.1 by the outer nodes). The edge closure
+barely reaches it, so its damping goes to zero with refinement (ratios 18 then 143 on A12). No root crosses zero on any grid.
+This is a centre-localised, almost neutral grid mode, not evidence that the edge is near neutral. Not tested here: how fast R2
+damps the smooth low modes.
+
+Background-state dependence (Lumen²'s note): the matched-trace growth is a property of the background state, +2.46 on the A12
+'compatible' state and +0.14 on V1's homogeneous state at N8. On the homogeneous state it also rises at N32 (+0.19), so it is
+not grid-converged there.
+
+Files: `mode_check.py`, `mode_check_results.json` (SHA256 7561215b581238799907ca625c0b4daa3be6a931ae7b99d1d2a18ff998c0f472).
