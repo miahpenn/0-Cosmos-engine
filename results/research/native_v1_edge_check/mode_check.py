@@ -65,7 +65,7 @@ def shape(m, A_fixture_n):
     f = v[:n]
     # phase: maximise ||Re(e^{i th} f)||_M
     a, b = f.real, f.imag
-    th = 0.5 * np.arctan2(2 * a @ M @ b, a @ M @ a - b @ M @ b)
+    th = -0.5 * np.arctan2(2 * a @ M @ b, a @ M @ a - b @ M @ b)  # sign corrected (Aster review); was +0.5, results of c7e1fd9/b178b80 used +0.5
     fr = (np.exp(1j * th) * f).real; fr = fr / np.sqrt(fr @ M @ fr)
     if fr[np.argmax(np.abs(fr))] < 0: fr = -fr
     keep = np.abs(fr) >= 1e-6 * np.max(np.abs(fr)); s = np.sign(fr[keep]); S = int(np.sum(s[1:] != s[:-1]))
