@@ -116,3 +116,35 @@ def test_cannot_reinitialize_accepted_state():
     assert s.tick == 0
     x2, g2 = s.kernel_input()
     assert _signatures(_fields(*x2, g2)) == _signatures(_fields(*x, g))
+
+
+@pytest.mark.parametrize('n,stride', [(8, 1), (8, 2), (16, 1), (16, 2)])
+def test_run_spec_ownership(n, stride):
+    _, (S, raw, sc), z, _ = D.initial(n)
+    spec = V1RunSpec(n, stride)
+    s = V1AcceptedState(spec, stride, S, raw, sc, z)
+    exposed = s.spec
+    assert exposed == spec and exposed is not spec and exposed is not s.spec
+    x, g = s.kernel_input()
+    expected = _signatures(_fields(*x, g))
+    for held in (spec, exposed):
+        with pytest.raises(ValueError, match='already initialized'):
+            held.__init__(24-n, 3-stride)
+        # Deliberately bypass the caller's own frozen wrapper to test isolation,
+        # not to assert protection from object internals on the state itself.
+        object.__setattr__(held, 'resolution', 24-n)
+        object.__setattr__(held, 'stride', 3-stride)
+        assert s.spec == V1RunSpec(n, stride)
+        assert s.tick == stride and s.t == stride * 0.000125
+        x2, g2 = s.kernel_input()
+        assert _signatures(_fields(*x2, g2)) == expected
+    assert s.spec.geometry_shapes == {k: a.shape for k, a in s.geometry.items()}
+    assert s.spec.gauge_shape == s.packed_gauge.shape
+
+
+def test_invalid_tampered_spec_rejected_at_state_boundary():
+    _, (S, raw, sc), z, _ = D.initial(8)
+    spec = V1RunSpec(8, 1)
+    object.__setattr__(spec, 'stride', 3)
+    with pytest.raises(ValueError, match='outside frozen'):
+        V1AcceptedState(spec, 0, S, raw, sc, z)

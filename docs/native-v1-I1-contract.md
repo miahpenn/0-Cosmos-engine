@@ -52,3 +52,15 @@ Repaired locally tested blob pins:
 - tests/test_native_v1_contract.py: Git `b3be4cad8f4c96a22f4920976202075d409b95eb`, SHA256 `613fad207b5a2983ca100e0f7d48e154f20974aa46ab092ff4554bf6a1e4bf2b`.
 
 I2 may be designed separately but must preserve the frozen homogeneous boundary contract for baseline replay; no new R1/R2 port choice or integrator selection pending Track B review. Historical Ricci guard remains fail-closed pending separate exact-hash owner authorization. No production or A8 changes, Stage B held, scientific admission false.
+
+## Amendment 2 — Run-spec ownership (2026-11-28)
+
+The prior exact-head candidate `9cb1f222ff9a619da296b9a76b6edcaff70d5b25` passed four hosted checks; historical Ricci failed closed at the source-protection step. The prior source pins above are superseded for I1 review. The frozen generated dataclass initializer permitted direct reinitialization of a shared V1RunSpec; reproduced on the prior exact blob. This amendment guards explicit reinitialization, snapshots and revalidates scope before reading arrays, stores primitive resolution/stride in accepted state, and reconstructs a detached spec on every access. The constructor and property value contract remains intact; spec object identity intentionally changes. Ordinary API-level protection, not security against intentional manipulation of the accepted object's own Python internals or pickle machinery; I4 restart not implemented.
+
+Local isolated static package (24 manifest entries verified), Python 3.13.5, NumPy 2.3.5, SciPy 1.17.0, pytest 9.0.2; OPENBLAS_NUM_THREADS=OMP_NUM_THREADS=1, V1_FROZEN_REPLAY=1: 25/25 targeted tests in 13.52 s, including 5 added controls covering all 4 scopes, caller/returned spec reinit and alias isolation, and malformed spec rejection. Archived N8/N16 initial JSON exact. Frozen checkpoint SHA256 d83c71a7a4d9b50a65b4682af9f906145370ec35decb4f335afefe991eba446c verified: 26/26 manifest, 18 predecessor pins, formal120/120, locked26/26, historical95/95. Read-only archive replay 52 states, 1404 exact dtype/shape/byte comparisons, 24 continuity checks and valid endpoint ledgers. Initial readback script used sequential file indices instead of start ticks for stride 2; corrected and repeated all records. No time evolution, reference reintegration, or full-checkout regression claim.
+
+New locally tested exact pins:
+- engine/native_v1_contract.py: Git `8285e5b9bb675d81298afe32f0b3903af0610768`, SHA256 `8b38a442f71b950756a97456e75ca6c02988c16840cb602f731a4564084ddade`.
+- tests/test_native_v1_contract.py: Git `bab00245453486b9197db814380d3de0dd88db1a`, SHA256 `51c7ed6a9350ad08673b33689329df05d1718314d0a652e3567f70c658828e99`.
+
+Independent review and new exact-head hosted checks required. Historical Ricci source protection must remain fail-closed pending owner authorization of the new exact source hash. I2 design checkpoint remains paper-only; no implementation before I1 review. No frozen kernel, port, production, A8, numerical gate or scientific admission changes.

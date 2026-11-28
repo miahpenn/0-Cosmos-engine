@@ -34,16 +34,20 @@ def _view(data, shape):
     return np.frombuffer(data, dtype=np.float64).reshape(shape)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class V1RunSpec:
     resolution: int
     stride: int
 
-    def __post_init__(self):
-        _integer(self.resolution, "resolution")
-        _integer(self.stride, "stride")
-        if self.resolution not in (8, 16) or self.stride not in (1, 2):
+    def __init__(self, resolution, stride):
+        if hasattr(self, "resolution") or hasattr(self, "stride"):
+            raise ValueError("run spec is already initialized")
+        _integer(resolution, "resolution")
+        _integer(stride, "stride")
+        if resolution not in (8, 16) or stride not in (1, 2):
             raise ValueError("outside frozen homogeneous research scope")
+        object.__setattr__(self, "resolution", resolution)
+        object.__setattr__(self, "stride", stride)
 
     @property
     def radius(self):
@@ -67,7 +71,8 @@ class V1RunSpec:
 
 @dataclass(frozen=True, slots=True, eq=False, init=False)
 class V1AcceptedState:
-    spec: V1RunSpec
+    _resolution: int
+    _stride: int
     tick: int
     _geometry: tuple = field(repr=False)
     _matter: tuple = field(repr=False)
@@ -75,10 +80,12 @@ class V1AcceptedState:
     _packed_gauge: bytes = field(repr=False)
 
     def __init__(self, spec, tick, geometry, matter, scalars, packed_gauge):
-        if hasattr(self, "spec"):
+        if hasattr(self, "_resolution"):
             raise ValueError("accepted state is already initialized")
         if type(spec) is not V1RunSpec:
             raise ValueError("explicit V1RunSpec required")
+        # Snapshot and validate primitive scope before interpreting any arrays.
+        spec = V1RunSpec(spec.resolution, spec.stride)
         _integer(tick, "accepted tick")
         if not 0 <= tick <= FINAL_TICK or tick % spec.stride:
             raise ValueError("tick is not an accepted endpoint of the frozen schedule")
@@ -97,12 +104,18 @@ class V1AcceptedState:
         gauge = _bytes(packed_gauge, spec.gauge_shape, "packed gauge")
         if _view(gauge, spec.gauge_shape)[-1] != 1.0:
             raise ValueError("augmented gauge must end in one")
-        object.__setattr__(self, "spec", spec)
+        object.__setattr__(self, "_resolution", spec.resolution)
+        object.__setattr__(self, "_stride", spec.stride)
         object.__setattr__(self, "tick", tick)
         object.__setattr__(self, "_geometry", geo)
         object.__setattr__(self, "_matter", tuple(raw))
         object.__setattr__(self, "_scalars", sc)
         object.__setattr__(self, "_packed_gauge", gauge)
+
+    @property
+    def spec(self):
+        """Detached value object; the accepted state owns primitive scope."""
+        return V1RunSpec(self._resolution, self._stride)
 
     @property
     def geometry(self):
