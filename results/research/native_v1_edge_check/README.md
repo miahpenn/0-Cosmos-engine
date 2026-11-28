@@ -105,3 +105,59 @@ step is inside 20%, but |Re| keeps rising (6.0, 7.0, 8.3), so convergence there 
 in Lumen²'s band [-1, -0.1]; all are more strongly damped.
 
 Files: `rebuild_modes.py`, `rebuild_modes_results.json` (SHA256 04c78bfe175c932b28bfcf7254bafc820fcd6fba19d9de7f6a5cc737d106332a).
+
+## Corrected zero-step pass (`corrected_pass.py`), Jeremiah's go "Yes, run both" (Nov 28)
+
+Criteria C1 to C6 and both predictions were committed in 44b9621 before the run. The mode_check.py phase sign was fixed in the
+same commit (Aster's finding 1); results recorded earlier with the old sign are kept as they were.
+
+Edge factors read from the frozen fixtures (L_R = log(J_R^2 s2_R)/4, from geom): A12 compatible A = 1.0898, L_R = 0.043,
+k_R = 0.053, R_areal = 1.0439, lapse spread 2.0%. Homogeneous V1: A = 1, L_R = k_R = 0, R_areal = R = 1, constant lapse.
+
+| Check | A12 compatible N8 / N16 / N32 | Homogeneous V1 N8 / N16 / N32 |
+|---|---|---|
+| Corrected R1 max Re | +5e-14 / -4e-14 / +3e-14 | +9e-14 / -1e-15 / -3e-13 |
+| Corrected R2 max Re | -0.10881 / -6.158e-3 / -4.307e-5 | -0.10766 / -5.141e-3 / -1.688e-5 |
+| Naive R2 max Re (#615) | -0.10795 / -6.138e-3 / -4.301e-5 | same as corrected |
+| C3 identity residual, corrected | 1e-16 on all; Q max eig <= 4e-14 (PASS) | 1e-16 on all (PASS) |
+| C3 Q max eig, naive | +2.6e-6 / +9.8e-7 / +3.0e-7 | rounding |
+| C3 per-mode -2Re(lam)E = A abs(e.ft)^2, worst | 6e-14 / 6e-12 / 5e-10 | 2e-14 / 5e-12 / 9e-9 |
+| C4 naive vs corrected R2 spectra | differ 4.5% / 3.4% / 2.8% | 6e-13 / 5e-12 / 8e-11 (PASS) |
+
+So: the corrected port satisfies Lumen²'s identity E' = -A (e.ft)^2 exactly, and the naive #615 port does not on A12 (its
+energy form has a small positive direction, as Aster's commutator predicts), though its spectrum is still stable. On the
+homogeneous state the two coincide, as predicted.
+
+Slowest R2 mode with the phase fixed (C1, C2), naive / corrected essentially equal:
+
+| Grid | Sign changes | Lumped amplitude proxy, inner quarter | True energy, inner | True energy, outer | Top stiffness mode, inner energy | Edge trace power / E vs -2 Re |
+|---|---|---|---|---|---|---|
+| A12 N8 | 6 | 0.271 | 0.53 | 0.022 | 0.004 | 0.216 / 0.216 |
+| A12 N16 | 14 | 0.476 | 0.61 | 0.003 | 0.000 | 0.0123 / 0.0123 |
+| A12 N32 | 30 | 0.844 | 0.88 | 0.000 | 0.000 | 8.6e-5 / 8.6e-5 |
+| Homog N8 | 6 | 0.273 | 0.54 | 0.021 | 0.004 | 0.215 / 0.215 |
+| Homog N16 | 14 | 0.492 | 0.62 | 0.003 | 0.000 | 0.0103 / 0.0103 |
+| Homog N32 | 30 | 0.857 | 0.90 | 0.000 | 0.000 | 3.4e-5 / 3.4e-5 |
+
+The phase fix leaves the shape readings almost unchanged (the old A12 proxy was 0.274 / 0.476 / 0.844). With true modal energy
+the centre concentration is stronger, not weaker: 53%, 61%, 88% of the energy sits in the inner-quarter region, which holds about
+1.5% of the volume. ANOMALOUS on both tests, all grids, both states. Its damping is exactly its edge trace power, which falls
+because the mode has almost nothing at the edge. The boundary potential share is 2e-4 or less.
+
+C5, mass-zeroed: the frozen principal subsystem has no scalar mass term (K annihilates constants to 3e-17), so the mass-zeroed R2
+spectrum is the R2 spectrum itself. With the edge terms switched off (reference only) the low roots are a double zero (the
+constant mode) and 4.40i, 7.59i, 10.72i on A12. So the two settled A12 roots come from the edge closure: the constant mode
+becomes the real pair -2.85 and -14 / -21 / -34, and the first gradient mode 4.40i becomes -2.48 + 3.22i. With the corrected
+port they move to -2.205 / -2.203 / -2.2015 and -2.188 + 3.398i / -2.186 + 3.393i / -2.184 + 3.391i.
+
+C6, branches (nearest-neighbour tracking, R2): A12 naive -2.857, -2.854, -2.852; -2.482+3.226i, -2.478+3.221i, -2.477+3.219i;
+-2.62+6.49i, -2.65+6.54i, -2.65+6.54i. The 4th and 5th N8 roots both map to the same N16 root, so higher branches are ambiguous.
+Homogeneous: every low branch drifts (-6.04+0.90i, -7.04+0.96i, -8.32+1.03i, and similarly for the next four), so it is not converged.
+The earlier B2/B2' verdicts stay as recorded.
+
+Not done here: explicit-midpoint amplification at a declared h (Lumen²'s Amendment 1 section 3 already reproduces Aster's numbers).
+
+Record notes, not fixed: Python 3.13.18 here vs frozen 3.13.5; the PR description still cites head 6d72f8c, which differs from
+the current head.
+
+Files: `corrected_pass.py`, `corrected_pass_results.json` (SHA256 2c46f6fa6f4a50d40d395f2d45fe0816ffb9093cb3479f74377f3d2e4d7f4cc9).
