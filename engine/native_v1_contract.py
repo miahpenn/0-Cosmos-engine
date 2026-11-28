@@ -4,9 +4,8 @@ This is a formulation-specific contract, not a ProductionKernel implementation.
 The frozen native_v1 package supplies spatial mathematics. State construction
 checks representation only; it does not establish physical admissibility.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Mapping
 
 import numpy as np
 
@@ -23,12 +22,16 @@ def _integer(value, label):
         raise ValueError(f"{label}: Python integer required")
 
 
-def _array(value, shape, label):
+def _bytes(value, shape, label):
     a = np.asarray(value)
     if a.shape != shape or a.dtype != np.dtype("float64") or not np.all(np.isfinite(a)):
         raise ValueError(f"{label}: finite float64 with shape {shape} required")
-    # Backing bytes are immutable, including against setflags(write=True).
-    return np.frombuffer(a.tobytes(order="C"), dtype=np.float64).reshape(shape)
+    return a.tobytes(order="C")
+
+
+def _view(data, shape):
+    # Each access owns fresh ndarray metadata, even on its base array.
+    return np.frombuffer(data, dtype=np.float64).reshape(shape)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,40 +65,62 @@ class V1RunSpec:
         return (2*self.resolution+4,)
 
 
-@dataclass(frozen=True, slots=True, eq=False)
+@dataclass(frozen=True, slots=True, eq=False, init=False)
 class V1AcceptedState:
     spec: V1RunSpec
     tick: int
-    geometry: Mapping
-    matter: Mapping
-    scalars: tuple
-    packed_gauge: np.ndarray
+    _geometry: tuple = field(repr=False)
+    _matter: tuple = field(repr=False)
+    _scalars: tuple = field(repr=False)
+    _packed_gauge: bytes = field(repr=False)
 
-    def __post_init__(self):
-        if type(self.spec) is not V1RunSpec:
+    def __init__(self, spec, tick, geometry, matter, scalars, packed_gauge):
+        if hasattr(self, "spec"):
+            raise ValueError("accepted state is already initialized")
+        if type(spec) is not V1RunSpec:
             raise ValueError("explicit V1RunSpec required")
-        _integer(self.tick, "accepted tick")
-        if not 0 <= self.tick <= FINAL_TICK or self.tick % self.spec.stride:
+        _integer(tick, "accepted tick")
+        if not 0 <= tick <= FINAL_TICK or tick % spec.stride:
             raise ValueError("tick is not an accepted endpoint of the frozen schedule")
-        if tuple(self.geometry) != GEOMETRY_ORDER or tuple(self.matter) != SPECIES:
+        if tuple(geometry) != GEOMETRY_ORDER or tuple(matter) != SPECIES:
             raise ValueError("frozen geometry/species layout or ordering mismatch")
-        n = self.spec.resolution
-        geometry = {k: _array(self.geometry[k], shape, k) for k, shape in self.spec.geometry_shapes.items()}
-        matter = {}
+        n = spec.resolution
+        geo = tuple(_bytes(geometry[k], shape, k) for k, shape in spec.geometry_shapes.items())
+        raw = []
         for k in SPECIES:
-            if len(self.matter[k]) != 3:
+            if len(matter[k]) != 3:
                 raise ValueError(f"{k}: three raw moments required")
-            matter[k] = tuple(_array(v, (n,), f"{k}[{j}]") for j, v in enumerate(self.matter[k]))
-        if len(self.scalars) != 6:
+            raw.append(tuple(_bytes(v, (n,), f"{k}[{j}]") for j, v in enumerate(matter[k])))
+        if len(scalars) != 6:
             raise ValueError("six scalar coefficient arrays required")
-        scalars = tuple(_array(v, (n,), k) for k, v in zip(SCALAR_ORDER, self.scalars))
-        gauge = _array(self.packed_gauge, self.spec.gauge_shape, "packed gauge")
-        if gauge[-1] != 1.0:
+        sc = tuple(_bytes(v, (n,), k) for k, v in zip(SCALAR_ORDER, scalars))
+        gauge = _bytes(packed_gauge, spec.gauge_shape, "packed gauge")
+        if _view(gauge, spec.gauge_shape)[-1] != 1.0:
             raise ValueError("augmented gauge must end in one")
-        object.__setattr__(self, "geometry", MappingProxyType(geometry))
-        object.__setattr__(self, "matter", MappingProxyType(matter))
-        object.__setattr__(self, "scalars", scalars)
-        object.__setattr__(self, "packed_gauge", gauge)
+        object.__setattr__(self, "spec", spec)
+        object.__setattr__(self, "tick", tick)
+        object.__setattr__(self, "_geometry", geo)
+        object.__setattr__(self, "_matter", tuple(raw))
+        object.__setattr__(self, "_scalars", sc)
+        object.__setattr__(self, "_packed_gauge", gauge)
+
+    @property
+    def geometry(self):
+        return MappingProxyType({k: _view(data, shape) for (k, shape), data in
+                                 zip(self.spec.geometry_shapes.items(), self._geometry)})
+
+    @property
+    def matter(self):
+        return MappingProxyType({k: tuple(_view(v, (self.spec.resolution,)) for v in vs)
+                                 for k, vs in zip(SPECIES, self._matter)})
+
+    @property
+    def scalars(self):
+        return tuple(_view(v, (self.spec.resolution,)) for v in self._scalars)
+
+    @property
+    def packed_gauge(self):
+        return _view(self._packed_gauge, self.spec.gauge_shape)
 
     @property
     def t(self):

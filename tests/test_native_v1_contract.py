@@ -66,3 +66,53 @@ def test_bad_layout_and_gauge():
     ):
         with pytest.raises(ValueError):
             V1AcceptedState(spec,0,geo,mat,scal,gauge)
+
+
+def _fields(geometry, matter, scalars, gauge):
+    return [*geometry.values(), *(v for vs in matter.values() for v in vs), *scalars, gauge]
+
+
+def _signatures(values):
+    return [(a.dtype.str, a.shape, a.strides, a.tobytes(order='C')) for a in map(np.asarray, values)]
+
+
+@pytest.mark.parametrize('n', [8, 16])
+@pytest.mark.parametrize('mutation', ['shape', 'dtype', 'strides', 'base_dtype'])
+def test_public_metadata_isolation(n, mutation):
+    _, (S, raw, sc), z, _ = D.initial(n)
+    s = V1AcceptedState(V1RunSpec(n, 1), 0, S, raw, sc, z)
+    held = _fields(s.geometry, s.matter, s.scalars, s.packed_gauge)
+    other = _fields(s.geometry, s.matter, s.scalars, s.packed_gauge)
+    expected = _signatures(held)
+    x, g = s.kernel_input()
+    expected_export = _signatures(_fields(*x, g))
+    for a in held:
+        if mutation == 'shape':
+            a.shape = (1, a.size) if a.ndim else (1,)
+        elif mutation == 'dtype':
+            a.dtype = np.int64
+        elif mutation == 'strides':
+            if a.ndim:
+                a.strides = (0,) * a.ndim
+        else:
+            a.base.dtype = np.int64
+        with pytest.raises(ValueError):
+            a.setflags(write=True)
+    assert _signatures(other) == expected
+    assert _signatures(_fields(s.geometry, s.matter, s.scalars, s.packed_gauge)) == expected
+    x2, g2 = s.kernel_input()
+    assert _signatures(_fields(*x2, g2)) == expected_export
+    assert D.R.snapshot(*x2) == D.R.snapshot(*x)
+    assert all(a is not b for a, b in zip(held, other))
+    assert all(a.base is not b.base for a, b in zip(held, other))
+
+
+def test_cannot_reinitialize_accepted_state():
+    _, (S, raw, sc), z, _ = D.initial(8)
+    s = V1AcceptedState(V1RunSpec(8, 1), 0, S, raw, sc, z)
+    x, g = s.kernel_input()
+    with pytest.raises(ValueError, match='already initialized'):
+        s.__init__(s.spec, 1, S, raw, sc, z)
+    assert s.tick == 0
+    x2, g2 = s.kernel_input()
+    assert _signatures(_fields(*x2, g2)) == _signatures(_fields(*x, g))

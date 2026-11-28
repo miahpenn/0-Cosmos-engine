@@ -38,3 +38,17 @@ Local blob pins:
 - No general CFL or coupled stability claim, no inhomogeneous input or larger domains, no production or admission changes.
 
 The existing historical Ricci source guard must fail closed on this new engine path until separately reviewed and explicitly authorized by exact blob. Do not extend the prior 18-file authorization or use a wildcard. Draft PR only. A8 unchanged, Stage B held, scientific admission false.
+
+## Amendment — I1 metadata isolation repair (2026-11-28)
+
+The original candidate at `6e15f6740aa83e862032c5ea8559ae5af9c1f8df` was not accepted: read-only backing data did not prevent mutation of persistent ndarray shape, dtype and strides. Its earlier pins and evidence above are historical, not authorization for the repaired source.
+
+The repaired contract stores only private tuples of immutable bytes, with shape/order derived from the frozen run spec and float64 decoding. Each public access constructs fresh read-only array headers (including fresh base headers); kernel_input returns detached arrays and scalars. Explicit reinitialization is rejected. Public constructor signature and physical/gauge layouts are retained. This is ordinary API-level immutability, not a security barrier against deliberate Python object internals manipulation. No checkpoint serialization schema or restart support is added.
+
+Local isolated source validation (Python 3.13.5, NumPy 2.3.5, SciPy 1.17.0, pytest 9.0.2, single-thread OPENBLAS/OMP): 20/20 targeted tests with V1_FROZEN_REPLAY=1, including the original 11 and nine new metadata/reinitialization cases; both initial records exactly equal frozen JSON. Fresh verified checkpoint: 26/26 outer manifest, 18 predecessor pins, 120/120 formal, 26/26 locked, 95/95 excluded. All 52 archived state roundtrips (4 initial, 24 start, 24 endpoint), 1404 dtype/shape/byte comparisons, archived input digests/times, 24 start continuity checks and corresponding valid endpoint work ledgers pass. The first archive readback attempt used sequential file indices instead of start ticks for stride 2; corrected indexing and repeated all records successfully; no numerical evolution or reference solve. Isolated source archive, not a full repo checkout. Hosted exact-head checks and independent review pending.
+
+Repaired locally tested blob pins:
+- engine/native_v1_contract.py: Git `b2a32a25d790b5408d498ed304379b63e892473a`, SHA256 `04b73fa8b0af702d945fc8e3e131b3f30637a8b51703a08d7e8557642c8ffcd9`.
+- tests/test_native_v1_contract.py: Git `b3be4cad8f4c96a22f4920976202075d409b95eb`, SHA256 `613fad207b5a2983ca100e0f7d48e154f20974aa46ab092ff4554bf6a1e4bf2b`.
+
+I2 may be designed separately but must preserve the frozen homogeneous boundary contract for baseline replay; no new R1/R2 port choice or integrator selection pending Track B review. Historical Ricci guard remains fail-closed pending separate exact-hash owner authorization. No production or A8 changes, Stage B held, scientific admission false.
