@@ -245,7 +245,10 @@ def _git(*args: str) -> str:
 # package blobs at transfer b49cb497 are off-audit only; any drift is rejected.
 # Owner authorization 2026-11-28, PR #614: exact I1 contract only.
 # SHA256 8b38a442f71b950756a97456e75ca6c02988c16840cb602f731a4564084ddade; independently reviewed at 54467ea.
+# Owner authorization 2026-11-28, PR #614: exact reviewed I2a initial adapter only.
+# SHA256 f86a61000326f71f576b594ab1c95d6b3b35d2abdff953df6edea4e6ba59eee6; independently reviewed at 205bcb1, tests-only hardening 9337aac.
 AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
+    "engine/native_v1_adapter.py": "e927da861343eedff28294cafd181790bf84b63d",
     "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768",
     "engine/native_v1/A8_certificate.json": "db321ab97c5ce2a3862d6d4d82fc95ddf784fe39",
     "engine/native_v1/__init__.py": "e92392063b095d3943db4348a07501fc0d9d450a",
