@@ -738,7 +738,7 @@ def test_eight_node_areal_authorization_is_exact_blob():
 
 
 def test_native_v1_static_authorization_exact_blobs():
-    """Owner-authorized transfer only; both historical Ricci guards must fail closed."""
+    """Owner-authorized transfer and exact I1 contract; both guards must fail closed."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
         _drop_authorized_off_audit_paths,
@@ -746,6 +746,7 @@ def test_native_v1_static_authorization_exact_blobs():
     )
 
     expected = {
+        "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768",
         "engine/native_v1/A8_certificate.json": "db321ab97c5ce2a3862d6d4d82fc95ddf784fe39",
         "engine/native_v1/__init__.py": "e92392063b095d3943db4348a07501fc0d9d450a",
         "engine/native_v1/assembly.py": "128cc7e34a627a4eb76ce4a0250003a16332fd04",
@@ -768,10 +769,10 @@ def test_native_v1_static_authorization_exact_blobs():
     workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
                 / "tracefree-ricci-proper-radial.yml").read_text(encoding="utf-8")
     block = workflow.split("declare -A authorized_off_audit_heads=(", 1)[1].split("\n          )", 1)[0]
-    shell_pins = dict(re.findall(r'\["(engine/native_v1/[^"]+)"\]="([0-9a-f]{40})"', block))
+    shell_pins = dict(re.findall(r'\["(engine/native_v1/[^"]+|engine/native_v1_contract\.py)"\]="([0-9a-f]{40})"', block))
     assert shell_pins == expected
     assert {p: s for p, s in AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.items()
-            if p.startswith("engine/native_v1/")} == expected
+            if p.startswith("engine/native_v1/") or p == "engine/native_v1_contract.py"} == expected
     paths = sorted(expected)
     assert _drop_authorized_off_audit_paths(paths, expected.__getitem__) == []
     for path in paths:
@@ -803,3 +804,10 @@ def test_native_v1_static_authorization_exact_blobs():
     for path in paths:
         assert remaining(paths, path) == [path]
     assert remaining(paths + [extra]) == [extra]
+    contract = "engine/native_v1_contract.py"
+    for previous in ("10aefd6d18cef35fb1fb06238065829351c87534",
+                     "b2a32a25d790b5408d498ed304379b63e892473a"):
+        assert _drop_authorized_off_audit_paths([contract], lambda _: previous) == [contract]
+    sibling = "engine/native_v1_adapter.py"
+    assert _drop_authorized_off_audit_paths([sibling], lambda _: expected[contract]) == [sibling]
+    assert remaining(paths + [sibling]) == [sibling]

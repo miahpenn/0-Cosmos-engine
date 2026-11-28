@@ -243,7 +243,10 @@ def _git(*args: str) -> str:
 # imports none of them.
 # Owner authorization 2026-11-27, PR #614: the 18 exact native V1 static
 # package blobs at transfer b49cb497 are off-audit only; any drift is rejected.
+# Owner authorization 2026-11-28, PR #614: exact I1 contract only.
+# SHA256 8b38a442f71b950756a97456e75ca6c02988c16840cb602f731a4564084ddade; independently reviewed at 54467ea.
 AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
+    "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768",
     "engine/native_v1/A8_certificate.json": "db321ab97c5ce2a3862d6d4d82fc95ddf784fe39",
     "engine/native_v1/__init__.py": "e92392063b095d3943db4348a07501fc0d9d450a",
     "engine/native_v1/assembly.py": "128cc7e34a627a4eb76ce4a0250003a16332fd04",
