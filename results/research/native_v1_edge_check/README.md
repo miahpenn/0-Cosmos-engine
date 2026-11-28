@@ -73,3 +73,35 @@ The per-node energy of the slowest mode (Lumen²'s item a) needs node positions 
 Next roots on A12 (both grids): -2.48 + 3.22i, unchanged, and a real root that moves from -14.2 to -21.2 (not converged).
 Reading: the smooth low modes are well damped and do not shrink with refinement. They are 3 to 7 times more strongly damped than
 Lumen²'s band. On the homogeneous state the 17% change is inside the 20% criterion but is a two-grid reading only.
+
+## Rebuild: per-node energy of the slowest R2 mode, and N32 low modes (`rebuild_modes.py`)
+
+Criteria A1 to A3 and B2' were committed in 75f76c7 before the run. Node positions, lumped masses and full R2 spectra are now stored.
+
+| Grid | Inner-quarter energy share, slowest R2 mode | Same, top stiffness mode | Uniform | A3 |
+|---|---|---|---|---|
+| N8 | 0.274 / 0.277 | 0.005 / 0.006 | 0.015 | ANOMALOUS |
+| N16 | 0.476 / 0.492 | 0.000 / 0.000 | 0.015 | ANOMALOUS |
+| N32 | 0.844 / 0.857 | 0.000 / 0.000 | 0.016 | ANOMALOUS |
+
+(A12 compatible / homogeneous V1.) With the sqrt(y) weight the first node drops to about 0.54 of the peak, which sits at the
+third node on every grid, so part of the earlier "40 at the first node" was the weighting. The concentration itself is real: the
+inner quarter of the nodes holds about 1.5% of the lumped mass but 27%, 48% and 84% of this mode's energy, and the share grows
+with refinement. The top stiffness mode, the usual grid-scale mode, has almost none there.
+
+R2 smooth low modes, three grids:
+
+| State | N8 | N16 | N32 | B2' as written |
+|---|---|---|---|---|
+| A12 compatible, real root tracked | -2.857 | -2.854 | -2.852 | see note |
+| A12 compatible, second real root | -14.21 | -21.17 | -34.27 | grows with n |
+| A12 compatible, complex | -2.482 + 3.226i | -2.478 + 3.221i | -2.477 + 3.219i | steady |
+| Homogeneous V1 | -6.04 + 0.90i | -7.04 + 0.96i | -8.32 + 1.03i | CONVERGING (17%, 18%) |
+
+Note on A12: B1 picks the root with the smallest |Im|, and two real roots tie at Im = 0. The pick differs by grid (the -14.2 root at
+N8 here, the -2.854 root at N16), so B2' as written reads DRIFTING (80% then 0.06%). That verdict comes from the tie, not from either
+root: the -2.85 root is fixed to 0.1%, and the second real root grows roughly in proportion to n. On the homogeneous state each
+step is inside 20%, but |Re| keeps rising (6.0, 7.0, 8.3), so convergence there is not established. None of the low roots lies
+in Lumen²'s band [-1, -0.1]; all are more strongly damped.
+
+Files: `rebuild_modes.py`, `rebuild_modes_results.json` (SHA256 04c78bfe175c932b28bfcf7254bafc820fcd6fba19d9de7f6a5cc737d106332a).

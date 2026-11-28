@@ -41,13 +41,13 @@ def run():
                 slowest_R2_eigenvalue=md['eigenvalue'], slowest_mode=mode, reference_top_stiffness_mode=refr,
                 uniform_inner_quarter_share=float(lm[:q].sum() / lm.sum()),
                 A3='ANOMALOUS' if mode['inner_quarter_share'] > 2 * refr['inner_quarter_share'] else 'NOT ANOMALOUS',
-                R2_low_modes=[[z.real, z.imag] for z in low],
+                R2_low_modes=[[float(z.real), float(z.imag)] for z in low],
                 R2_spectrum=[[float(z.real), float(z.imag)] for z in sorted(sp, key=lambda v: -v.real)])
         r = [out[fx][g]['R2_low_modes'][0][0] for g in ('N8', 'N16', 'N32')]
-        steps = [abs(r[1] - r[0]) / abs(r[0]), abs(r[2] - r[1]) / abs(r[1])]
+        steps = [float(x) for x in (abs(r[1] - r[0]) / abs(r[0]), abs(r[2] - r[1]) / abs(r[1]))]
         out[fx]['B2prime'] = dict(steps=steps, verdict='CONVERGING' if max(steps) <= 0.2 else
                                   ('SHRINKING' if abs(r[2]) <= abs(r[1]) / 2 else 'DRIFTING'),
-                                  B3_in_band=[-1 <= v <= -0.1 for v in r])
+                                  B3_in_band=[bool(-1 <= v <= -0.1) for v in r])
     return out
 
 
