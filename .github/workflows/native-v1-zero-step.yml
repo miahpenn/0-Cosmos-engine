@@ -7,6 +7,7 @@ on:
       - 'engine/**'
       - 'results/research/native_v1_static_consolidation/**'
       - '.github/workflows/native-v1-zero-step.yml'
+      - 'tools/native_v1_runtime_preflight.py'
       - 'tests/test_native_v1_contract.py'
       - 'tests/test_native_v1_adapter.py'
       - 'results/research/native_v1_i2a/**'
@@ -24,6 +25,8 @@ jobs:
     env:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
+      # Qualify the tested F+CD NumPy profile. Let OpenBLAS select a supported core.
+      NPY_DISABLE_CPU_FEATURES: 'AVX512_SPR,AVX512_ICL,AVX512_CLX,AVX512_CNL,AVX512_SKX'
       PYTHONUNBUFFERED: '1'
       EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
       BASELINE: b49cb4976911747e72283ff11f876c999587f86e
@@ -58,16 +61,14 @@ jobs:
           import json
           import os
           import pathlib
-          import platform
           import traceback
-          import numpy as np
-          import scipy
+          from tools.native_v1_runtime_preflight import require_profile
+
+          out = pathlib.Path('/tmp/v1-replay')
+          require_profile('historical', report_path=out / 'runtime-preflight.json')
           from engine.native_v1 import witness as D, guards as G
 
-          assert (platform.python_version(), np.__version__, scipy.__version__) == ('3.13.5', '2.3.5', '1.17.0')
-          assert os.environ['OPENBLAS_NUM_THREADS'] == os.environ['OMP_NUM_THREADS'] == '1'
           root = pathlib.Path('results/research/native_v1_static_consolidation')
-          out = pathlib.Path('/tmp/v1-replay')
           # The frozen manifest uses archive-relative paths. Only the evidence
           # and README moved into the repository results directory.
           manifest = (root / 'SHA256SUMS').read_text().splitlines()
