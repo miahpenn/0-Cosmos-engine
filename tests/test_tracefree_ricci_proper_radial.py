@@ -738,7 +738,7 @@ def test_eight_node_areal_authorization_is_exact_blob():
 
 
 def test_native_v1_static_authorization_exact_blobs():
-    """Owner-authorized static transfer, I1 and I2b; both guards must fail closed."""
+    """Owner-authorized static transfer and I1–I3; both guards must fail closed."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
         _drop_authorized_off_audit_paths,
@@ -746,6 +746,7 @@ def test_native_v1_static_authorization_exact_blobs():
     )
 
     expected = {
+        "engine/native_v1_step.py": "e7ea1e11f501d778493c1c8a342ea1ce230563fe",
         "engine/native_v1_adapter.py": "f746c33b02901515d04f74bb429f65b1776ec5df",
         "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768",
         "engine/native_v1/A8_certificate.json": "db321ab97c5ce2a3862d6d4d82fc95ddf784fe39",
@@ -770,11 +771,14 @@ def test_native_v1_static_authorization_exact_blobs():
     workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
                 / "tracefree-ricci-proper-radial.yml").read_text(encoding="utf-8")
     block = workflow.split("declare -A authorized_off_audit_heads=(", 1)[1].split("\n          )", 1)[0]
-    shell_pins = dict(re.findall(r'\["(engine/native_v1/[^"]+|engine/native_v1_contract\.py|engine/native_v1_adapter\.py)"\]="([0-9a-f]{40})"', block))
+    shell_pins = dict(re.findall(
+        r'\["(engine/native_v1/[^"]+|engine/native_v1_contract\.py|'
+        r'engine/native_v1_adapter\.py|engine/native_v1_step\.py)"\]="([0-9a-f]{40})"', block))
     assert shell_pins == expected
     assert {p: s for p, s in AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.items()
             if p.startswith("engine/native_v1/") or p in ("engine/native_v1_contract.py",
-                                                        "engine/native_v1_adapter.py")} == expected
+                                                        "engine/native_v1_adapter.py",
+                                                        "engine/native_v1_step.py")} == expected
     paths = sorted(expected)
     assert _drop_authorized_off_audit_paths(paths, expected.__getitem__) == []
     for path in paths:
@@ -794,12 +798,13 @@ def test_native_v1_static_authorization_exact_blobs():
               + 'git() { local p="${2#HEAD:}"; printf "%s\\n" "${observed[$p]:-}"; }\n'
               + 'unexpected="$(printf "%s\\n" "$@")"\n'
               + 'if [[ -n "${MUTATE:-}" ]]; then observed[$MUTATE]="' + "0" * 40 + '"; fi\n'
+              + 'if [[ -n "${SIBLING_BLOB:-}" ]]; then observed[engine/native_v1_stage_adapter.py]="$SIBLING_BLOB"; fi\n'
               + 'for path in "${!authorized_off_audit_heads[@]}"; do\n' + loop + 'done\n'
               + 'printf "%s" "$unexpected"\n')
-    def remaining(items, mutation=""):
+    def remaining(items, mutation="", sibling_blob=""):
         import os
         result = subprocess.run(["bash", "-c", script, "guard", *items],
-                                env={**os.environ, "MUTATE": mutation},
+                                env={**os.environ, "MUTATE": mutation, "SIBLING_BLOB": sibling_blob},
                                 capture_output=True, text=True, check=True)
         return result.stdout.splitlines()
     assert remaining(paths) == []
@@ -815,5 +820,8 @@ def test_native_v1_static_authorization_exact_blobs():
     assert _drop_authorized_off_audit_paths([contract], lambda _: expected[adapter]) == [contract]
     sibling = "engine/native_v1_stage_adapter.py"
     assert _drop_authorized_off_audit_paths([sibling], lambda _: expected[adapter]) == [sibling]
+    step = "engine/native_v1_step.py"
+    assert _drop_authorized_off_audit_paths([sibling], lambda _: expected[step]) == [sibling]
     assert _unexpected_source_pinned_paths([sibling], set()) == [sibling]
     assert remaining(paths + [sibling]) == [sibling]
+    assert remaining(paths + [sibling], sibling_blob=expected[step]) == [sibling]
