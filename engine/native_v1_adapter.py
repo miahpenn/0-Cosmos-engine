@@ -1,4 +1,4 @@
-"""I2a: engine-owned initial-only V1 spatial evaluation, no temporal advance.
+"""Engine-owned guarded V1 spatial evaluation, with no temporal advance.
 
 The frozen homogeneous attempt remains the sole owner of guard ordering,
 CMC evaluation, explicit reference-incoming flux and the attempt record.
@@ -96,8 +96,49 @@ def evaluate_initial(state, reference_bytes, output_directory):
     """
     if type(state) is not V1AcceptedState or state.tick != 0:
         raise ValueError("I2a requires an initial accepted-state representation")
+    half_tick = stage_half_tick(state.spec, state.tick, "initial")
+    row, _, _ = _evaluate(state, half_tick, "initial", reference_bytes, output_directory)
+    return row
+
+
+def evaluate_stage(accepted, kind, reference_bytes, output_directory, *,
+                   candidate=None, endpoint_incoming_z=None):
+    """Evaluate one scheduled stage and return (record, rates, outgoing gauge).
+
+    The caller owns the midpoint and endpoint physical candidates and supplies
+    the extrapolated endpoint gauge. This function does not compose a step.
+    """
+    if type(accepted) is not V1AcceptedState:
+        raise ValueError("stage evaluation requires an accepted start state")
+    if type(kind) is not str or kind == "initial":
+        raise ValueError("expected start, midpoint_predictor or endpoint_candidate")
+    spec = accepted.spec
+    half_tick = stage_half_tick(spec, accepted.tick, kind)
+
+    if kind == "start":
+        if candidate is not None or endpoint_incoming_z is not None:
+            raise ValueError("start uses the accepted physical state and gauge")
+        stage_input = accepted
+    else:
+        if type(candidate) is not tuple or len(candidate) != 3:
+            raise ValueError("stage requires a (geometry, matter, scalars) candidate")
+        if kind == "endpoint_candidate":
+            if endpoint_incoming_z is None:
+                raise ValueError("endpoint requires an explicit extrapolated incoming gauge")
+            gauge = endpoint_incoming_z
+        else:
+            if endpoint_incoming_z is not None:
+                raise ValueError("midpoint uses the accepted incoming gauge")
+            gauge = accepted.packed_gauge
+        # Reuse I1's detached representation checks for the proposed input.
+        # The owning tick is the start tick, and the container never escapes.
+        stage_input = V1AcceptedState(spec, accepted.tick, *candidate, gauge)
+    return _evaluate(stage_input, half_tick, kind, reference_bytes, output_directory)
+
+
+def _evaluate(state, half_tick, kind, reference_bytes, output_directory):
     spec = state.spec
-    half_tick = stage_half_tick(spec, state.tick, "initial")
+    t = half_tick * (TICK_DT / 2)
     b = reference_sample(reference_bytes, half_tick)
     verify_source()
     environment = (platform.python_version(), np.__version__, scipy.__version__)
@@ -113,29 +154,30 @@ def evaluate_initial(state, reference_bytes, output_directory):
     zb, bb = z.tobytes(), b.tobytes()
     out = Path(output_directory)
     out.mkdir(exist_ok=False)
-    row_path = out / "initial.json"
-    meta = dict(status="attempted", policy=POLICY, kind="initial", half_tick=half_tick,
-                t=0., resolution=spec.resolution, stride=spec.stride, radius=spec.radius,
+    row_path = out / f"{kind}.json"
+    meta = dict(status="attempted", policy=POLICY, kind=kind, half_tick=half_tick,
+                t=t, resolution=spec.resolution, stride=spec.stride, radius=spec.radius,
                 reference_sha256=REFERENCE_SHA256, checkpoint_sha256=CHECKPOINT_SHA256,
                 contract_sha256=CONTRACT_SHA256, native_sha256=dict(_PINS), input_digest=before,
                 environment=dict(zip(("python", "numpy", "scipy"), environment)),
                 threads={k: os.environ[k] for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS")})
     G.write(out / "binding.json", meta)
     try:
-        rate, zout = G.attempt(D, A, x, z, 0., b, row_path, "initial")
+        rate, zout = G.attempt(D, A, x, z, t, b, row_path, kind)
         row = json.loads(row_path.read_text())
         x2, z2 = state.kernel_input()
-        if (row["status"] != "valid" or row["input_digest"] != before
+        if (row["status"] != "valid" or row["kind"] != kind or row["t"] != t
+                or row["input_digest"] != before
                 or row["reference"] != b.tolist() or row["incoming_z"] != z.tolist()
                 or row["geometry_boundary"] != 0. or row["same_incoming_cmc_max"] != 0.
                 or row["scalar_flux"] != rate["weak"]["boundary_flux"]
                 or row["rate"] != G.clean(rate) or row["pre_solved_z"] != zout.tolist()
                 or D.R.snapshot(*x) != before or D.R.snapshot(*x2) != before
                 or z.tobytes() != zb or z2.tobytes() != zb or b.tobytes() != bb):
-            raise ValueError("initial evaluation readback mismatch")
+            raise ValueError(f"{kind} evaluation readback mismatch")
         meta.update(status="valid", record_sha256=_digest(row_path.read_bytes()))
         G.write(out / "binding.json", meta)
-        return row
+        return row, rate, zout
     except Exception as exc:
         meta.update(status="failed", error=type(exc).__name__ + ": " + str(exc))
         G.write(out / "binding.json", meta)
