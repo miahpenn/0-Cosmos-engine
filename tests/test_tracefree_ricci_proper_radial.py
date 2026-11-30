@@ -738,14 +738,16 @@ def test_eight_node_areal_authorization_is_exact_blob():
 
 
 def test_native_v1_static_authorization_exact_blobs():
-    """Owner-authorized static transfer and I1–I3; both guards must fail closed."""
+    """Owner-authorized static transfer and I1–I4; both guards must fail closed."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
         _drop_authorized_off_audit_paths,
         _unexpected_source_pinned_paths,
     )
 
+    checkpoint = "engine/native_v1_checkpoint.py"
     expected = {
+        checkpoint: "0a43ab56804a085d760361a7c9a83837ac28ee12",
         "engine/native_v1_step.py": "e7ea1e11f501d778493c1c8a342ea1ce230563fe",
         "engine/native_v1_adapter.py": "f746c33b02901515d04f74bb429f65b1776ec5df",
         "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768",
@@ -773,12 +775,12 @@ def test_native_v1_static_authorization_exact_blobs():
     block = workflow.split("declare -A authorized_off_audit_heads=(", 1)[1].split("\n          )", 1)[0]
     shell_pins = dict(re.findall(
         r'\["(engine/native_v1/[^"]+|engine/native_v1_contract\.py|'
-        r'engine/native_v1_adapter\.py|engine/native_v1_step\.py)"\]="([0-9a-f]{40})"', block))
+        r'engine/native_v1_adapter\.py|engine/native_v1_step\.py|engine/native_v1_checkpoint\.py)"\]="([0-9a-f]{40})"', block))
     assert shell_pins == expected
     assert {p: s for p, s in AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.items()
             if p.startswith("engine/native_v1/") or p in ("engine/native_v1_contract.py",
                                                         "engine/native_v1_adapter.py",
-                                                        "engine/native_v1_step.py")} == expected
+                                                        "engine/native_v1_step.py", checkpoint)} == expected
     paths = sorted(expected)
     assert _drop_authorized_off_audit_paths(paths, expected.__getitem__) == []
     for path in paths:
@@ -798,13 +800,15 @@ def test_native_v1_static_authorization_exact_blobs():
               + 'git() { local p="${2#HEAD:}"; printf "%s\\n" "${observed[$p]:-}"; }\n'
               + 'unexpected="$(printf "%s\\n" "$@")"\n'
               + 'if [[ -n "${MUTATE:-}" ]]; then observed[$MUTATE]="' + "0" * 40 + '"; fi\n'
-              + 'if [[ -n "${SIBLING_BLOB:-}" ]]; then observed[engine/native_v1_stage_adapter.py]="$SIBLING_BLOB"; fi\n'
+              + 'if [[ -n "${SIBLING_BLOB:-}" ]]; then observed[$SIBLING_PATH]="$SIBLING_BLOB"; fi\n'
               + 'for path in "${!authorized_off_audit_heads[@]}"; do\n' + loop + 'done\n'
               + 'printf "%s" "$unexpected"\n')
-    def remaining(items, mutation="", sibling_blob=""):
+    def remaining(items, mutation="", sibling_blob="",
+                  sibling_path="engine/native_v1_stage_adapter.py"):
         import os
         result = subprocess.run(["bash", "-c", script, "guard", *items],
-                                env={**os.environ, "MUTATE": mutation, "SIBLING_BLOB": sibling_blob},
+                                env={**os.environ, "MUTATE": mutation,
+                                     "SIBLING_BLOB": sibling_blob, "SIBLING_PATH": sibling_path},
                                 capture_output=True, text=True, check=True)
         return result.stdout.splitlines()
     assert remaining(paths) == []
@@ -825,3 +829,9 @@ def test_native_v1_static_authorization_exact_blobs():
     assert _unexpected_source_pinned_paths([sibling], set()) == [sibling]
     assert remaining(paths + [sibling]) == [sibling]
     assert remaining(paths + [sibling], sibling_blob=expected[step]) == [sibling]
+    checkpoint_sibling = "engine/native_v1_checkpoint_sibling.py"
+    assert _drop_authorized_off_audit_paths(
+        [checkpoint_sibling], lambda _: expected[checkpoint]) == [checkpoint_sibling]
+    assert _unexpected_source_pinned_paths([checkpoint_sibling], set()) == [checkpoint_sibling]
+    assert remaining(paths + [checkpoint_sibling], sibling_blob=expected[checkpoint],
+                     sibling_path=checkpoint_sibling) == [checkpoint_sibling]
