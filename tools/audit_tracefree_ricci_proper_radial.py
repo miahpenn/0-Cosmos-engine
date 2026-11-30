@@ -247,7 +247,9 @@ def _git(*args: str) -> str:
 # SHA256 8b38a442f71b950756a97456e75ca6c02988c16840cb602f731a4564084ddade; independently reviewed at 54467ea.
 # Owner authorization 2026-11-30, PR #614: exact independently reviewed I2b adapter only.
 # SHA256 eb8e6c9b24723c3ad180ac68787e33dbdfb68289df09eee39a2fda4d851b0b56; no namespace authorization.
+# Owner authorization 2026-11-30: exact reviewed I3 step driver only.
 AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
+    "engine/native_v1_step.py": "e7ea1e11f501d778493c1c8a342ea1ce230563fe",
     "engine/native_v1_adapter.py": "f746c33b02901515d04f74bb429f65b1776ec5df",
     "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768",
     "engine/native_v1/A8_certificate.json": "db321ab97c5ce2a3862d6d4d82fc95ddf784fe39",
