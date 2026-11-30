@@ -738,7 +738,7 @@ def test_eight_node_areal_authorization_is_exact_blob():
 
 
 def test_native_v1_static_authorization_exact_blobs():
-    """Owner-authorized static transfer, I1 and I2a; both guards must fail closed."""
+    """Owner-authorized static transfer, I1 and I2b; both guards must fail closed."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
         _drop_authorized_off_audit_paths,
@@ -746,7 +746,7 @@ def test_native_v1_static_authorization_exact_blobs():
     )
 
     expected = {
-        "engine/native_v1_adapter.py": "e927da861343eedff28294cafd181790bf84b63d",
+        "engine/native_v1_adapter.py": "f746c33b02901515d04f74bb429f65b1776ec5df",
         "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768",
         "engine/native_v1/A8_certificate.json": "db321ab97c5ce2a3862d6d4d82fc95ddf784fe39",
         "engine/native_v1/__init__.py": "e92392063b095d3943db4348a07501fc0d9d450a",
