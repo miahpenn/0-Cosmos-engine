@@ -738,7 +738,7 @@ def test_eight_node_areal_authorization_is_exact_blob():
 
 
 def test_native_v1_static_authorization_exact_blobs():
-    """Owner-authorized static transfer and I1–I4; both guards must fail closed."""
+    """Owner-authorized static transfer and I1–I5; both guards must fail closed."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
         _drop_authorized_off_audit_paths,
@@ -746,7 +746,9 @@ def test_native_v1_static_authorization_exact_blobs():
     )
 
     checkpoint = "engine/native_v1_checkpoint.py"
+    runner = "engine/native_v1_research_runner.py"
     expected = {
+        runner: "0297097118e31225a65cb1aae26267296390ae15",
         checkpoint: "0a43ab56804a085d760361a7c9a83837ac28ee12",
         "engine/native_v1_step.py": "e7ea1e11f501d778493c1c8a342ea1ce230563fe",
         "engine/native_v1_adapter.py": "f746c33b02901515d04f74bb429f65b1776ec5df",
@@ -775,12 +777,13 @@ def test_native_v1_static_authorization_exact_blobs():
     block = workflow.split("declare -A authorized_off_audit_heads=(", 1)[1].split("\n          )", 1)[0]
     shell_pins = dict(re.findall(
         r'\["(engine/native_v1/[^"]+|engine/native_v1_contract\.py|'
-        r'engine/native_v1_adapter\.py|engine/native_v1_step\.py|engine/native_v1_checkpoint\.py)"\]="([0-9a-f]{40})"', block))
+        r'engine/native_v1_adapter\.py|engine/native_v1_step\.py|engine/native_v1_checkpoint\.py|'
+        r'engine/native_v1_research_runner\.py)"\]="([0-9a-f]{40})"', block))
     assert shell_pins == expected
     assert {p: s for p, s in AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.items()
             if p.startswith("engine/native_v1/") or p in ("engine/native_v1_contract.py",
                                                         "engine/native_v1_adapter.py",
-                                                        "engine/native_v1_step.py", checkpoint)} == expected
+                                                        "engine/native_v1_step.py", checkpoint, runner)} == expected
     paths = sorted(expected)
     assert _drop_authorized_off_audit_paths(paths, expected.__getitem__) == []
     for path in paths:
@@ -835,3 +838,9 @@ def test_native_v1_static_authorization_exact_blobs():
     assert _unexpected_source_pinned_paths([checkpoint_sibling], set()) == [checkpoint_sibling]
     assert remaining(paths + [checkpoint_sibling], sibling_blob=expected[checkpoint],
                      sibling_path=checkpoint_sibling) == [checkpoint_sibling]
+    runner_sibling = "engine/native_v1_research_runner_sibling.py"
+    assert _drop_authorized_off_audit_paths(
+        [runner_sibling], lambda _: expected[runner]) == [runner_sibling]
+    assert _unexpected_source_pinned_paths([runner_sibling], set()) == [runner_sibling]
+    assert remaining(paths + [runner_sibling], sibling_blob=expected[runner],
+                     sibling_path=runner_sibling) == [runner_sibling]
