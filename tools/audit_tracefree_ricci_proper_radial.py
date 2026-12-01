@@ -250,7 +250,10 @@ def _git(*args: str) -> str:
 # Owner authorization 2026-11-30: exact reviewed I3 step driver only.
 # Owner authorization 2026-11-30: exact reviewed I4 checkpoint module only.
 # SHA256 e7c05e5c9c498977178463553e7229115f765f282821e1fcf063f6c1108b2b35; no namespace authorization.
+# Owner authorization 2026-11-30: exact reviewed I5 research runner only.
+# SHA256 332e7d78b3363eaced10329ef19a204fddc0f2009551578dff50690e9e4f6b6e; no namespace authorization.
 AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
+    "engine/native_v1_research_runner.py": "0297097118e31225a65cb1aae26267296390ae15",
     "engine/native_v1_checkpoint.py": "0a43ab56804a085d760361a7c9a83837ac28ee12",
     "engine/native_v1_step.py": "e7ea1e11f501d778493c1c8a342ea1ce230563fe",
     "engine/native_v1_adapter.py": "f746c33b02901515d04f74bb429f65b1776ec5df",
