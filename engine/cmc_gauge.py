@@ -20,6 +20,42 @@ def _d1(grid, values, parity):
     return grid.cell_derivative_fourth(values, parity=parity)
 
 
+# Fourth-order lapse rows (DERIVATION-W1-lapse-operator-fourth-order-2026-12-05,
+# Drive 1wnPwuaA3foSkUDA0jrYYb_0d2XfR1HXuW65QLEqxv4g, section 2). Integer
+# numerators over 12 h (first derivative) and 12 h**2 (second derivative).
+# The second derivative is a dedicated five-point stencil, not D1 twice: D1
+# annihilates the alternating grid mode (-1)**i and would leave it free.
+#
+# Interior rows 2 <= i <= n-3, cells i-2..i+2.
+_INTERIOR_D1 = (1.0, -8.0, 0.0, 8.0, -1.0)
+_INTERIOR_D2 = (-1.0, 16.0, -30.0, 16.0, -1.0)
+# Centre rows: alpha is even, so the mirror-cell ghosts alpha[-1] = alpha[0]
+# and alpha[-2] = alpha[1] are folded into the interior stencils.
+# Row 0, cells 0..2.
+_CENTRE0_D1 = (-8.0, 9.0, -1.0)
+_CENTRE0_D2 = (-14.0, 15.0, -1.0)
+# Row 1, cells 0..3.
+_CENTRE1_D1 = (-7.0, 0.0, 8.0, -1.0)
+_CENTRE1_D2 = (15.0, -30.0, 16.0, -1.0)
+# Row n-2, cells n-5..n-1 (offsets -3..+1): the exact solution of the
+# five-point Taylor system, the same fit the K right side uses at that cell.
+_EDGE_D1 = (-1.0, 6.0, -18.0, 10.0, 3.0)
+_EDGE_D2 = (-1.0, 4.0, 6.0, -20.0, 11.0)
+
+
+def _lapse_operator_rows(n):
+    """Return (first_cell, d1_numerators, d2_numerators) for rows 0..n-2.
+
+    Row n-1 is not returned: it carries the outer normalization alpha = 1.
+    """
+    if n < 5:
+        raise ValueError("fourth-order CMC lapse rows require at least five cells")
+    rows = [(0, _CENTRE0_D1, _CENTRE0_D2), (0, _CENTRE1_D1, _CENTRE1_D2)]
+    rows.extend((i - 2, _INTERIOR_D1, _INTERIOR_D2) for i in range(2, n - 2))
+    rows.append((n - 5, _EDGE_D1, _EDGE_D2))
+    return rows
+
+
 def _proper_volume_weights(grid, geometry) -> tuple[np.ndarray, float]:
     """Return validated spherical proper-volume weights and their finite sum.
 
@@ -186,7 +222,11 @@ def solve_cmc_lapse(
     ap = _d1(grid, a, 1)
     bp = _d1(grid, b, 1)
     Xp = _d1(grid, X, 1)
-    c = -0.5 * ap / a + bp / b - Xp / X + 2.0 / r
+    chip = -0.5 * Xp / X
+    # First-derivative coefficient of the scalar Laplacian, in the same form
+    # as the K right side's lap_alpha:
+    #   D^2 alpha = inv * (alpha'' - c alpha').
+    c = 0.5 * ap / a - bp / b - 2.0 * chip - 2.0 / r
 
     # K_ij K^ij = 3/2 Aa^2 + K^2/3 in spherical BSSN.
     Q = (
@@ -207,37 +247,40 @@ def solve_cmc_lapse(
     m = Q / inv
     rhs = -kdot / inv
 
+    # The K right side is K_t = -D^2 alpha + Q alpha with the fourth-order
+    # D^2. The CMC slice needs K_t = kdot at every cell, so each row applies
+    # to alpha exactly the discrete operator the K right side applies:
+    #   (D2 alpha)_i - c_i (D1 alpha)_i - m_i alpha_i = -kdot / inv_i
+    # for i = 0..n-2 (rows divided by inv_i). Then K_t = kdot holds at those
+    # cells to solve round-off, whatever the operator's truncation error.
+    # The former three-point rows left (inv)(L2 - L4) alpha in K_t, a
+    # dt-independent centre drift (AMENDMENT-1-FINDING-W1-run-STOP-cause,
+    # Drive 1CfMqWQ_BbNVd0yRx79RnNfahziE2trhfzykDVfN8Zj4).
+    #
+    # Centre: mirror-cell even ghosts (exact for alpha = r^2, r^4); no
+    # special row is needed for 2/r because D1 alpha is O(r_0) at cell 0.
+    # Edge: the last cell keeps the Dirichlet normalization alpha = 1.
+    # The rows are not an M-matrix, so positivity is not structural and the
+    # guard below stays.
     n = grid.n
     h = grid.dr
-    band = np.zeros((3, n), dtype=float)
+    lower, upper = 3, 2
+    band = np.zeros((lower + upper + 1, n), dtype=float)
     bvec = np.zeros(n, dtype=float)
-
-    # Regular center. On the cell-centred grid the lapse is even, so the first
-    # cell uses the same three-point equation as the interior with the even
-    # reflection ghost alpha[-1] = alpha[0] (the parity-ghost convention of the
-    # grid operators). This replaces the former row alpha[0] - alpha[1] = 0,
-    # which is not satisfied by a smooth even lapse (alpha[1] - alpha[0] =
-    # alpha''(0) h^2 there) and left an O(h^2) kink at the origin that the
-    # fourth-order lapse Hessian turned into a centre defect in the momentum
-    # constraint tangent growing like 1/h. Evidence:
-    # results/issue4-gate-c-centre-lapse-defect-2026-11-08 (Issue #4).
-    c0 = c[0] / (2.0 * h)
-    band[1, 0] = -1.0 / h**2 - c0 - m[0]
-    band[0, 1] = 1.0 / h**2 + c0
-    bvec[0] = rhs[0]
-
-    for i in range(1, n - 1):
-        ci = c[i] / (2.0 * h)
-        band[2, i - 1] = 1.0 / h**2 - ci
-        band[1, i] = -2.0 / h**2 - m[i]
-        band[0, i + 1] = 1.0 / h**2 + ci
+    d1_scale = 12.0 * h
+    d2_scale = 12.0 * h**2
+    for i, (first, d1w, d2w) in enumerate(_lapse_operator_rows(n)):
+        for k, (w1, w2) in enumerate(zip(d1w, d2w)):
+            j = first + k
+            band[upper + i - j, j] += w2 / d2_scale - c[i] * (w1 / d1_scale)
+        band[upper, i] -= m[i]
         bvec[i] = rhs[i]
 
     # Outer normalization fixes the remaining CMC gauge scale.
-    band[1, n - 1] = 1.0
+    band[upper, n - 1] = 1.0
     bvec[n - 1] = 1.0
 
-    alpha = solve_banded((1, 1), band, bvec, check_finite=False)
+    alpha = solve_banded((lower, upper), band, bvec, check_finite=False)
     if not np.all(np.isfinite(alpha)):
         raise FloatingPointError("CMC lapse solve returned non-finite values")
     if float(np.min(alpha)) <= 0.0:
