@@ -62,9 +62,11 @@ def _evaluate_consumers(state, monkeypatch, add_increment):
             )
 
         def capture_linear_system(*args, **kwargs):
-            # scipy.linalg.solve_banded((1,1), band, rhs, ...).
+            # scipy.linalg.solve_banded((lower, upper), band, rhs, ...); keep
+            # the main-diagonal row, which solve_banded stores at row `upper`.
+            upper = int(args[0][1])
             captured_systems.append(
-                (np.asarray(args[1], dtype=float).copy(),
+                (np.asarray(args[1], dtype=float)[upper].copy(),
                  np.asarray(args[2], dtype=float).copy())
             )
             return original_solve_banded(*args, **kwargs)
@@ -90,8 +92,8 @@ def _assert_live_consumer_gain(state, monkeypatch):
     baseline = _evaluate_consumers(state, monkeypatch, add_increment=False)
     candidate = _evaluate_consumers(state, monkeypatch, add_increment=True)
 
-    primary0, connection0, kdot0, (band0, rhs0) = baseline
-    primary1, connection1, kdot1, (band1, rhs1) = candidate
+    primary0, connection0, kdot0, (diag0, rhs0) = baseline
+    primary1, connection1, kdot1, (diag1, rhs1) = candidate
 
     alpha = np.asarray(state.geometry.alpha, dtype=float)
     a = np.asarray(state.geometry.a, dtype=float)
@@ -122,9 +124,9 @@ def _assert_live_consumer_gain(state, monkeypatch):
     )
 
     # CMC local source Q receives 4*pi*(rho+pr+2*pt)=8*pi*u.
-    # The banded diagonal is -2/dr**2 - Q/inv on interior rows.
+    # The banded diagonal is (operator diagonal) - Q/inv on rows 0..n-2.
     np.testing.assert_allclose(
-        band1[1, 1:-1] - band0[1, 1:-1],
+        diag1[1:-1] - diag0[1:-1],
         -8.0 * math.pi * u[1:-1] / inv[1:-1],
         rtol=2.0e-10,
         atol=2.0e-10,

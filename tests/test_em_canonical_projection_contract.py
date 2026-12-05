@@ -176,8 +176,11 @@ def test_em_stress_reaches_actual_geometry_l3_and_cmc_sources(monkeypatch):
     captured = []
 
     def capture(*args, **kwargs):
+        # Keep the main-diagonal row of the banded matrix, whatever its
+        # (lower, upper) layout: solve_banded stores it at row `upper`.
+        upper = int(args[0][1])
         captured.append(
-            (np.asarray(args[1], dtype=float).copy(),
+            (np.asarray(args[1], dtype=float)[upper].copy(),
              np.asarray(args[2], dtype=float).copy())
         )
         return real_solve_banded(*args, **kwargs)
@@ -186,17 +189,17 @@ def test_em_stress_reaches_actual_geometry_l3_and_cmc_sources(monkeypatch):
     alpha0, kdot0 = cmc_gauge.solve_cmc_lapse(
         state.grid, state.geometry, state.scalars, state.matter
     )
-    band0, rhs0 = captured.pop()
+    diag0, rhs0 = captured.pop()
     alpha1, kdot1 = cmc_gauge.solve_cmc_lapse(
         state.grid, state.geometry, state.scalars, state.matter,
         electromagnetic_projection=em,
     )
-    band1, rhs1 = captured.pop()
+    diag1, rhs1 = captured.pop()
     assert np.all(np.isfinite(alpha0)) and np.all(alpha0 > 0.0)
     assert np.all(np.isfinite(alpha1)) and np.all(alpha1 > 0.0)
     np.testing.assert_allclose(kdot1 - kdot0, expected_kdot, rtol=2.0e-10, atol=2.0e-12)
     np.testing.assert_allclose(
-        band1[1, 1:-1] - band0[1, 1:-1],
+        diag1[1:-1] - diag0[1:-1],
         -8.0 * math.pi * u[1:-1] / inv[1:-1],
         rtol=2.0e-10, atol=2.0e-10,
     )
