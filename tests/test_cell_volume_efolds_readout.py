@@ -102,3 +102,29 @@ def test_pocket_volume_efolds_match_integrated_cell_rate(resolution):
     assert gap > 30.0 * residual
     for row in out["rows"]:
         assert row["H_cell"] == row["H_eff"] * row["lapse_mean_proper"]
+
+
+def test_campaign_ledger_records_volume_reference(tmp_path):
+    """run_production keeps V_p0 in ledgers.json, not in the checkpoint npz."""
+    import json
+
+    from engine.campaign import CampaignConfig
+    from engine.run_production import run_campaign
+
+    config = CampaignConfig(
+        resolutions=(40,), r_max=40.0, cfl=0.03, final_time=0.2,
+        checkpoint_interval=0.05, output_dir=str(tmp_path),
+    )
+    run_campaign(kernel=V55ProductionKernel(), config=config)
+    ledger = json.loads((tmp_path / "N40" / "ledgers.json").read_text())
+    reference = ledger["volume_reference"]["ln_proper_volume_initial"]
+    history = ledger["history"]
+    assert reference == history[0]["ln_proper_volume"]
+    assert history[0]["volume_efolds"] == 0.0
+    last = history[-1]
+    assert last["volume_efolds"] == volume_efolds(last["ln_proper_volume"], reference)
+    checkpoints = sorted(tmp_path.glob("N40/*.npz"))
+    assert checkpoints
+    for checkpoint in checkpoints:
+        with np.load(checkpoint) as data:
+            assert "ln_proper_volume_initial" not in data.files

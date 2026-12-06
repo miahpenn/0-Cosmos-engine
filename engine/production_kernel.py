@@ -136,9 +136,15 @@ class ProductionState:
     electromagnetic: RadialMaxwellState | None = None
     # ln V_p of the initial slice (production sqrt(gamma) convention), the
     # reference for the ledger's volume_efolds readout (GEAR G-1). Added after
-    # the Maxwell field to keep the positional API. None when a state is built
-    # outside initialize(); volume_efolds is then left out of the ledger row.
-    # Not written to checkpoints, so checkpoint files are unchanged.
+    # the Maxwell field to keep the positional API. Not written to checkpoints,
+    # so checkpoint files are unchanged; run_production records it in
+    # ledgers.json under "volume_reference".
+    # RESTORE RULE: a state built outside initialize() has None here and its
+    # rows carry no volume_efolds. A restore that calls initialize() and then
+    # overwrites the arrays keeps the reference of the slice initialize()
+    # built, which is right only if initialize() was called with the original
+    # run's arguments. Such a restore must set this field from the original
+    # run's record (ledgers.json "volume_reference") or set it to None.
     ln_proper_volume_initial: float | None = None
 
 
