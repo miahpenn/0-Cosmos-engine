@@ -10,6 +10,7 @@ Nothing in the step itself is changed: the kernel is origin_trace.Observer (V55P
 stage record, and the lapse probe only reads (it works on a deep copy of the stage geometry).
 """
 import copy
+import dataclasses
 import hashlib
 import json
 import subprocess
@@ -129,6 +130,52 @@ def t0_checks(arm, engine_tree, state, vac, report):
             and state.t == 0.0)
 
 
+def setup_array_shas(roots, depth=4):
+    """AMENDMENT-6 r4 s2a (Big L): sha256 of every array of the t = 0 state and of every array the setup builds.
+    Walks each root through dataclass fields, instance attributes, dicts, lists and tuples (up to `depth` levels,
+    each object once); an array is hashed with its dtype and shape; a float or int is kept as its exact hex. Reads
+    only; nothing is changed."""
+    out, seen = {}, set()
+
+    def walk(obj, path, level):
+        if isinstance(obj, np.ndarray):
+            a = np.ascontiguousarray(obj)
+            h = hashlib.sha256(f"{a.dtype.str}{a.shape}".encode())
+            h.update(a.tobytes())
+            out[path] = h.hexdigest()
+            return
+        if isinstance(obj, (bool, np.bool_)):
+            out[path] = str(bool(obj))
+            return
+        if isinstance(obj, (float, np.floating)):
+            out[path] = float(obj).hex()
+            return
+        if isinstance(obj, (int, np.integer)):
+            out[path] = str(int(obj))
+            return
+        if obj is None or isinstance(obj, (str, bytes, types.ModuleType, type)) or callable(obj) and not \
+                hasattr(obj, "__dict__") or level >= depth or id(obj) in seen:
+            return
+        seen.add(id(obj))
+        if isinstance(obj, dict):
+            items = [(str(k), v) for k, v in obj.items()]
+        elif isinstance(obj, (list, tuple)):
+            items = [(str(i), v) for i, v in enumerate(obj)]
+        elif dataclasses.is_dataclass(obj):
+            items = [(f.name, getattr(obj, f.name)) for f in dataclasses.fields(obj)]
+        elif hasattr(obj, "__dict__"):
+            items = [(k, v) for k, v in vars(obj).items() if not k.startswith("__")]
+        else:
+            items = [(k, getattr(obj, k)) for k in getattr(type(obj), "__slots__", ()) if hasattr(obj, k)]
+        for k, v in sorted(items, key=lambda kv: kv[0]):
+            if not callable(v) or isinstance(v, np.ndarray) or hasattr(v, "__dict__"):
+                walk(v, f"{path}/{k}", level + 1)
+
+    for name, root in roots.items():
+        walk(root, name, 0)
+    return dict(sorted(out.items()))
+
+
 def dry_load(arm, engine_tree, out):
     """Zero time steps. No advance call is made."""
     rows, field, divisor, steps = ARMS[arm]
@@ -162,6 +209,11 @@ def dry_load(arm, engine_tree, out):
         "other_rows_cmc_gauge_sha256": other_sha,
         "R5_alpha_old_rows_solve": identity.uniformity(solved["old"]),
         "R5_alpha_new_rows_solve": identity.uniformity(solved["new"])})
+    report["t0_setup_array_sha256"] = setup_array_shas({
+        "state": state, "grid": state.grid, "geometry": g, "scalars": sc, "matter": mt, "kernel": kernel,
+        "lapse_solve_old_rows": solved["old"], "lapse_solve_new_rows": solved["new"]})
+    if not np.array_equal(g.alpha, stored):
+        raise SystemExit("hashing the setup arrays changed the state")
     report["refuse_to_start_problems"] = problems
     report["clean"] = bool(ok and not problems)
     (out / f"dryload-{arm}.json").write_text(json.dumps(report, indent=1) + "\n")
