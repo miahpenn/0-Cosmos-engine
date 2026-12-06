@@ -71,7 +71,7 @@ jobs:
         run: |
           { echo "attempt ${{ inputs.attempt }} mode ${{ inputs.mode }} $(date -u +%FT%TZ)"
             echo "runner image ${ImageOS:-?} ${ImageVersion:-?}, runner ${RUNNER_NAME:-?}"
-            grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(nproc)"; uname -r
+            grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(getconf _NPROCESSORS_ONLN)"; uname -r
             # record only, no gate (AMENDMENT-2 to r4, s2 and A1.4): why a landing shows fewer CPUs
             echo "cpuinfo processors $(grep -c '^processor' /proc/cpuinfo)"
             grep -m1 '^MemTotal' /proc/meminfo
@@ -87,7 +87,7 @@ jobs:
           done
           miss=""
           [ -n "$missing" ] && miss="CPU flags missing:$missing"
-          [ "$(nproc)" -ge 4 ] || miss="${miss:+$miss; }$(nproc) logical CPUs (need 4)"
+          [ "$(getconf _NPROCESSORS_ONLN)" -ge 4 ] || miss="${miss:+$miss; }$(getconf _NPROCESSORS_ONLN) logical CPUs (need 4)"
           if [ -n "$miss" ]; then
             echo "HARDWARE MISS (stage 1): $miss" | tee -a "$OUT/stage1.txt"
             echo "code=3" >> "$GITHUB_OUTPUT"
