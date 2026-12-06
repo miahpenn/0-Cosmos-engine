@@ -1,15 +1,18 @@
 # W1 lapse confirming run: one attempt on one GitHub-hosted runner (Wright, 2026-12-06).
-# Called only by w1-lapse-confirm-host.yml; never runs on push, pull request or schedule.
+# Built to AMENDMENT-6 r3 as amended 18:57 UTC (Drive 1hABzBZHqUKZpHfBP08QOGl9vN15Xaf7phvqV8qsdk60), which is
+# PROPOSED, NOT ADOPTED. Called only by w1-lapse-confirm-host.yml (workflow_call); never runs on push, pull request
+# or schedule.
 #
-# Order (Big L's review via Duet, 18:41 UTC): CPU flags before any install -> pinned env -> runtime guard
-# (OpenBLAS cores, NumPy targets, versions) -> fresh 7-arm dry load -> t = 0 bitwise check against the H1 records
-# (check C judges). A miss at any of these is a hardware miss: the job ends green with hardware_miss=true and the
-# chain may try a new runner. An environment failure or an identity difference fails the job and ends the chain.
-# Once a time step can have been taken, every failure is a result and nothing restarts.
+# HARNESS PIN: cb8dccb, the harness of record. It refuses to step on any host other than H1 (identity.H1_RECORD =
+# h1_profile.json; profile_problems compares every item), so on a runner every phase stops at its first step with
+# a REFUSED record. AMENDMENT-6 r3 section 6 step 2 (the runner host record and its allowed-difference list) is a
+# harness commit that needs his go; HARNESS_COMMIT below changes only with that commit.
 #
-# The harness is the code of record, cb8dccb, checked out untouched; this workflow adds no engine/, vendor/ or gate
-# change. Under cb8dccb, step mode refuses on any host that is not H1 (h1_profile.json); AMENDMENT-6 must define the
-# runner record before a phase can take a step here.
+# Order: stage 1 (CPU, before any checkout or install) -> gated env -> stage 2 -> fresh 7-arm dry load -> check C
+# against the H1 records -> the phase. Hardware miss (job green, hardware_miss=true; the chain may try a new
+# runner): a stage 1 item, a stage 2 hardware item (OpenBLAS core, NumPy targets) or a difference in check C's t = 0
+# numbers alone. Anything else before a time step ends the chain. From the first command that can take a time step,
+# every failure is a result and nothing restarts; a job that times out or is cancelled there is void.
 name: W1 lapse confirm attempt
 
 on:
@@ -21,6 +24,18 @@ on:
       phase:
         type: string
         required: true
+      phase1_run_id:
+        type: string
+        required: false
+        default: ""
+      phase1_artifact:
+        type: string
+        required: false
+        default: ""
+      phase1_sums_sha256:
+        type: string
+        required: false
+        default: ""
     outputs:
       hardware_miss:
         value: ${{ jobs.attempt.outputs.hardware_miss }}
@@ -29,17 +44,18 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   attempt:
     name: attempt ${{ inputs.attempt }} (${{ inputs.phase }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: ${{ inputs.phase == 'phase1' && 60 || 350 }}
     outputs:
       hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
       result: ${{ steps.verdict.outputs.result }}
     env:
-      HARNESS_COMMIT: cb8dccb826c536f6ecac5d6bd8a196e3ef0a28df
+      HARNESS_COMMIT: cb8dccb826c536f6ecac5d6bd8a196e3ef0a28df   # harness of record; runner record needs his go
       OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
       UV_VERSION: "0.11.32"
       PYTHON_VERSION: "3.13.5"
@@ -49,25 +65,29 @@ jobs:
       OUT: ${{ github.workspace }}/w1-out
       PY: ${{ github.workspace }}/venv/bin/python
     steps:
-      - name: Guard 1 - CPU flags, before any checkout or install
+      - name: Stage 1 - CPU flags and CPU count, before any checkout or install
         id: cpu
         run: |
           mkdir -p "$OUT"
           { echo "attempt ${{ inputs.attempt }} phase ${{ inputs.phase }} $(date -u +%FT%TZ)"
-            grep -m1 'model name' /proc/cpuinfo; nproc; uname -r
-            grep -m1 '^flags' /proc/cpuinfo; } | tee "$OUT/cpu.txt"
+            echo "runner image ${ImageOS:-?} ${ImageVersion:-?}, runner ${RUNNER_NAME:-?}"
+            grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(nproc)"; uname -r
+            grep -m1 '^flags' /proc/cpuinfo; } | tee "$OUT/stage1.txt"
           missing=""
-          for f in avx512f avx512cd avx512bw avx512dq avx512vl; do
+          for f in avx512f avx512cd avx512bw avx512dq avx512vl fma avx2; do
             grep -m1 '^flags' /proc/cpuinfo | grep -qw "$f" || missing="$missing $f"
           done
-          if [ -n "$missing" ]; then
-            echo "HARDWARE MISS: CPU flags missing for AVX512_SKX:$missing" | tee -a "$OUT/cpu.txt"
+          miss=""
+          [ -n "$missing" ] && miss="CPU flags missing:$missing"
+          [ "$(nproc)" -ge 4 ] || miss="$miss; $(nproc) logical CPUs (need 4)"
+          if [ -n "$miss" ]; then
+            echo "HARDWARE MISS (stage 1): $miss" | tee -a "$OUT/stage1.txt"
             echo "code=3" >> "$GITHUB_OUTPUT"
           else
             echo "code=0" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Check out the guard, the compare and the H1 records (this workflow's commit)
+      - name: Check out the guard, the compare, the phase 2 checks and the H1 records (this workflow's commit)
         if: steps.cpu.outputs.code == '0'
         uses: actions/checkout@v4
         with:
@@ -76,12 +96,13 @@ jobs:
           sparse-checkout: |
             tools/w1_runner_guard.py
             tools/w1_dryload_compare.py
+            tools/w1_phase2_checks.py
             tools/w1_requirements_h1.txt
             tools/native_v1_runtime_preflight.py
             results/research/w1_lapse_confirm_h1_dryload_cb8dccb
           sparse-checkout-cone-mode: false
 
-      - name: Check out the harness of record (new rows, engine and vendor from the harness tree)
+      - name: Check out the harness of record (new rows; engine and vendor from the harness tree)
         if: steps.cpu.outputs.code == '0'
         uses: actions/checkout@v4
         with:
@@ -101,7 +122,7 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
-      - name: Install the pinned env (uv 0.11.32, Python 3.13.5, the seven H1 packages, no dependencies resolved)
+      - name: Gated env - uv 0.11.32 outside it; Python 3.13.5 and exactly H1's seven wheels, by version and sha256
         if: steps.cpu.outputs.code == '0'
         run: |
           curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | env UV_UNMANAGED_INSTALL="$RUNNER_TEMP/uv" sh
@@ -109,19 +130,42 @@ jobs:
           "$UV" --version
           "$UV" python install "$PYTHON_VERSION"
           "$UV" venv --python "$PYTHON_VERSION" "$GITHUB_WORKSPACE/venv"
-          "$UV" pip install --python "$PY" --no-deps -r host/tools/w1_requirements_h1.txt
+          "$UV" pip install --python "$PY" --no-deps --require-hashes -r host/tools/w1_requirements_h1.txt
 
-      - name: Guard 2 - pinned env (OpenBLAS cores in numpy and scipy, NumPy targets, versions, thread variables)
+      - name: Stage 2 - gated env (OpenBLAS cores and library shas, NumPy targets, versions, OS, threads, freeze)
         id: runtime
         if: steps.cpu.outputs.code == '0'
         run: |
           set +e
-          "$PY" -I host/tools/w1_runner_guard.py runtime --out "$OUT/guard-runtime.json"
+          "$PY" -I host/tools/w1_runner_guard.py runtime --out "$OUT/stage2.json"
           echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Phase 2 only - fetch phase 1's records and check them against their SHA256SUMS (no time step)
+        id: ref
+        if: steps.runtime.outputs.code == '0' && inputs.phase == 'phase2'
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.phase1_run_id }}
+          name: ${{ inputs.phase1_artifact }}
+          path: ${{ github.workspace }}/phase1-ref
+          github-token: ${{ github.token }}
+
+      - name: Phase 2 only - verify phase 1's records
+        id: refcheck
+        if: steps.ref.outcome == 'success'
+        env:
+          WANT: ${{ inputs.phase1_sums_sha256 }}
+        run: |
+          cd "$GITHUB_WORKSPACE/phase1-ref"
+          got=$(sha256sum SHA256SUMS | cut -d' ' -f1)
+          echo "phase 1 SHA256SUMS $got (PRERUN r13: $WANT)"
+          [ "$got" = "$WANT" ]
+          sha256sum -c --quiet SHA256SUMS
+          ls A1o-p2-run1.json A1o-p2-run1-t0.015.npz A1n-p3.json A1n-p3-t0.015.npz
 
       - name: Fresh 7-arm dry load (zero time steps)
         id: dryload
-        if: steps.runtime.outputs.code == '0'
+        if: steps.runtime.outputs.code == '0' && (inputs.phase == 'phase1' || steps.refcheck.outcome == 'success')
         run: |
           mkdir -p "$OUT/dryload"
           for arm in A1n A2n B1n B2n; do
@@ -132,99 +176,138 @@ jobs:
           done
           "$PY" -I harness/research/w1_lapse_confirm/run.py manifest --out "$OUT/dryload" || true
 
-      - name: Check C - t = 0 bitwise compare against the H1 records
+      - name: Check C - t = 0 bitwise compare against the H1 records (system Python, outside the gated env)
         id: compare
         if: steps.dryload.outcome == 'success'
         run: |
           set +e
-          "$PY" -I host/tools/w1_dryload_compare.py --h1 host/results/research/w1_lapse_confirm_h1_dryload_cb8dccb \
-            --run "$OUT/dryload" --out "$OUT/compare.json"
+          python3 -I host/tools/w1_dryload_compare.py --h1 host/results/research/w1_lapse_confirm_h1_dryload_cb8dccb \
+            --run "$OUT/dryload" --out "$OUT/check-c.json"
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
-      # ---- From here a time step can be taken: every failure is a result, and nothing restarts. ----
-      - name: Phase ${{ inputs.phase }}
-        id: phase
-        if: steps.compare.outputs.code == '0' && inputs.phase != 'dryload-only'
-        env:
-          PHASE: ${{ inputs.phase }}
+      # ---- From here a command can take a time step: every failure is a result, and nothing restarts. ----
+      - name: Phase 1 - P2' run1 and run2, A1o probe off and A1' 10 steps, four at once; then score
+        id: phase1
+        if: steps.compare.outputs.code == '0' && inputs.phase == 'phase1'
         run: |
           echo "time_steps_possible=true" >> "$GITHUB_OUTPUT"
-          R="$PY -I harness/research/w1_lapse_confirm/run.py"
-          M="$OUT/dryload/manifest.json"
-          S="$OUT/steps"
-          mkdir -p "$S"
-          case "$PHASE" in
-            probe-check)
-              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run1 --manifest "$M" --out "$S"
-              $R step --arm A1o --engine-tree old --phase p2 --probe off --manifest "$M" --out "$S"
-              $R score --phase probe --out "$S" ;;
-            p2)
-              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run1 --manifest "$M" --out "$S"
-              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run2 --manifest "$M" --out "$S"
-              $R score --phase p2 --out "$S" ;;
-            p3)
-              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run1 --manifest "$M" --out "$S"
-              $R step --arm A1n --engine-tree harness --phase p3 --probe on --manifest "$M" --out "$S"
-              $R score --phase p3 --out "$S" ;;
-            short)
-              for arm in A1n A2n B1n B2n; do
-                $R step --arm "$arm" --engine-tree harness --phase short --probe on --manifest "$M" --out "$S"
-              done
-              for arm in B1o B2o; do
-                $R step --arm "$arm" --engine-tree old --phase short --probe on --manifest "$M" --out "$S"
-              done ;;
-            full)
-              pids=""
-              for arm in A1n A2n B1n B2n; do
-                $R step --arm "$arm" --engine-tree harness --phase full --probe on --manifest "$M" --out "$S" \
-                  > "$S/$arm-full.log" 2>&1 & pids="$pids $!"
-              done
-              rc=0; for p in $pids; do wait "$p" || rc=1; done
-              pids=""
-              for arm in B1o B2o; do
-                $R step --arm "$arm" --engine-tree old --phase full --probe on --manifest "$M" --out "$S" \
-                  > "$S/$arm-full.log" 2>&1 & pids="$pids $!"
-              done
-              for p in $pids; do wait "$p" || rc=1; done
-              tail -n 5 "$S"/*-full.log
-              [ "$rc" = 0 ] || exit 1
-              $R score --phase full --out "$S" ;;
-            *) echo "unknown phase $PHASE"; exit 1 ;;
-          esac
+          R="$PY -I harness/research/w1_lapse_confirm/run.py"; M="$OUT/dryload/manifest.json"; P="$OUT/pieces"
+          mkdir -p "$P"
+          $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run1 --manifest "$M" --out "$P" > "$P/A1o-p2-run1.log" 2>&1 & a=$!
+          $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run2 --manifest "$M" --out "$P" > "$P/A1o-p2-run2.log" 2>&1 & b=$!
+          $R step --arm A1o --engine-tree old --phase p2 --probe off --manifest "$M" --out "$P" > "$P/A1o-p2-probeoff.log" 2>&1 & c=$!
+          $R step --arm A1n --engine-tree harness --phase p3 --probe on --manifest "$M" --out "$P" > "$P/A1n-p3.log" 2>&1 & d=$!
+          rc=0; for p in $a $b $c $d; do wait "$p" || rc=1; done
+          tail -n 3 "$P"/*.log
+          [ "$rc" = 0 ]
+          for s in p2 probe p3; do $R score --phase "$s" --out "$P" > "$P/score-$s.log" 2>&1 || echo "score $s exit $?"; done
+          tail -n 40 "$P"/score-*.log
+
+      - name: Phase 2 - identity checks against phase 1 (A1o and A1' 10 steps each, bit for bit)
+        id: identity
+        if: steps.compare.outputs.code == '0' && inputs.phase == 'phase2'
+        run: |
+          echo "time_steps_possible=true" >> "$GITHUB_OUTPUT"
+          R="$PY -I harness/research/w1_lapse_confirm/run.py"; M="$OUT/dryload/manifest.json"; P="$OUT/pieces"
+          mkdir -p "$P"
+          $R step --arm A1o --engine-tree old --phase p2 --probe on --tag idcheck --manifest "$M" --out "$P"
+          $R step --arm A1n --engine-tree harness --phase p3 --probe on --tag idcheck --manifest "$M" --out "$P"
+          set +e
+          "$PY" -I host/tools/w1_phase2_checks.py identity --harness harness --phase1 "$GITHUB_WORKSPACE/phase1-ref" \
+            --phase2 "$P" --out "$OUT/identity-vs-phase1.json"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Phase 2 - speed hold point (projected section 4 makespan over 300 min stops here)
+        id: speed
+        if: steps.identity.outputs.code == '0'
+        run: |
+          set +e
+          "$PY" -I host/tools/w1_phase2_checks.py speed --phase2 "$OUT/pieces" --out "$OUT/speed-hold.json"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Phase 2 - P4 short test to t 0.03 (scratch), then the six full arms, section 4 schedule; score
+        id: phase2
+        if: steps.speed.outputs.code == '0'
+        run: |
+          R="$PY -I harness/research/w1_lapse_confirm/run.py"; M="$OUT/dryload/manifest.json"
+          one() { $R step --arm "$1" --engine-tree "$2" --phase "$3" --probe on --manifest "$M" --out "$4" > "$4/$1-$3.log" 2>&1; }
+          # AMENDMENT-6 r3 s4: A2', B2', B2o (4388 steps) on three CPUs; A1', B1', B1o (2194) in turn on the fourth.
+          schedule() {
+            mkdir -p "$2"
+            one A2n harness "$1" "$2" & a=$!
+            one B2n harness "$1" "$2" & b=$!
+            one B2o old "$1" "$2" & c=$!
+            ( one A1n harness "$1" "$2" && one B1n harness "$1" "$2" && one B1o old "$1" "$2" ) & d=$!
+            rc=0; for p in $a $b $c $d; do wait "$p" || rc=1; done
+            tail -n 3 "$2"/*.log
+            return $rc
+          }
+          schedule short "$OUT/short"
+          schedule full "$OUT/pieces"
+          $R score --phase full --out "$OUT/pieces"
 
       - name: Verdict
         id: verdict
         if: always()
         run: |
           miss=false
+          stepped="${{ steps.phase1.outputs.time_steps_possible }}${{ steps.identity.outputs.time_steps_possible }}"
+          ended="${{ steps.phase1.outcome }}${{ steps.identity.outcome }}${{ steps.phase2.outcome }}"
           if [ "${{ steps.cpu.outputs.code }}" = 3 ] || [ "${{ steps.runtime.outputs.code }}" = 3 ] \
              || [ "${{ steps.compare.outputs.code }}" = 3 ]; then
             miss=true; result=hardware_miss
-          elif [ "${{ steps.compare.outputs.code }}" = 0 ] && [ "${{ inputs.phase }}" = dryload-only ]; then
-            result=dryload_bitwise_match
-          elif [ "${{ steps.phase.outcome }}" = success ]; then
+          elif [ -n "$stepped" ] && echo "$ended" | grep -q cancelled; then
+            result=void_after_time_step
+          elif [ "${{ steps.phase1.outcome }}" = success ] || [ "${{ steps.phase2.outcome }}" = success ]; then
             result=phase_complete
-          elif [ "${{ steps.phase.outputs.time_steps_possible }}" = true ]; then
+          elif [ "${{ steps.identity.outputs.code }}" = 5 ]; then
+            result=stop_identity_differs_from_phase1
+          elif [ "${{ steps.speed.outputs.code }}" = 5 ]; then
+            result=stop_speed_hold_point
+          elif [ -n "$stepped" ]; then
             result=phase_failed_no_restart
           else
-            result=hard_failure
+            result=hard_failure_chain_ends
           fi
           echo "hardware_miss=$miss" >> "$GITHUB_OUTPUT"
           echo "result=$result" >> "$GITHUB_OUTPUT"
-          echo "attempt ${{ inputs.attempt }}: $result (cpu ${{ steps.cpu.outputs.code }}, runtime ${{ steps.runtime.outputs.code }}, compare ${{ steps.compare.outputs.code }}, phase ${{ steps.phase.outcome }})" | tee "$OUT/verdict.txt"
-          [ "$result" = hard_failure ] || [ "$result" = phase_failed_no_restart ] && exit 1 || exit 0
+          echo "attempt ${{ inputs.attempt }}: $result (stage1 ${{ steps.cpu.outputs.code }}, stage2 ${{ steps.runtime.outputs.code }}, check C ${{ steps.compare.outputs.code }}, identity ${{ steps.identity.outputs.code }}, speed ${{ steps.speed.outputs.code }})" | tee "$OUT/verdict.txt"
+          case "$result" in hardware_miss|phase_complete) exit 0 ;; *) exit 1 ;; esac
 
-      - name: SHA256SUMS of every output
+      - name: SHA256SUMS of the pieces and of every output
         if: always()
         run: |
+          if [ -d "$OUT/pieces" ]; then
+            (cd "$OUT/pieces" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+          fi
           cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           wc -l SHA256SUMS
 
-      - name: Upload every output
+      - name: Upload the pieces (phase 1 or phase 2 records, with their SHA256SUMS)
+        id: up_pieces
+        if: always() && hashFiles('w1-out/pieces/SHA256SUMS') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: w1-attempt-${{ inputs.attempt }}-${{ inputs.phase }}-pieces
+          path: ${{ env.OUT }}/pieces
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload everything the job wrote (landing record, stage 1 and 2, check C, dry load, verdict)
+        id: up_all
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: w1-attempt-${{ inputs.attempt }}-${{ inputs.phase }}
+          name: w1-attempt-${{ inputs.attempt }}-${{ inputs.phase }}-job
           path: ${{ env.OUT }}
           if-no-files-found: error
           retention-days: 90
+
+      - name: Artifact digests
+        if: always()
+        run: |
+          echo "pieces: ${{ steps.up_pieces.outputs.artifact-id }} ${{ steps.up_pieces.outputs.artifact-digest }}"
+          echo "job: ${{ steps.up_all.outputs.artifact-id }} ${{ steps.up_all.outputs.artifact-digest }}"
+          { echo "### attempt ${{ inputs.attempt }} (${{ inputs.phase }})"
+            echo "pieces artifact digest: ${{ steps.up_pieces.outputs.artifact-digest }}"
+            echo "job artifact digest: ${{ steps.up_all.outputs.artifact-digest }}"; } >> "$GITHUB_STEP_SUMMARY"
