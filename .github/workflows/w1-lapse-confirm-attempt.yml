@@ -6,7 +6,9 @@
 # HARNESS_COMMIT is harness commit H: setup-array shas, the one-job driver and the runner host record (H1 under the
 # same gate; r3 s1, r4 s1a). CHECK_C_REF names the record
 # of H's H1 dry load (r4 s6 step 4b), which does not exist yet: until it is committed at the dispatched ref, check C
-# cannot read it and the attempt ends as a hard failure before any time step.
+# cannot read it and the attempt ends as a hard failure before any time step. Commit order (AMENDMENT-1 to r4, Drive
+# 1trxdGNvumtcDjwqmWwlyLzs2vBHZotYIhvv9bj6EXXU): H -> W -> R (adds only that H1 record; dryload-only dispatch at R)
+# -> P (adds only PRERUN_FILE; run dispatch at P). Neither R nor P changes this file.
 #
 # Order: run-attempt check -> stage 1 (CPU, before any checkout or install) -> gated env -> stage 2 -> fresh 7-arm
 # dry load -> check C -> (mode run) tools/w1_one_job.py -> verdict -> one upload at the job's end.
@@ -45,7 +47,7 @@ jobs:
     env:
       HARNESS_COMMIT: bcaa1841945242fe1a4bea4333db3c0b9320823e   # H (r4 s6 step 2), with the runner host record
       CHECK_C_REF: results/research/w1_lapse_confirm_h1_dryload_bcaa184   # r4 step 4b record of H: not made yet
-      PRERUN_FILE: ""   # P4 (r4 s4 step 6): the filled PRERUN r14 in the dispatched commit; set when it exists
+      PRERUN_FILE: results/research/w1_lapse_confirm/PRERUN.md   # P4: PRERUN r14, added by commit P (A1 to r4 s2)
       OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
       UV_VERSION: "0.11.32"
       UV_SHA256: aab924fd522efd06f1c5f3b93a243864fc453132c94b2dc49f1371b528a4b967   # uv-x86_64-unknown-linux-gnu.tar.gz
@@ -70,7 +72,9 @@ jobs:
           { echo "attempt ${{ inputs.attempt }} mode ${{ inputs.mode }} $(date -u +%FT%TZ)"
             echo "runner image ${ImageOS:-?} ${ImageVersion:-?}, runner ${RUNNER_NAME:-?}"
             grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(nproc)"; uname -r
-            grep -m1 '^flags' /proc/cpuinfo; } | tee "$OUT/stage1.txt"
+            grep -m1 '^flags' /proc/cpuinfo
+            echo "glibc package (recorded only, A1 to r4 s1a): $(dpkg-query -W -f='${Package} ${Version} ${Architecture}' libc6 2>&1)"
+          } | tee "$OUT/stage1.txt"
           missing=""
           for f in avx512f avx512cd avx512bw avx512dq avx512vl fma avx2; do
             grep -m1 '^flags' /proc/cpuinfo | grep -qw "$f" || missing="$missing $f"

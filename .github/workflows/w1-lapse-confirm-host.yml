@@ -47,7 +47,10 @@ jobs:
           [ "$GITHUB_RUN_ATTEMPT" = 1 ] || { echo "REFUSED: run attempt $GITHUB_RUN_ATTEMPT; a new dispatch needs his go"; exit 1; }
           case "$MAX" in ''|*[!0-9]*) echo "max_attempts must be a whole number"; exit 1 ;; esac
           if [ "$MAX" -lt 1 ] || [ "$MAX" -gt 10 ]; then echo "max_attempts must be 1 to 10"; exit 1; fi
-          [ "$MAX" = 10 ] || echo "NOTE: max_attempts $MAX is not AMENDMENT-6's predeclared 10"
+          if [ "$MAX" != 10 ]; then
+            if [ "${{ inputs.mode }}" = run ]; then echo "REFUSED: mode run needs max_attempts 10 (r3 s3; A1 to r4 s2)"; exit 1; fi
+            echo "NOTE: max_attempts $MAX is not AMENDMENT-6's predeclared 10 (allowed for dryload-only only)"
+          fi
           echo "mode ${{ inputs.mode }}, at most $MAX attempts, ref ${{ github.ref }} at ${{ github.sha }}"
 
   a1:
