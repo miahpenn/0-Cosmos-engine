@@ -1,0 +1,254 @@
+# W1 lapse confirming run: one attempt on one GitHub-hosted runner (Wright, 2026-12-06).
+# AMENDMENT-6 r4 (Drive 1MVja7vDiELlMv8GrkljTLNVCMXrs93u5tgusfuBrtwA, Lumen² 19:06 UTC), PROPOSED, NOT ADOPTED when
+# this was written: the workflow commit W of r4 s6 step 2. Called only by w1-lapse-confirm-host.yml (workflow_call);
+# never runs on push, pull request or schedule.
+#
+# HARNESS_COMMIT is harness commit H: setup-array shas, the one-job driver and the runner host record (H1 under the
+# same gate; r3 s1, r4 s1a). CHECK_C_REF names the record
+# of H's H1 dry load (r4 s6 step 4b), which does not exist yet: until it is committed at the dispatched ref, check C
+# cannot read it and the attempt ends as a hard failure before any time step. Commit order (AMENDMENT-1 to r4, Drive
+# 1trxdGNvumtcDjwqmWwlyLzs2vBHZotYIhvv9bj6EXXU): H -> W -> R (adds only that H1 record; dryload-only dispatch at R)
+# -> P (adds only PRERUN_FILE; run dispatch at P). Neither R nor P changes this file.
+#
+# Order: run-attempt check -> stage 1 (CPU, before any checkout or install) -> gated env -> stage 2 -> fresh 7-arm
+# dry load -> check C -> (mode run) tools/w1_one_job.py -> verdict -> one upload at the job's end.
+# Hardware miss (job green, hardware_miss=true; the chain may try a new runner): a stage 1 item, a stage 2 hardware
+# item (OpenBLAS core, NumPy targets) or a difference in check C's t = 0 numbers alone. Anything else before a time
+# step ends the chain. From the first command that can take a time step, every failure is a result and nothing
+# restarts; a job that times out or is cancelled there is void.
+name: W1 lapse confirm attempt
+
+on:
+  workflow_call:
+    inputs:
+      attempt:
+        type: number
+        required: true
+      mode:
+        type: string
+        required: true
+    outputs:
+      hardware_miss:
+        value: ${{ jobs.attempt.outputs.hardware_miss }}
+      result:
+        value: ${{ jobs.attempt.outputs.result }}
+
+permissions:
+  contents: read
+
+jobs:
+  attempt:
+    name: attempt ${{ inputs.attempt }} (${{ inputs.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
+      result: ${{ steps.verdict.outputs.result }}
+    env:
+      HARNESS_COMMIT: ad4cb0571d59ac95f28545db563414cd4820bed6   # H (r4 s6 step 2), with the runner host record
+      CHECK_C_REF: results/research/w1_lapse_confirm_h1_dryload_ad4cb05   # r4 step 4b record of H: not made yet
+      PRERUN_FILE: results/research/w1_lapse_confirm/PRERUN.md   # P4: PRERUN r14, added by commit P (A1 to r4 s2)
+      OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
+      UV_VERSION: "0.11.32"
+      UV_SHA256: aab924fd522efd06f1c5f3b93a243864fc453132c94b2dc49f1371b528a4b967   # uv-x86_64-unknown-linux-gnu.tar.gz
+      PYTHON_VERSION: "3.13.5"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OUT: ${{ github.workspace }}/w1-out
+      PY: ${{ github.workspace }}/venv/bin/python
+    steps:
+      - name: Refuse a re-run (GitHub's Re-run buttons would bypass the no-restart rule)
+        id: once
+        run: |
+          mkdir -p "$OUT"
+          echo "W1_JOB_START=$(date +%s)" >> "$GITHUB_ENV"   # r4 s5 hold point: elapsed job time
+          echo "run ${GITHUB_RUN_ID} attempt ${GITHUB_RUN_ATTEMPT}" | tee "$OUT/run-attempt.txt"
+          [ "$GITHUB_RUN_ATTEMPT" = 1 ] || { echo "REFUSED: run attempt $GITHUB_RUN_ATTEMPT; a new dispatch needs his go"; exit 1; }
+
+      - name: Stage 1 - CPU flags and CPU count, before any checkout or install
+        id: cpu
+        run: |
+          { echo "attempt ${{ inputs.attempt }} mode ${{ inputs.mode }} $(date -u +%FT%TZ)"
+            echo "runner image ${ImageOS:-?} ${ImageVersion:-?}, runner ${RUNNER_NAME:-?}"
+            grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(nproc)"; uname -r
+            grep -m1 '^flags' /proc/cpuinfo
+            echo "glibc package (recorded only, A1 to r4 s1a): $(dpkg-query -W -f='${Package} ${Version} ${Architecture}' libc6 2>&1)"
+            echo "boot time (recorded only, here once; not in the harness profile): $(grep -m1 '^btime ' /proc/stat)"
+          } | tee "$OUT/stage1.txt"
+          missing=""
+          for f in avx512f avx512cd avx512bw avx512dq avx512vl fma avx2; do
+            grep -m1 '^flags' /proc/cpuinfo | grep -qw "$f" || missing="$missing $f"
+          done
+          miss=""
+          [ -n "$missing" ] && miss="CPU flags missing:$missing"
+          [ "$(nproc)" -ge 4 ] || miss="$miss; $(nproc) logical CPUs (need 4)"
+          if [ -n "$miss" ]; then
+            echo "HARDWARE MISS (stage 1): $miss" | tee -a "$OUT/stage1.txt"
+            echo "code=3" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the guard, check C, the H1 records and the PRERUN (the dispatched commit)
+        if: steps.cpu.outputs.code == '0'
+        uses: actions/checkout@v4
+        with:
+          path: host
+          persist-credentials: false
+          sparse-checkout: |
+            tools/w1_runner_guard.py
+            tools/w1_dryload_compare.py
+            tools/w1_requirements_h1.txt
+            tools/native_v1_runtime_preflight.py
+            ${{ env.CHECK_C_REF }}
+            ${{ env.PRERUN_FILE }}
+          sparse-checkout-cone-mode: false
+
+      - name: Check out the harness commit (new rows; engine and vendor from the harness tree)
+        if: steps.cpu.outputs.code == '0'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HARNESS_COMMIT }}
+          path: harness
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check out the old rows (main 24891528)
+        if: steps.cpu.outputs.code == '0'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.OLD_ROWS }}
+          path: old
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Gated env - uv 0.11.32 (sha256-checked) outside it; Python 3.13.5 and exactly H1's seven wheels, by sha256
+        if: steps.cpu.outputs.code == '0'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -LsSfo uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${UV_SHA256}  uv.tar.gz" | sha256sum -c -
+          tar -xzf uv.tar.gz && cd "$GITHUB_WORKSPACE"
+          UV="$RUNNER_TEMP/uv-x86_64-unknown-linux-gnu/uv"
+          "$UV" --version
+          "$UV" python install "$PYTHON_VERSION"
+          "$UV" venv --python "$PYTHON_VERSION" "$GITHUB_WORKSPACE/venv"
+          "$UV" pip install --python "$PY" --no-deps --require-hashes -r host/tools/w1_requirements_h1.txt
+
+      - name: Stage 2 - gated env (OpenBLAS cores and library shas, NumPy targets, versions, OS, threads, freeze)
+        id: runtime
+        if: steps.cpu.outputs.code == '0'
+        run: |
+          set +e
+          "$PY" -I host/tools/w1_runner_guard.py runtime --out "$OUT/stage2.json"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Fresh 7-arm dry load (zero time steps)
+        id: dryload
+        if: steps.runtime.outputs.code == '0'
+        run: |
+          mkdir -p "$OUT/dryload"
+          for arm in A1n A2n B1n B2n; do
+            "$PY" -I harness/research/w1_lapse_confirm/run.py dryload --arm "$arm" --engine-tree harness --out "$OUT/dryload"
+          done
+          for arm in A1o B1o B2o; do
+            "$PY" -I harness/research/w1_lapse_confirm/run.py dryload --arm "$arm" --engine-tree old --out "$OUT/dryload"
+          done
+          "$PY" -I harness/research/w1_lapse_confirm/run.py manifest --out "$OUT/dryload"   # a failure ends the attempt here
+          [ -s "$OUT/dryload/manifest.json" ] || { echo "no manifest.json: hard failure before check C"; exit 1; }
+
+      - name: Check C - t = 0 bitwise compare against the H1 record (system Python, outside the gated env)
+        id: compare
+        if: steps.dryload.outcome == 'success'
+        run: |
+          set +e
+          python3 -I host/tools/w1_dryload_compare.py --h1 "host/$CHECK_C_REF" --run "$OUT/dryload" --out "$OUT/check-c.json"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: P4 - record the sha256 of the filled PRERUN in the dispatched commit (mode run)
+        id: prerun
+        if: steps.compare.outputs.code == '0' && inputs.mode == 'run'
+        run: |
+          [ -n "$PRERUN_FILE" ] && [ -f "host/$PRERUN_FILE" ] || { echo "REFUSED: no filled PRERUN at the dispatched ref"; exit 1; }
+          sha256sum "host/$PRERUN_FILE" | tee "$OUT/prerun.sha256"
+
+      # ---- From here a command can take a time step: every failure is a result, and nothing restarts. ----
+      - name: Run - 10-step pieces, automatic stops, short test and speed hold, six full arms, score, verdicts
+        id: run
+        if: steps.prerun.outcome == 'success' && inputs.mode == 'run'
+        timeout-minutes: 320   # its own limit (r4 s5), so the job's 350 always leaves time for the upload
+        run: |
+          echo "time_steps_possible=true" >> "$GITHUB_OUTPUT"
+          set +e
+          python3 -I harness/research/w1_lapse_confirm/one_job.py --python "$PY" --root "$GITHUB_WORKSPACE" \
+            --manifest "$OUT/dryload/manifest.json" --out "$OUT" --job-start "$W1_JOB_START"
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+
+      - name: Verdict
+        id: verdict
+        if: always()
+        run: |
+          miss=false
+          if [ "${{ steps.cpu.outputs.code }}" = 3 ] || [ "${{ steps.runtime.outputs.code }}" = 3 ] \
+             || [ "${{ steps.compare.outputs.code }}" = 3 ]; then
+            miss=true; result=hardware_miss
+          elif [ "${{ steps.compare.outputs.code }}" = 0 ] && [ "${{ inputs.mode }}" = dryload-only ]; then
+            result=dryload_bitwise_match
+          elif [ "${{ steps.run.outputs.time_steps_possible }}" = true ]; then
+            case "${{ steps.run.outcome }}/${{ steps.run.outputs.code }}" in
+              success/0) result=run_complete_all_pass ;;
+              cancelled/*|*/) result=void_after_time_step ;;
+              */5) result=stop_automatic_or_speed_hold ;;
+              */6) result=stop_fail_verdict ;;
+              */7) result=stop_not_pass_verdict ;;
+              *) result=run_failed_no_restart ;;
+            esac
+          else
+            result=hard_failure_chain_ends
+          fi
+          echo "hardware_miss=$miss" >> "$GITHUB_OUTPUT"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "attempt ${{ inputs.attempt }}: $result (stage1 ${{ steps.cpu.outputs.code }}, stage2 ${{ steps.runtime.outputs.code }}, check C ${{ steps.compare.outputs.code }}, run ${{ steps.run.outcome }} ${{ steps.run.outputs.code }})" | tee "$OUT/verdict.txt"
+          case "$result" in hardware_miss|dryload_bitwise_match|run_complete_all_pass) exit 0 ;; *) exit 1 ;; esac
+
+      - name: SHA256SUMS of every output
+        if: always()
+        run: |
+          cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          wc -l SHA256SUMS
+
+      - name: Upload everything the job wrote (one upload, at the job's end)
+        id: upload
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: w1-attempt-${{ inputs.attempt }}-${{ inputs.mode }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload, one retry (r4 s7)
+        id: upload2
+        if: always() && steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: w1-attempt-${{ inputs.attempt }}-${{ inputs.mode }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
+
+      - name: Artifact digest
+        if: always()
+        run: |
+          id="${{ steps.upload.outputs.artifact-id }}${{ steps.upload2.outputs.artifact-id }}"
+          digest="${{ steps.upload.outputs.artifact-digest }}${{ steps.upload2.outputs.artifact-digest }}"
+          echo "artifact $id digest $digest (upload ${{ steps.upload.outcome }}, retry ${{ steps.upload2.outcome }})"
+          echo "attempt ${{ inputs.attempt }} artifact digest: $digest" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$digest" ] || { echo "NO ARTIFACT: every piece is void (r4 s7)"; exit 1; }

@@ -1,0 +1,137 @@
+# W1 lapse confirming run: GitHub Actions host (Wright, 2026-12-06). Dispatch only.
+#
+# AMENDMENT-6 r4 (Drive 1MVja7vDiELlMv8GrkljTLNVCMXrs93u5tgusfuBrtwA), PROPOSED, NOT ADOPTED when this was written:
+# the workflow commit W of r4 s6 step 2. Building this host is not a run go: his one adoption (r4, H and W, the H1
+# dry load of H, both workflow files on main, a zero-step dryload-only dispatch) and then his run go are needed.
+#
+# HARNESS: the attempt workflow names harness commit H, which holds the runner host record (see its header).
+#
+# A fixed chain of up to ten attempts inside this one workflow, each attempt its own job on a fresh runner; no
+# self-dispatch, no actions: write. Attempt N+1 runs only if attempt N reported a hardware miss. max_attempts = 10
+# is AMENDMENT-6's predeclared value.
+#   dryload-only  host gate and check C only: zero time steps (shows which chips land).
+#   run           the whole run in one job: 10-step pieces, automatic stops, short test and speed hold, six full
+#                 arms, score, verdicts.
+# The workflow copies at the dispatched ref (W) govern; main's copies must be blob-equal (r4 s6 step 4c).
+name: W1 lapse confirm host
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dryload-only (zero time steps) or run"
+        type: choice
+        required: true
+        options: [dryload-only, run]
+      max_attempts:
+        description: "AMENDMENT-6 retry limit (predeclared 10; 1 to 10)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: w1-lapse-confirm-host
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check inputs and refuse a re-run
+        env:
+          MAX: ${{ inputs.max_attempts }}
+        run: |
+          [ "$GITHUB_RUN_ATTEMPT" = 1 ] || { echo "REFUSED: run attempt $GITHUB_RUN_ATTEMPT; a new dispatch needs his go"; exit 1; }
+          case "$MAX" in ''|*[!0-9]*) echo "max_attempts must be a whole number"; exit 1 ;; esac
+          if [ "$MAX" -lt 1 ] || [ "$MAX" -gt 10 ]; then echo "max_attempts must be 1 to 10"; exit 1; fi
+          if [ "$MAX" != 10 ]; then
+            if [ "${{ inputs.mode }}" = run ]; then echo "REFUSED: mode run needs max_attempts 10 (r3 s3; A1 to r4 s2)"; exit 1; fi
+            echo "NOTE: max_attempts $MAX is not AMENDMENT-6's predeclared 10 (allowed for dryload-only only)"
+          fi
+          echo "mode ${{ inputs.mode }}, at most $MAX attempts, ref ${{ github.ref }} at ${{ github.sha }}"
+
+  a1:
+    needs: plan
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 1, mode: "${{ inputs.mode }}"}
+
+  a2:
+    needs: a1
+    if: needs.a1.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 2
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 2, mode: "${{ inputs.mode }}"}
+
+  a3:
+    needs: a2
+    if: needs.a2.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 3
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 3, mode: "${{ inputs.mode }}"}
+
+  a4:
+    needs: a3
+    if: needs.a3.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 4
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 4, mode: "${{ inputs.mode }}"}
+
+  a5:
+    needs: a4
+    if: needs.a4.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 5
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 5, mode: "${{ inputs.mode }}"}
+
+  a6:
+    needs: a5
+    if: needs.a5.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 6
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 6, mode: "${{ inputs.mode }}"}
+
+  a7:
+    needs: a6
+    if: needs.a6.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 7
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 7, mode: "${{ inputs.mode }}"}
+
+  a8:
+    needs: a7
+    if: needs.a7.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 8
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 8, mode: "${{ inputs.mode }}"}
+
+  a9:
+    needs: a8
+    if: needs.a8.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 9
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 9, mode: "${{ inputs.mode }}"}
+
+  a10:
+    needs: a9
+    if: needs.a9.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 10
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 10, mode: "${{ inputs.mode }}"}
+
+  summary:
+    needs: [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Summary (ten misses = INCONCLUSIVE host result, back to Jeremiah)
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | python3 -c '
+          import json, sys
+          needs = json.load(sys.stdin)
+          rows = sorted((int(k[1:]), v["result"], v.get("outputs", {}).get("result", "")) for k, v in needs.items())
+          for n, job, verdict in rows:
+              shown = verdict or "none"
+              print(f"attempt {n}: job {job}, verdict {shown}")
+          verdicts = [v for _, _, v in rows if v]
+          if any(v in ("dryload_bitwise_match", "run_complete_all_pass") for v in verdicts):
+              sys.exit(0)
+          if verdicts and all(v == "hardware_miss" for v in verdicts):
+              print("every attempt missed: INCONCLUSIVE host result (no machine found)")
+          sys.exit(1)'
