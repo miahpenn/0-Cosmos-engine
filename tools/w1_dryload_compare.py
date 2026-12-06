@@ -18,7 +18,9 @@ import sys
 from pathlib import Path
 
 ARMS = ("A1n", "A2n", "B1n", "B2n", "A1o", "B1o", "B2o")
-NUMERIC = ("t0_lapse", "t0_vs_591_trace_C", "R5_t0_cells_0_13")
+# t = 0 numbers (a difference here alone is a hardware miss). t0_setup_array_sha256 is compared once a harness
+# commit records it (Big L's whole-t = 0-state item); the cb8dccb records do not hold it.
+NUMERIC = ("t0_lapse", "t0_vs_591_trace_C", "R5_t0_cells_0_13", "t0_setup_array_sha256")
 SKIP = ("profile", "refuse_to_start_problems", "clean")
 # Profile items expected to differ on a host that is not H1. AMENDMENT-6 predeclares the final list.
 HOST_ITEMS = ("hostname", "container_id", "boot_id", "cpu_model", "cpu_flags_sha256", "cpu_count", "os", "kernel",
@@ -48,6 +50,8 @@ def compare(h1_dir, run_dir):
             diff(h1.get(key), run.get(key), f"/{key}", numeric if key in NUMERIC else identity)
         problems = [p for p in run.get("refuse_to_start_problems", [])
                     if p.split(":", 1)[0].strip() not in HOST_ITEMS]
+        if h1.get("refuse_to_start_problems"):
+            problems.append("the reference record itself has refuse-to-start problems")
         report["arms"][arm] = {"numeric_differences": numeric, "identity_differences": identity,
                                "non_host_problems": problems,
                                "host_problems": [p for p in run.get("refuse_to_start_problems", []) if p not in problems]}

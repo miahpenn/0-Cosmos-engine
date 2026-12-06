@@ -1,53 +1,35 @@
 # W1 lapse confirming run: GitHub Actions host (Wright, 2026-12-06). Dispatch only.
 #
-# Built to AMENDMENT-6 r3 as amended 18:57 UTC (Drive 1hABzBZHqUKZpHfBP08QOGl9vN15Xaf7phvqV8qsdk60): PROPOSED, NOT
-# ADOPTED. Jeremiah's "Precisely. Let's do it" (main chat, 18:38 UTC) lifted the hold only to build this host. It
-# is not a run go: each phase dispatch needs his go in his own words, and AMENDMENT-6 needs his adoption first.
+# AMENDMENT-6 r4 (Drive 1MVja7vDiELlMv8GrkljTLNVCMXrs93u5tgusfuBrtwA), PROPOSED, NOT ADOPTED when this was written:
+# the workflow commit W of r4 s6 step 2. Building this host is not a run go: his one adoption (r4, H and W, the H1
+# dry load of H, both workflow files on main, a zero-step dryload-only dispatch) and then his run go are needed.
 #
-# HARNESS PIN: the attempt workflow checks out cb8dccb, which refuses to step off H1. The runner host record
-# (AMENDMENT-6 r3 s1, s6 step 2) is a harness commit that needs his go; until then every phase stops at its first
-# step with a REFUSED record.
+# HARNESS: the attempt workflow names the draft harness commit H, which still refuses to step off H1 (see its header).
 #
-# A fixed chain of up to ten attempts inside this one workflow (AMENDMENT-6 r3 s3), each attempt its own job on a
-# fresh runner; no self-dispatch. Attempt N+1 runs only if attempt N reported a hardware miss. max_attempts = 10 is
-# AMENDMENT-6's predeclared value; a dispatch with any other value is not a dispatch of that design.
-#   phase1  one job, timeout 60 min: P2' run1 and run2, A1o probe off, A1' 10 steps (four at once), scored.
-#   phase2  one job, timeout 350 min: identity checks against phase 1's records, speed hold point, P4 short test,
-#           the six full arms on the section 4 schedule, scored. Needs phase 1's run id, pieces artifact name and
-#           SHA256SUMS sha (from PRERUN r13).
+# A fixed chain of up to ten attempts inside this one workflow, each attempt its own job on a fresh runner; no
+# self-dispatch, no actions: write. Attempt N+1 runs only if attempt N reported a hardware miss. max_attempts = 10
+# is AMENDMENT-6's predeclared value.
+#   dryload-only  host gate and check C only: zero time steps (shows which chips land).
+#   run           the whole run in one job: 10-step pieces, automatic stops, short test and speed hold, six full
+#                 arms, score, verdicts.
+# The workflow copies at the dispatched ref (W) govern; main's copies must be blob-equal (r4 s6 step 4c).
 name: W1 lapse confirm host
 
 on:
   workflow_dispatch:
     inputs:
-      phase:
-        description: "One phase per dispatch"
+      mode:
+        description: "dryload-only (zero time steps) or run"
         type: choice
         required: true
-        options: [phase1, phase2]
+        options: [dryload-only, run]
       max_attempts:
-        description: "AMENDMENT-6 r3 retry limit (predeclared 10; 1 to 10)"
+        description: "AMENDMENT-6 retry limit (predeclared 10; 1 to 10)"
         type: string
         required: true
-      phase1_run_id:
-        description: "phase2 only: the workflow run id of the phase 1 dispatch"
-        type: string
-        required: false
-        default: ""
-      phase1_artifact:
-        description: "phase2 only: phase 1's pieces artifact (w1-attempt-N-phase1-pieces)"
-        type: string
-        required: false
-        default: ""
-      phase1_sums_sha256:
-        description: "phase2 only: sha256 of phase 1's pieces SHA256SUMS, as PRERUN r13 records it"
-        type: string
-        required: false
-        default: ""
 
 permissions:
   contents: read
-  actions: read   # phase 2 downloads phase 1's records from that run's artifacts
 
 concurrency:
   group: w1-lapse-confirm-host
@@ -58,132 +40,74 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check inputs
+      - name: Check inputs and refuse a re-run
         env:
-          PHASE: ${{ inputs.phase }}
           MAX: ${{ inputs.max_attempts }}
-          RUN_ID: ${{ inputs.phase1_run_id }}
-          ARTIFACT: ${{ inputs.phase1_artifact }}
-          SUMS: ${{ inputs.phase1_sums_sha256 }}
         run: |
+          [ "$GITHUB_RUN_ATTEMPT" = 1 ] || { echo "REFUSED: run attempt $GITHUB_RUN_ATTEMPT; a new dispatch needs his go"; exit 1; }
           case "$MAX" in ''|*[!0-9]*) echo "max_attempts must be a whole number"; exit 1 ;; esac
           if [ "$MAX" -lt 1 ] || [ "$MAX" -gt 10 ]; then echo "max_attempts must be 1 to 10"; exit 1; fi
-          [ "$MAX" = 10 ] || echo "NOTE: max_attempts $MAX is not AMENDMENT-6 r3's predeclared 10"
-          if [ "$PHASE" = phase2 ]; then
-            case "$RUN_ID" in ''|*[!0-9]*) echo "phase2 needs phase1_run_id"; exit 1 ;; esac
-            case "$ARTIFACT" in w1-attempt-*-phase1-pieces) ;; *) echo "phase2 needs phase1_artifact"; exit 1 ;; esac
-            echo "$SUMS" | grep -Eq '^[0-9a-f]{64}$' || { echo "phase2 needs phase1_sums_sha256"; exit 1; }
-          fi
-          echo "phase $PHASE, at most $MAX attempts, ref ${{ github.ref }} at ${{ github.sha }}"
+          [ "$MAX" = 10 ] || echo "NOTE: max_attempts $MAX is not AMENDMENT-6's predeclared 10"
+          echo "mode ${{ inputs.mode }}, at most $MAX attempts, ref ${{ github.ref }} at ${{ github.sha }}"
 
   a1:
     needs: plan
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 1
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 1, mode: "${{ inputs.mode }}"}
 
   a2:
     needs: a1
     if: needs.a1.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 2
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 2
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 2, mode: "${{ inputs.mode }}"}
 
   a3:
     needs: a2
     if: needs.a2.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 3
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 3
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 3, mode: "${{ inputs.mode }}"}
 
   a4:
     needs: a3
     if: needs.a3.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 4
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 4
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 4, mode: "${{ inputs.mode }}"}
 
   a5:
     needs: a4
     if: needs.a4.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 5
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 5
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 5, mode: "${{ inputs.mode }}"}
 
   a6:
     needs: a5
     if: needs.a5.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 6
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 6
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 6, mode: "${{ inputs.mode }}"}
 
   a7:
     needs: a6
     if: needs.a6.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 7
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 7
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 7, mode: "${{ inputs.mode }}"}
 
   a8:
     needs: a7
     if: needs.a7.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 8
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 8
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 8, mode: "${{ inputs.mode }}"}
 
   a9:
     needs: a8
     if: needs.a8.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 9
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 9
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 9, mode: "${{ inputs.mode }}"}
 
   a10:
     needs: a9
     if: needs.a9.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 10
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
-    with:
-      attempt: 10
-      phase: ${{ inputs.phase }}
-      phase1_run_id: ${{ inputs.phase1_run_id }}
-      phase1_artifact: ${{ inputs.phase1_artifact }}
-      phase1_sums_sha256: ${{ inputs.phase1_sums_sha256 }}
+    with: {attempt: 10, mode: "${{ inputs.mode }}"}
 
   summary:
     needs: [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10]
@@ -203,7 +127,7 @@ jobs:
               shown = verdict or "none"
               print(f"attempt {n}: job {job}, verdict {shown}")
           verdicts = [v for _, _, v in rows if v]
-          if "phase_complete" in verdicts:
+          if any(v in ("dryload_bitwise_match", "run_complete_all_pass") for v in verdicts):
               sys.exit(0)
           if verdicts and all(v == "hardware_miss" for v in verdicts):
               print("every attempt missed: INCONCLUSIVE host result (no machine found)")
