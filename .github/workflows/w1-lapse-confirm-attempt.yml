@@ -45,8 +45,8 @@ jobs:
       hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
       result: ${{ steps.verdict.outputs.result }}
     env:
-      HARNESS_COMMIT: bcaa1841945242fe1a4bea4333db3c0b9320823e   # H (r4 s6 step 2), with the runner host record
-      CHECK_C_REF: results/research/w1_lapse_confirm_h1_dryload_bcaa184   # r4 step 4b record of H: not made yet
+      HARNESS_COMMIT: ad4cb0571d59ac95f28545db563414cd4820bed6   # H (r4 s6 step 2), with the runner host record
+      CHECK_C_REF: results/research/w1_lapse_confirm_h1_dryload_ad4cb05   # r4 step 4b record of H: not made yet
       PRERUN_FILE: results/research/w1_lapse_confirm/PRERUN.md   # P4: PRERUN r14, added by commit P (A1 to r4 s2)
       OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
       UV_VERSION: "0.11.32"
@@ -74,6 +74,7 @@ jobs:
             grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(nproc)"; uname -r
             grep -m1 '^flags' /proc/cpuinfo
             echo "glibc package (recorded only, A1 to r4 s1a): $(dpkg-query -W -f='${Package} ${Version} ${Architecture}' libc6 2>&1)"
+            echo "boot time (recorded only, here once; not in the harness profile): $(grep -m1 '^btime ' /proc/stat)"
           } | tee "$OUT/stage1.txt"
           missing=""
           for f in avx512f avx512cd avx512bw avx512dq avx512vl fma avx2; do

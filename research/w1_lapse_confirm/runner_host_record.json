@@ -35,7 +35,6 @@
   "container_id",
   "runner_name",
   "boot_id",
-  "boot_time",
   "cpu_model",
   "cpu_flags_sha256",
   "cpu_count",
