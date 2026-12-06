@@ -91,8 +91,6 @@ def host_profile():
         "hostname": socket.gethostname(),
         "container_id": os.environ.get("CLAUDE_CODE_CONTAINER_ID"),
         "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-        "boot_time": next((int(l.split()[1]) for l in Path("/proc/stat").read_text().splitlines()
-                           if l.startswith("btime ")), None),
         "runner_name": os.environ.get("RUNNER_NAME"),
         "runner_image": " ".join(filter(None, (os.environ.get("ImageOS"), os.environ.get("ImageVersion")))) or None,
         "cpu_model": model,
