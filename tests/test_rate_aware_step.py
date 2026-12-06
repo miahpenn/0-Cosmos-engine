@@ -23,12 +23,18 @@ def _state(S, D, phi, alpha):
 
 
 def _expected(S, D, phi, alpha):
-    lam = ss.SD_QUARTIC_LAMBDA
-    eS, eD = math.exp(-2 * ss.BETA_S * phi), math.exp(-2 * ss.BETA_D * phi)
-    vss = eS + 1.5 * lam * (S * S + D * D)
-    vdd = -eD + 1.5 * lam * (S * S + D * D)
-    vsd = 3 * lam * S * D
-    return alpha * math.sqrt(max(abs(vss), abs(vdd)) + abs(vsd))
+    """Independent restatement: (S, D, phi) frequency matrix G^-1/2 Hess G^-1/2, G = diag(1, 1, 1/KAPPA)."""
+    lam, bS, bD, K = ss.SD_QUARTIC_LAMBDA, ss.BETA_S, ss.BETA_D, ss.KAPPA
+    eS, eD = math.exp(-2 * bS * phi), math.exp(-2 * bD * phi)
+    H = np.array([
+        [eS + 1.5 * lam * (S * S + D * D), 3 * lam * S * D, -2 * bS * eS * S],
+        [3 * lam * S * D, -eD + 1.5 * lam * (S * S + D * D), 2 * bD * eD * D],
+        [-2 * bS * eS * S, 2 * bD * eD * D,
+         ss.V0 * ss.LAMBDA**2 * math.exp(-ss.LAMBDA * phi) + 2 * bS**2 * eS * S * S - 2 * bD**2 * eD * D * D],
+    ])
+    g = np.diag([1.0, 1.0, math.sqrt(K)])
+    M = g @ H @ g
+    return alpha * math.sqrt(max(np.sum(np.abs(M), axis=1)))
 
 
 def test_omega_max_matches_gershgorin_bound_cell_by_cell():
@@ -39,7 +45,24 @@ def test_omega_max_matches_gershgorin_bound_cell_by_cell():
 
 def test_empty_sea_rate_is_the_bare_mass_times_lapse():
     state = _state([0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.7, 1.3])
-    assert sd_potential_omega_max(state) == pytest.approx(1.3, rel=1e-15)
+    phi_rate2 = ss.KAPPA * ss.V0 * ss.LAMBDA**2        # phi's own potential, tiny beside the unit masses
+    assert sd_potential_omega_max(state) == pytest.approx(1.3 * math.sqrt(max(1.0, phi_rate2)), rel=1e-15)
+
+
+def test_bound_covers_the_true_largest_frequency():
+    rng = np.random.default_rng(7)
+    lam, bS, bD, K = ss.SD_QUARTIC_LAMBDA, ss.BETA_S, ss.BETA_D, ss.KAPPA
+    for _ in range(200):
+        S, D, phi = rng.normal(0, 1e-2), rng.normal(0, 1e-2), rng.normal(0, 1.0)
+        eS, eD = math.exp(-2 * bS * phi), math.exp(-2 * bD * phi)
+        H = np.array([[eS + 1.5 * lam * (S * S + D * D), 3 * lam * S * D, -2 * bS * eS * S],
+                      [3 * lam * S * D, -eD + 1.5 * lam * (S * S + D * D), 2 * bD * eD * D],
+                      [-2 * bS * eS * S, 2 * bD * eD * D,
+                       ss.V0 * ss.LAMBDA**2 * math.exp(-ss.LAMBDA * phi) + 2 * bS**2 * eS * S * S
+                       - 2 * bD**2 * eD * D * D]])
+        g = np.diag([1.0, 1.0, math.sqrt(K)])
+        true = math.sqrt(np.max(np.abs(np.linalg.eigvalsh(g @ H @ g))))
+        assert sd_potential_omega_max(_state([S], [D], [phi], [1.0])) >= true * (1 - 1e-12)
 
 
 def test_rate_limited_dt_takes_the_smaller_step_and_none_disables():

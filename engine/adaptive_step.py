@@ -166,9 +166,12 @@ def advance_with_radiation_admissibility_retries(
 # It changes only the step size; no field, source or equation is touched.
 
 def sd_potential_omega_max(state) -> float:
-    """Largest local oscillation rate of the S-D sea in coordinate time: max over cells of
-    alpha * sqrt(lambda_max), with lambda_max the Gershgorin bound on |eigenvalues| of the S-D Hessian of V_SD
-    (the coupled GEAR-91 form, phi held). Uses the scalar module's live constants, so research overrides apply."""
+    """Largest local oscillation rate of the scalar sector in coordinate time: max over cells of
+    alpha * sqrt(lambda_max), with lambda_max a Gershgorin bound on |eigenvalues| of the (S, D, phi) frequency
+    matrix: the Hessian of V_SD (coupled GEAR-91 form) plus phi's own potential, in the kinetic metric
+    diag(1, 1, 1/KAPPA), so the phi couplings enter scaled by sqrt(KAPPA) and phi's diagonal by KAPPA (Duet's
+    review item 4: the S-phi and D-phi cross terms are bounded, not dropped). Uses the scalar module's live
+    constants, so research overrides apply."""
     from . import scalar_system as ss
 
     S = np.asarray(state.scalars.S, dtype=float)
@@ -180,7 +183,17 @@ def sd_potential_omega_max(state) -> float:
     v_ss = eS + 1.5 * lam * S**2 + 1.5 * lam * D**2
     v_dd = -eD + 1.5 * lam * D**2 + 1.5 * lam * S**2
     v_sd = 3.0 * lam * S * D
-    bound = np.maximum(np.abs(v_ss), np.abs(v_dd)) + np.abs(v_sd)
+    bS, bD = float(ss.BETA_S), float(ss.BETA_D)
+    v_sphi = -2.0 * bS * eS * S
+    v_dphi = 2.0 * bD * eD * D
+    v_phiphi = (float(ss.V0) * float(ss.LAMBDA) ** 2 * np.exp(-float(ss.LAMBDA) * phi)
+                + 2.0 * bS * bS * eS * S**2 - 2.0 * bD * bD * eD * D**2)
+    kap = float(ss.KAPPA); rk = math.sqrt(kap)
+    bound = np.maximum.reduce([
+        np.abs(v_ss) + np.abs(v_sd) + rk * np.abs(v_sphi),
+        np.abs(v_dd) + np.abs(v_sd) + rk * np.abs(v_dphi),
+        kap * np.abs(v_phiphi) + rk * (np.abs(v_sphi) + np.abs(v_dphi)),
+    ])
     omega = np.asarray(state.geometry.alpha, dtype=float) * np.sqrt(bound)
     value = float(np.max(omega))
     if not math.isfinite(value) or value <= 0.0:
