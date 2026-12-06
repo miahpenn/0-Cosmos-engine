@@ -1,0 +1,114 @@
+# W1 lapse confirming run: GitHub Actions host (Wright, 2026-12-06). Dispatch only.
+#
+# Built at Jeremiah's word "Precisely. Let's do it" (main chat, 18:38 UTC), which lifted the hold only to build
+# this host. Building it is not a run go: each dispatch is a phase and needs his go in his own words.
+#
+# A fixed chain of attempts inside this one workflow, each attempt its own job on its own fresh runner (no
+# self-dispatch, no actions: write). Attempt N+1 runs only if attempt N reported a hardware miss (CPU flags,
+# OpenBLAS cores, NumPy targets, or a t = 0 check C difference). Any other failure ends the chain, and once a
+# time step can have been taken nothing restarts. max_attempts is AMENDMENT-6's value; Big L suggested 10, so
+# the chain is ten jobs long and max_attempts may not exceed it.
+name: W1 lapse confirm host
+
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "One phase per dispatch"
+        type: choice
+        required: true
+        options: [dryload-only, probe-check, p2, p3, short, full]
+      max_attempts:
+        description: "AMENDMENT-6 retry limit (1 to 10)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: w1-lapse-confirm-host
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check inputs
+        env:
+          MAX: ${{ inputs.max_attempts }}
+        run: |
+          case "$MAX" in ''|*[!0-9]*) echo "max_attempts must be a whole number"; exit 1 ;; esac
+          if [ "$MAX" -lt 1 ] || [ "$MAX" -gt 10 ]; then echo "max_attempts must be 1 to 10"; exit 1; fi
+          echo "phase ${{ inputs.phase }}, at most $MAX attempts, ref ${{ github.ref }} at ${{ github.sha }}"
+
+  a1:
+    needs: plan
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 1, phase: "${{ inputs.phase }}"}
+  a2:
+    needs: a1
+    if: needs.a1.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 2
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 2, phase: "${{ inputs.phase }}"}
+  a3:
+    needs: a2
+    if: needs.a2.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 3
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 3, phase: "${{ inputs.phase }}"}
+  a4:
+    needs: a3
+    if: needs.a3.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 4
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 4, phase: "${{ inputs.phase }}"}
+  a5:
+    needs: a4
+    if: needs.a4.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 5
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 5, phase: "${{ inputs.phase }}"}
+  a6:
+    needs: a5
+    if: needs.a5.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 6
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 6, phase: "${{ inputs.phase }}"}
+  a7:
+    needs: a6
+    if: needs.a6.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 7
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 7, phase: "${{ inputs.phase }}"}
+  a8:
+    needs: a7
+    if: needs.a7.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 8
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 8, phase: "${{ inputs.phase }}"}
+  a9:
+    needs: a8
+    if: needs.a8.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 9
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 9, phase: "${{ inputs.phase }}"}
+  a10:
+    needs: a9
+    if: needs.a9.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 10
+    uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
+    with: {attempt: 10, phase: "${{ inputs.phase }}"}
+
+  summary:
+    needs: [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Summary
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | python3 -c '
+          import json, sys
+          needs = json.load(sys.stdin)
+          rows = [(int(k[1:]), v["result"], v.get("outputs", {}).get("result", "")) for k, v in needs.items()]
+          for n, job, verdict in sorted(rows):
+              shown = verdict or "none"
+              print(f"attempt {n}: job {job}, verdict {shown}")
+          ok = [v for _, _, v in rows if v in ("dryload_bitwise_match", "phase_complete")]
+          sys.exit(0 if ok else 1)'

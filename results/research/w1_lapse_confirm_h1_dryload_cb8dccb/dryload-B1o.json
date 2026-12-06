@@ -1,0 +1,301 @@
+{
+ "profile": {
+  "hostname": "vm",
+  "container_id": "container_01Sio5P587RqAG99TV9eChpE",
+  "boot_id": "8b405c49-b489-47ff-95ad-e3808374857f",
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cpu_flags_sha256": "9b76e86f2a3773b51aee455e8dbf49ac71574bb41c41157172c65ba777607f77",
+  "cpu_count": 4,
+  "os": "Ubuntu 24.04.5 LTS",
+  "kernel": "6.18.44-fc-v1252",
+  "glibc": "glibc-2.39",
+  "python": "3.13.5",
+  "python_build": [
+   "main",
+   "Jul 23 2025 00:37:22"
+  ],
+  "python_executable_sha256": "0eba26d5f04a3673ee264ca406ef286d5025da098c1a24987a8118c23d69153c",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "numpy_avx512": [
+   "AVX512CD",
+   "AVX512F",
+   "AVX512_CLX",
+   "AVX512_CNL",
+   "AVX512_ICL",
+   "AVX512_SKX",
+   "AVX512_SPR"
+  ],
+  "openblas": {
+   "numpy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "ee2039cf13a45e1e89f04d0cea9585657d93ffaa425594e1935161013fdf4e12"
+   },
+   "scipy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "8fb864c29cac4b25f6e2c139491ea96f2724dde42d51394f84e9c4a622e34790"
+   }
+  },
+  "thread_env": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "OPENBLAS_CORETYPE": null,
+   "NPY_DISABLE_CPU_FEATURES": null
+  },
+  "pip_freeze_sha256": "d9e06c79508bccd79138f191ed8025583a5924b9e302831e09650e5dca8ff495",
+  "pip_freeze_count": 7
+ },
+ "trees": {
+  "harness_commit": "cb8dccb826c536f6ecac5d6bd8a196e3ef0a28df",
+  "engine_tree_head": "2489152858d444a34a72fcb66b75821fc5b9e084",
+  "vendor": "d6052d605673ce9d82cdc99b0df79855fa2ea215",
+  "vendor_gitlink": "d6052d605673ce9d82cdc99b0df79855fa2ea215",
+  "cmc_gauge_blob": "c56c077e1fe339bb0699b79d71d407f26dcb3475",
+  "harness_diff_vs_new_rows_engine_vendor": ""
+ },
+ "KO_EPSILON": 0.0,
+ "arm": "B1o",
+ "rows": "old",
+ "field": "B",
+ "divisor": 1,
+ "dt": 0.0015,
+ "span_steps": 2194,
+ "time_steps_taken": 0,
+ "inputs_B": {
+  "pass": true,
+  "files": {
+   "results/research/w1_static_slice/native_static.npz": {
+    "sha256": "339652a2a7e1379b19812893e43bafcf9ab0211422f2b8685c951107b863a295",
+    "expected": "339652a2a7e1379b19812893e43bafcf9ab0211422f2b8685c951107b863a295"
+   },
+   "results/research/w1_c9_static/input_checks/report.json": {
+    "sha256": "92361f0808a3a808523366c1126d1364f4f0696542e249cc5dc57bf84d2711ee",
+    "expected": "92361f0808a3a808523366c1126d1364f4f0696542e249cc5dc57bf84d2711ee"
+   },
+   "results/research/w1_fring_origin_trace/A-0.05.json": {
+    "sha256": "b5c79e32046c5184524f78bfcf724519b34b3eaab1f3a9819d382d0a8cf4548f",
+    "expected": "b5c79e32046c5184524f78bfcf724519b34b3eaab1f3a9819d382d0a8cf4548f"
+   },
+   "results/research/w1_fring_origin_trace/B-0.05.json": {
+    "sha256": "f8b623d3999edef9de1cb249b3417d043abcdbe41bd04c79fb569b72595360d8",
+    "expected": "f8b623d3999edef9de1cb249b3417d043abcdbe41bd04c79fb569b72595360d8"
+   }
+  },
+  "origin_trace_DIGEST_matches": true,
+  "sums_591": {
+   "files": 24,
+   "mismatches": []
+  }
+ },
+ "t0_vs_591_trace_C": {
+  "pass": true,
+  "trace_t": 0.0,
+  "non_bitwise": [],
+  "alpha_vs_trace_diagnostic": {
+   "bitwise": true,
+   "max_abs_diff": 0.0,
+   "max_ulps": 0
+  },
+  "per_field": {
+   "H": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "H_geometry": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "Ricci": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "H_source": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "H_kinematic": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M_geometry": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M_Aa": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M_K": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M_other_geometry": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M_source": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M_scalar": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "M_fluid": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "Aa": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "Aa_over_r2": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "anisotropy_over_r2": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "C": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   },
+   "alpha": {
+    "bitwise": true,
+    "max_abs_diff": 0.0,
+    "max_ulps": 0
+   }
+  }
+ },
+ "R5_t0_cells_0_13": {
+  "a": {
+   "distinct": 1,
+   "spread_ulps": 0
+  },
+  "b": {
+   "distinct": 1,
+   "spread_ulps": 0
+  },
+  "X": {
+   "distinct": 1,
+   "spread_ulps": 0
+  },
+  "alpha": {
+   "distinct": 2,
+   "spread_ulps": 1
+  }
+ },
+ "import_closure_A": {
+  "pass": true,
+  "problems": [],
+  "modules": 34,
+  "blobs": {
+   "engine/__init__.py": "226114f22a9495a91313a58bfc11372da24cdefd",
+   "engine/adaptive_step.py": "4507a3d7b196d3f5a607be2cace2fbe68127a7fa",
+   "engine/atomic_io.py": "484020bf0e2b8b1a37fe85a0f54b27d4cec5d2dd",
+   "engine/campaign.py": "119942d9debf63b99997cda96c541754e7e8aded",
+   "engine/cmc_gauge.py": "c56c077e1fe339bb0699b79d71d407f26dcb3475",
+   "engine/cosmology_observables.py": "4d6f39308685bae5e5bad2e17baa9c4043b67b4e",
+   "engine/cosmos.py": "b3167ec972fa9b2511720ed87eb31bd77eda99ec",
+   "engine/handoff.py": "1e0b8a8a126c67dafaa5d370babdd519cbedf974",
+   "engine/interface.py": "9f7cf0d229b4f7bb3ab5a8901e15d31451869b4f",
+   "engine/invariant_diagnostics.py": "4bbcc6174c978b07c4f2175d1dcfeccb2d0c12b1",
+   "engine/lattice_wall.py": "a3becc6332d384eab3af662ba82d01512e6213e7",
+   "engine/local.py": "421ab84c1e67b815f0573958cab63939c7fca78f",
+   "engine/matter_rhs.py": "0153c232ee15b5a9d3dbac37ea858e4d2d730011",
+   "engine/matter_system.py": "30995d2a879b9131b38e644bb83d9295bd2b9a0a",
+   "engine/model_constants.py": "decb3395d2280e8f40be48ab5eb96693bc30cfd6",
+   "engine/native_geometry/__init__.py": "796d338d7cf2ed87bcb6ae63808dcf08110aeff8",
+   "engine/native_geometry/constraints.py": "124d1f237e54d082b4d76213f9ebe144e02b02ba",
+   "engine/native_geometry/evolution.py": "7b47d700680b12ab3c82cb6a556d40580b103ce9",
+   "engine/native_geometry/geometry.py": "1bf12c1139572ff4597eaec0570aa43f2563fd91",
+   "engine/native_geometry/operators.py": "2748be304b58328e2620f0a7fde49b01c0794ae2",
+   "engine/production_contract.py": "0a3b6f0a4223f93a5e33ab30706dc803f69643ca",
+   "engine/production_kernel.py": "849014d34c532b1f142def2b9b30ae02809e81d7",
+   "engine/radial_maxwell.py": "81269f1d1334c46c4c2f44ba816d792722c0a38e",
+   "engine/run_production.py": "726f3fd09d46142862574d348aa0755f83bc0612",
+   "engine/scalar_system.py": "fdfe3003142eadd53d6736e9447cf294c6276f63",
+   "engine/stress_energy.py": "ac3e7518c62bb72e2218a61489fa486bb787809f",
+   "engine/v55_initial.py": "d613ab44efa6919c6de208a45ac0c2ee8559d25a",
+   "engine/v55_matter.py": "0ee3c51fac7dc46c63feba2747a750542bcee3d0",
+   "engine/v55_pirk_adapter.py": "be28ceea63fa1b59efc5cc5c460b9df19ae1cbc3",
+   "engine/valencia.py": "03ed86398f424c03d9d6a3e646da9222a34fac5c",
+   "engine/worldtube.py": "c263a786b2057f4a427243899ae507e8a0c0c8c5",
+   "vendor/bb-palatini-unified-r0/moving_puncture_pirk.py": "a6274611bcfdc97acedba62f88967d9d994d70c9",
+   "vendor/bb-palatini-unified-r0/r0_operators.py": "7f92fd9857981561dc2dff568addae87790c989f",
+   "vendor/bb-palatini-unified-r0/vacuum_bssn.py": "099ce52ba9e6dcd38d50c2915248c76c4236f7f4"
+  }
+ },
+ "harness_sha256": {
+  "research/w1_fring_a6/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "research/w1_fring_a6/gates.py": "21adf83bf8040cc0e02412b823f177939a14f2e9cdf5afd5418b2bd37f7d7ef8",
+  "research/w1_fring_a6/run.py": "978e3fa6286dc109f9cd50b874112679808c98f58bacc350f6c2a9855488bfac",
+  "research/w1_fring_smoke/areal_trace.py": "629ddf549e8f071af5ea2a1c966fb2ea37bd263f994c5e09b39a7de76cb455be",
+  "research/w1_fring_smoke/metric_balance.py": "2e634ac57364451685c6b9cbef5349f8bed0667fa05f4aa1d05a79653948cd00",
+  "research/w1_fring_smoke/origin_trace.py": "901f6a108b70fc95f426f8f86451f788054a65d603024998793653a0081ac7ed",
+  "research/w1_fring_smoke/quarter_stage_trace.py": "0b973b467fa74d94e2d02f88f3b47e69af1ee8f0c1065410ebcecf1ed2cb2694",
+  "research/w1_fring_smoke/quarter_trace.py": "e641992d50a70dd78175bbc83c1c3993a2dc47615b61008be47441a4b3ed706f",
+  "research/w1_lapse_confirm/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "research/w1_lapse_confirm/arms.py": "9b86eadc73a0fe5e8ca1fced977c77e12071ce85411b8357b27fca4dd6dfd7e2",
+  "research/w1_lapse_confirm/gates.py": "dc8f1e7b246a06770d31142ffd7f06015f06dad90c71c034c750573452b4966b",
+  "research/w1_lapse_confirm/h1_profile.json": "6ab91616bb9746774ea8eb063aa09414240f05176448367f38ae34876be93403",
+  "research/w1_lapse_confirm/identity.py": "73bfe6c755eab7f6c4fcb24df2aafd61c66936709cfbf931ca4c71fd61bbf9d0",
+  "research/w1_lapse_confirm/run.py": "aa17c163c69a2cfeccc8c75ab5ac5b9e5538e31f0662dc2a24e01e7497deb4a0",
+  "research/w1_lapse_confirm/score.py": "51744b63406c0895c7d725494c5b9dcf3ffe6a4ab1a1bd531e264d7ab4ce0a4e"
+ },
+ "t0_lapse": {
+  "old_rows": {
+   "kdot": 6.238481467180552e-05,
+   "alpha_min": 1.0,
+   "max_abs_K_t_minus_kdot_cells_0_to_n-2": 2.873420089106321e-13,
+   "argmax": 526
+  },
+  "new_rows": {
+   "kdot": 6.238481467180552e-05,
+   "alpha_min": 1.0,
+   "max_abs_K_t_minus_kdot_cells_0_to_n-2": 5.441772656404262e-13,
+   "argmax": 1173
+  },
+  "max_abs_alpha_new_minus_old": 4.98185936947948e-11,
+  "argmax": 1,
+  "setup_alpha_minus_own_rows_solve_max_abs": 6.887823644774471e-13,
+  "other_rows_cmc_gauge_sha256": "197df056208aa4ad9f493a38786762d4eb3d319e6d41d5f6b199d73f9dfaa8c3",
+  "R5_alpha_old_rows_solve": {
+   "distinct": 3,
+   "spread_ulps": 2
+  },
+  "R5_alpha_new_rows_solve": {
+   "distinct": 9,
+   "spread_ulps": 18
+  }
+ },
+ "refuse_to_start_problems": [],
+ "clean": true
+}

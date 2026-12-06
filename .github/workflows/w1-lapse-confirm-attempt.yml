@@ -1,0 +1,230 @@
+# W1 lapse confirming run: one attempt on one GitHub-hosted runner (Wright, 2026-12-06).
+# Called only by w1-lapse-confirm-host.yml; never runs on push, pull request or schedule.
+#
+# Order (Big L's review via Duet, 18:41 UTC): CPU flags before any install -> pinned env -> runtime guard
+# (OpenBLAS cores, NumPy targets, versions) -> fresh 7-arm dry load -> t = 0 bitwise check against the H1 records
+# (check C judges). A miss at any of these is a hardware miss: the job ends green with hardware_miss=true and the
+# chain may try a new runner. An environment failure or an identity difference fails the job and ends the chain.
+# Once a time step can have been taken, every failure is a result and nothing restarts.
+#
+# The harness is the code of record, cb8dccb, checked out untouched; this workflow adds no engine/, vendor/ or gate
+# change. Under cb8dccb, step mode refuses on any host that is not H1 (h1_profile.json); AMENDMENT-6 must define the
+# runner record before a phase can take a step here.
+name: W1 lapse confirm attempt
+
+on:
+  workflow_call:
+    inputs:
+      attempt:
+        type: number
+        required: true
+      phase:
+        type: string
+        required: true
+    outputs:
+      hardware_miss:
+        value: ${{ jobs.attempt.outputs.hardware_miss }}
+      result:
+        value: ${{ jobs.attempt.outputs.result }}
+
+permissions:
+  contents: read
+
+jobs:
+  attempt:
+    name: attempt ${{ inputs.attempt }} (${{ inputs.phase }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
+      result: ${{ steps.verdict.outputs.result }}
+    env:
+      HARNESS_COMMIT: cb8dccb826c536f6ecac5d6bd8a196e3ef0a28df
+      OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
+      UV_VERSION: "0.11.32"
+      PYTHON_VERSION: "3.13.5"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OUT: ${{ github.workspace }}/w1-out
+      PY: ${{ github.workspace }}/venv/bin/python
+    steps:
+      - name: Guard 1 - CPU flags, before any checkout or install
+        id: cpu
+        run: |
+          mkdir -p "$OUT"
+          { echo "attempt ${{ inputs.attempt }} phase ${{ inputs.phase }} $(date -u +%FT%TZ)"
+            grep -m1 'model name' /proc/cpuinfo; nproc; uname -r
+            grep -m1 '^flags' /proc/cpuinfo; } | tee "$OUT/cpu.txt"
+          missing=""
+          for f in avx512f avx512cd avx512bw avx512dq avx512vl; do
+            grep -m1 '^flags' /proc/cpuinfo | grep -qw "$f" || missing="$missing $f"
+          done
+          if [ -n "$missing" ]; then
+            echo "HARDWARE MISS: CPU flags missing for AVX512_SKX:$missing" | tee -a "$OUT/cpu.txt"
+            echo "code=3" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the guard, the compare and the H1 records (this workflow's commit)
+        if: steps.cpu.outputs.code == '0'
+        uses: actions/checkout@v4
+        with:
+          path: host
+          persist-credentials: false
+          sparse-checkout: |
+            tools/w1_runner_guard.py
+            tools/w1_dryload_compare.py
+            tools/w1_requirements_h1.txt
+            tools/native_v1_runtime_preflight.py
+            results/research/w1_lapse_confirm_h1_dryload_cb8dccb
+          sparse-checkout-cone-mode: false
+
+      - name: Check out the harness of record (new rows, engine and vendor from the harness tree)
+        if: steps.cpu.outputs.code == '0'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HARNESS_COMMIT }}
+          path: harness
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check out the old rows (main 24891528)
+        if: steps.cpu.outputs.code == '0'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.OLD_ROWS }}
+          path: old
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install the pinned env (uv 0.11.32, Python 3.13.5, the seven H1 packages, no dependencies resolved)
+        if: steps.cpu.outputs.code == '0'
+        run: |
+          curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | env UV_UNMANAGED_INSTALL="$RUNNER_TEMP/uv" sh
+          UV="$RUNNER_TEMP/uv/uv"
+          "$UV" --version
+          "$UV" python install "$PYTHON_VERSION"
+          "$UV" venv --python "$PYTHON_VERSION" "$GITHUB_WORKSPACE/venv"
+          "$UV" pip install --python "$PY" --no-deps -r host/tools/w1_requirements_h1.txt
+
+      - name: Guard 2 - pinned env (OpenBLAS cores in numpy and scipy, NumPy targets, versions, thread variables)
+        id: runtime
+        if: steps.cpu.outputs.code == '0'
+        run: |
+          set +e
+          "$PY" -I host/tools/w1_runner_guard.py runtime --out "$OUT/guard-runtime.json"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Fresh 7-arm dry load (zero time steps)
+        id: dryload
+        if: steps.runtime.outputs.code == '0'
+        run: |
+          mkdir -p "$OUT/dryload"
+          for arm in A1n A2n B1n B2n; do
+            "$PY" -I harness/research/w1_lapse_confirm/run.py dryload --arm "$arm" --engine-tree harness --out "$OUT/dryload"
+          done
+          for arm in A1o B1o B2o; do
+            "$PY" -I harness/research/w1_lapse_confirm/run.py dryload --arm "$arm" --engine-tree old --out "$OUT/dryload"
+          done
+          "$PY" -I harness/research/w1_lapse_confirm/run.py manifest --out "$OUT/dryload" || true
+
+      - name: Check C - t = 0 bitwise compare against the H1 records
+        id: compare
+        if: steps.dryload.outcome == 'success'
+        run: |
+          set +e
+          "$PY" -I host/tools/w1_dryload_compare.py --h1 host/results/research/w1_lapse_confirm_h1_dryload_cb8dccb \
+            --run "$OUT/dryload" --out "$OUT/compare.json"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      # ---- From here a time step can be taken: every failure is a result, and nothing restarts. ----
+      - name: Phase ${{ inputs.phase }}
+        id: phase
+        if: steps.compare.outputs.code == '0' && inputs.phase != 'dryload-only'
+        env:
+          PHASE: ${{ inputs.phase }}
+        run: |
+          echo "time_steps_possible=true" >> "$GITHUB_OUTPUT"
+          R="$PY -I harness/research/w1_lapse_confirm/run.py"
+          M="$OUT/dryload/manifest.json"
+          S="$OUT/steps"
+          mkdir -p "$S"
+          case "$PHASE" in
+            probe-check)
+              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run1 --manifest "$M" --out "$S"
+              $R step --arm A1o --engine-tree old --phase p2 --probe off --manifest "$M" --out "$S"
+              $R score --phase probe --out "$S" ;;
+            p2)
+              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run1 --manifest "$M" --out "$S"
+              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run2 --manifest "$M" --out "$S"
+              $R score --phase p2 --out "$S" ;;
+            p3)
+              $R step --arm A1o --engine-tree old --phase p2 --probe on --tag run1 --manifest "$M" --out "$S"
+              $R step --arm A1n --engine-tree harness --phase p3 --probe on --manifest "$M" --out "$S"
+              $R score --phase p3 --out "$S" ;;
+            short)
+              for arm in A1n A2n B1n B2n; do
+                $R step --arm "$arm" --engine-tree harness --phase short --probe on --manifest "$M" --out "$S"
+              done
+              for arm in B1o B2o; do
+                $R step --arm "$arm" --engine-tree old --phase short --probe on --manifest "$M" --out "$S"
+              done ;;
+            full)
+              pids=""
+              for arm in A1n A2n B1n B2n; do
+                $R step --arm "$arm" --engine-tree harness --phase full --probe on --manifest "$M" --out "$S" \
+                  > "$S/$arm-full.log" 2>&1 & pids="$pids $!"
+              done
+              rc=0; for p in $pids; do wait "$p" || rc=1; done
+              pids=""
+              for arm in B1o B2o; do
+                $R step --arm "$arm" --engine-tree old --phase full --probe on --manifest "$M" --out "$S" \
+                  > "$S/$arm-full.log" 2>&1 & pids="$pids $!"
+              done
+              for p in $pids; do wait "$p" || rc=1; done
+              tail -n 5 "$S"/*-full.log
+              [ "$rc" = 0 ] || exit 1
+              $R score --phase full --out "$S" ;;
+            *) echo "unknown phase $PHASE"; exit 1 ;;
+          esac
+
+      - name: Verdict
+        id: verdict
+        if: always()
+        run: |
+          miss=false
+          if [ "${{ steps.cpu.outputs.code }}" = 3 ] || [ "${{ steps.runtime.outputs.code }}" = 3 ] \
+             || [ "${{ steps.compare.outputs.code }}" = 3 ]; then
+            miss=true; result=hardware_miss
+          elif [ "${{ steps.compare.outputs.code }}" = 0 ] && [ "${{ inputs.phase }}" = dryload-only ]; then
+            result=dryload_bitwise_match
+          elif [ "${{ steps.phase.outcome }}" = success ]; then
+            result=phase_complete
+          elif [ "${{ steps.phase.outputs.time_steps_possible }}" = true ]; then
+            result=phase_failed_no_restart
+          else
+            result=hard_failure
+          fi
+          echo "hardware_miss=$miss" >> "$GITHUB_OUTPUT"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "attempt ${{ inputs.attempt }}: $result (cpu ${{ steps.cpu.outputs.code }}, runtime ${{ steps.runtime.outputs.code }}, compare ${{ steps.compare.outputs.code }}, phase ${{ steps.phase.outcome }})" | tee "$OUT/verdict.txt"
+          [ "$result" = hard_failure ] || [ "$result" = phase_failed_no_restart ] && exit 1 || exit 0
+
+      - name: SHA256SUMS of every output
+        if: always()
+        run: |
+          cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          wc -l SHA256SUMS
+
+      - name: Upload every output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w1-attempt-${{ inputs.attempt }}-${{ inputs.phase }}
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+          retention-days: 90
