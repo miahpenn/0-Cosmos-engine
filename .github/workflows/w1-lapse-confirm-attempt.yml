@@ -72,6 +72,11 @@ jobs:
           { echo "attempt ${{ inputs.attempt }} mode ${{ inputs.mode }} $(date -u +%FT%TZ)"
             echo "runner image ${ImageOS:-?} ${ImageVersion:-?}, runner ${RUNNER_NAME:-?}"
             grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(nproc)"; uname -r
+            # record only, no gate (AMENDMENT-2 to r4, s2 and A1.4): why a landing shows fewer CPUs
+            echo "cpuinfo processors $(grep -c '^processor' /proc/cpuinfo)"
+            grep -m1 '^MemTotal' /proc/meminfo
+            echo "cgroup cpu.max: $(cat /sys/fs/cgroup/cpu.max 2>&1)"
+            echo "affinity: $(taskset -cp $$ 2>&1)"
             grep -m1 '^flags' /proc/cpuinfo
             echo "glibc package (recorded only, A1 to r4 s1a): $(dpkg-query -W -f='${Package} ${Version} ${Architecture}' libc6 2>&1)"
             echo "boot time (recorded only, here once; not in the harness profile): $(grep -m1 '^btime ' /proc/stat)"
