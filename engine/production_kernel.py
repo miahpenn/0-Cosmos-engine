@@ -52,6 +52,9 @@ from .invariant_diagnostics import (
 from .cosmology_observables import (
     effective_hubble,
     append_efolds,
+    cell_hubble,
+    proper_volume_mean_lapse,
+    volume_efolds,
     integrate_rate_trapezoid,
 )
 from .atomic_io import atomic_savez_compressed
@@ -131,6 +134,12 @@ class ProductionState:
     handoffs: list = field(default_factory=list)
     # Optional feature-gated Maxwell state stays last to preserve positional API.
     electromagnetic: RadialMaxwellState | None = None
+    # ln V_p of the initial slice (production sqrt(gamma) convention), the
+    # reference for the ledger's volume_efolds readout (GEAR G-1). Added after
+    # the Maxwell field to keep the positional API. None when a state is built
+    # outside initialize(); volume_efolds is then left out of the ledger row.
+    # Not written to checkpoints, so checkpoint files are unchanged.
+    ln_proper_volume_initial: float | None = None
 
 
 class V55ProductionKernel:
@@ -264,6 +273,8 @@ class V55ProductionKernel:
         )[0]
         init.geometry.beta.fill(0.0)
         init.geometry.B.fill(0.0)
+        from .cmc_gauge import _proper_volume_weights
+        _, initial_proper_volume = _proper_volume_weights(grid, init.geometry)
         return ProductionState(
             grid=grid,
             geometry=init.geometry,
@@ -271,6 +282,7 @@ class V55ProductionKernel:
             matter=init.matter,
             electromagnetic=electromagnetic,
             e_folds=0.0,
+            ln_proper_volume_initial=float(np.log(initial_proper_volume)),
         )
 
     @staticmethod
@@ -775,6 +787,7 @@ class V55ProductionKernel:
             t=state.t + dt, tau=state.tau, e_folds=state.e_folds,
             cycle=state.cycle, history=list(state.history),
             handoffs=list(state.handoffs),
+            ln_proper_volume_initial=state.ln_proper_volume_initial,
         )
 
         obs = self.diagnostics(candidate, profiles=False)
@@ -935,6 +948,9 @@ class V55ProductionKernel:
         _rho_dm = np.asarray(dm_density(metric, state.matter), dtype=float)
         _den = float(np.sum(_w * _rho_dm))
         fluids_clock_rate = (float(np.sum(_w * geom.alpha * _rho_dm)) / _den) if _den > 0.0 else float("nan")
+        # GEAR G-1 cell volume readout (additive; H_eff and e_folds unchanged).
+        lapse_mean_proper = proper_volume_mean_lapse(_w, geom.alpha)
+        ln_proper_volume = float(np.log(_W))
         alpha_r = grid.cell_derivative_fourth(geom.alpha, parity=1)
         i_alpha = int(np.argmax(np.abs(alpha_r)))
 
@@ -1264,8 +1280,12 @@ class V55ProductionKernel:
                 )
 
         out = {
+            # H_eff is the LOCAL rate (lapse one); H_cell is the cell's volume rate.
             "H_eff": effective_hubble(geom, grid.volumes),
             "e_folds": float(state.e_folds),
+            "lapse_mean_proper": lapse_mean_proper,
+            "H_cell": cell_hubble(effective_hubble(geom, grid.volumes), lapse_mean_proper),
+            "ln_proper_volume": ln_proper_volume,
             "tau_rate": float(geom.alpha[0]),
             "R_sigma": float(R[surface]),
             "M_MS": float(mass[surface]),
@@ -1495,6 +1515,11 @@ class V55ProductionKernel:
                 "chi": chi,
                 "misner_sharp": mass,
             })
+        if state.ln_proper_volume_initial is not None:
+            # Cell volume e-folds (1/3) ln(V_p/V_p0), read from the slice itself.
+            out["volume_efolds"] = volume_efolds(
+                ln_proper_volume, state.ln_proper_volume_initial
+            )
         return out
 
     def checkpoint(self, state: ProductionState, path: str | Path) -> None:
