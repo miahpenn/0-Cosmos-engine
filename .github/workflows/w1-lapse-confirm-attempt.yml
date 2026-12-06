@@ -71,7 +71,12 @@ jobs:
         run: |
           { echo "attempt ${{ inputs.attempt }} mode ${{ inputs.mode }} $(date -u +%FT%TZ)"
             echo "runner image ${ImageOS:-?} ${ImageVersion:-?}, runner ${RUNNER_NAME:-?}"
-            grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(nproc)"; uname -r
+            grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(getconf _NPROCESSORS_ONLN)"; uname -r
+            # record only, no gate (AMENDMENT-2 to r4, s2 and A1.4): why a landing shows fewer CPUs
+            echo "cpuinfo processors $(grep -c '^processor' /proc/cpuinfo)"
+            grep -m1 '^MemTotal' /proc/meminfo
+            echo "cgroup cpu.max: $(cat /sys/fs/cgroup/cpu.max 2>&1)"
+            echo "affinity: $(taskset -cp $$ 2>&1)"
             grep -m1 '^flags' /proc/cpuinfo
             echo "glibc package (recorded only, A1 to r4 s1a): $(dpkg-query -W -f='${Package} ${Version} ${Architecture}' libc6 2>&1)"
             echo "boot time (recorded only, here once; not in the harness profile): $(grep -m1 '^btime ' /proc/stat)"
@@ -82,7 +87,7 @@ jobs:
           done
           miss=""
           [ -n "$missing" ] && miss="CPU flags missing:$missing"
-          [ "$(nproc)" -ge 4 ] || miss="$miss; $(nproc) logical CPUs (need 4)"
+          [ "$(getconf _NPROCESSORS_ONLN)" -ge 4 ] || miss="${miss:+$miss; }$(getconf _NPROCESSORS_ONLN) logical CPUs (need 4)"
           if [ -n "$miss" ]; then
             echo "HARDWARE MISS (stage 1): $miss" | tee -a "$OUT/stage1.txt"
             echo "code=3" >> "$GITHUB_OUTPUT"
@@ -91,7 +96,7 @@ jobs:
           fi
 
       - name: Check out the guard, check C, the H1 records and the PRERUN (the dispatched commit)
-        if: steps.cpu.outputs.code == '0'
+        if: steps.cpu.outcome == 'success' && steps.cpu.outputs.code == '0'
         uses: actions/checkout@v4
         with:
           path: host
@@ -106,7 +111,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Check out the harness commit (new rows; engine and vendor from the harness tree)
-        if: steps.cpu.outputs.code == '0'
+        if: steps.cpu.outcome == 'success' && steps.cpu.outputs.code == '0'
         uses: actions/checkout@v4
         with:
           ref: ${{ env.HARNESS_COMMIT }}
@@ -116,7 +121,7 @@ jobs:
           persist-credentials: false
 
       - name: Check out the old rows (main 24891528)
-        if: steps.cpu.outputs.code == '0'
+        if: steps.cpu.outcome == 'success' && steps.cpu.outputs.code == '0'
         uses: actions/checkout@v4
         with:
           ref: ${{ env.OLD_ROWS }}
@@ -126,7 +131,7 @@ jobs:
           persist-credentials: false
 
       - name: Gated env - uv 0.11.32 (sha256-checked) outside it; Python 3.13.5 and exactly H1's seven wheels, by sha256
-        if: steps.cpu.outputs.code == '0'
+        if: steps.cpu.outcome == 'success' && steps.cpu.outputs.code == '0'
         run: |
           cd "$RUNNER_TEMP"
           curl -LsSfo uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
@@ -140,7 +145,7 @@ jobs:
 
       - name: Stage 2 - gated env (OpenBLAS cores and library shas, NumPy targets, versions, OS, threads, freeze)
         id: runtime
-        if: steps.cpu.outputs.code == '0'
+        if: steps.cpu.outcome == 'success' && steps.cpu.outputs.code == '0'
         run: |
           set +e
           "$PY" -I host/tools/w1_runner_guard.py runtime --out "$OUT/stage2.json"
@@ -148,7 +153,7 @@ jobs:
 
       - name: Fresh 7-arm dry load (zero time steps)
         id: dryload
-        if: steps.runtime.outputs.code == '0'
+        if: steps.runtime.outcome == 'success' && steps.runtime.outputs.code == '0'
         run: |
           mkdir -p "$OUT/dryload"
           for arm in A1n A2n B1n B2n; do
@@ -170,7 +175,7 @@ jobs:
 
       - name: P4 - record the sha256 of the filled PRERUN in the dispatched commit (mode run)
         id: prerun
-        if: steps.compare.outputs.code == '0' && inputs.mode == 'run'
+        if: steps.compare.outcome == 'success' && steps.compare.outputs.code == '0' && inputs.mode == 'run'
         run: |
           [ -n "$PRERUN_FILE" ] && [ -f "host/$PRERUN_FILE" ] || { echo "REFUSED: no filled PRERUN at the dispatched ref"; exit 1; }
           sha256sum "host/$PRERUN_FILE" | tee "$OUT/prerun.sha256"
@@ -178,7 +183,7 @@ jobs:
       # ---- From here a command can take a time step: every failure is a result, and nothing restarts. ----
       - name: Run - 10-step pieces, automatic stops, short test and speed hold, six full arms, score, verdicts
         id: run
-        if: steps.prerun.outcome == 'success' && inputs.mode == 'run'
+        if: steps.prerun.outcome == 'success' && steps.compare.outcome == 'success' && steps.compare.outputs.code == '0' && inputs.mode == 'run'
         timeout-minutes: 320   # its own limit (r4 s5), so the job's 350 always leaves time for the upload
         run: |
           echo "time_steps_possible=true" >> "$GITHUB_OUTPUT"
@@ -192,15 +197,27 @@ jobs:
       - name: Verdict
         id: verdict
         if: always()
+        env:   # a step that did not run leaves its output empty here; empty reads as missing, never as 0
+          CPU_OUTCOME: ${{ steps.cpu.outcome }}
+          CPU_CODE: ${{ steps.cpu.outputs.code }}
+          RT_OUTCOME: ${{ steps.runtime.outcome }}
+          RT_CODE: ${{ steps.runtime.outputs.code }}
+          CC_OUTCOME: ${{ steps.compare.outcome }}
+          CC_CODE: ${{ steps.compare.outputs.code }}
+          RUN_OUTCOME: ${{ steps.run.outcome }}
+          RUN_CODE: ${{ steps.run.outputs.code }}
+          RUN_STARTED: ${{ steps.run.outputs.time_steps_possible }}
+          MODE: ${{ inputs.mode }}
+          ATTEMPT: ${{ inputs.attempt }}
         run: |
+          code_is() { [ "$1" = success ] && [ -n "$2" ] && [ "$2" = "$3" ]; }   # outcome, code, wanted
           miss=false
-          if [ "${{ steps.cpu.outputs.code }}" = 3 ] || [ "${{ steps.runtime.outputs.code }}" = 3 ] \
-             || [ "${{ steps.compare.outputs.code }}" = 3 ]; then
+          if code_is "$CPU_OUTCOME" "$CPU_CODE" 3 || code_is "$RT_OUTCOME" "$RT_CODE" 3 || code_is "$CC_OUTCOME" "$CC_CODE" 3; then
             miss=true; result=hardware_miss
-          elif [ "${{ steps.compare.outputs.code }}" = 0 ] && [ "${{ inputs.mode }}" = dryload-only ]; then
+          elif code_is "$CC_OUTCOME" "$CC_CODE" 0 && [ "$MODE" = dryload-only ]; then
             result=dryload_bitwise_match
-          elif [ "${{ steps.run.outputs.time_steps_possible }}" = true ]; then
-            case "${{ steps.run.outcome }}/${{ steps.run.outputs.code }}" in
+          elif [ "$RUN_STARTED" = true ]; then
+            case "$RUN_OUTCOME/$RUN_CODE" in
               success/0) result=run_complete_all_pass ;;
               cancelled/*|*/) result=void_after_time_step ;;
               */5) result=stop_automatic_or_speed_hold ;;
@@ -213,7 +230,7 @@ jobs:
           fi
           echo "hardware_miss=$miss" >> "$GITHUB_OUTPUT"
           echo "result=$result" >> "$GITHUB_OUTPUT"
-          echo "attempt ${{ inputs.attempt }}: $result (stage1 ${{ steps.cpu.outputs.code }}, stage2 ${{ steps.runtime.outputs.code }}, check C ${{ steps.compare.outputs.code }}, run ${{ steps.run.outcome }} ${{ steps.run.outputs.code }})" | tee "$OUT/verdict.txt"
+          echo "attempt $ATTEMPT: $result (stage1 ${CPU_OUTCOME:-missing} ${CPU_CODE:-missing}, stage2 ${RT_OUTCOME:-missing} ${RT_CODE:-missing}, check C ${CC_OUTCOME:-missing} ${CC_CODE:-missing}, run ${RUN_OUTCOME:-missing} ${RUN_CODE:-missing})" | tee "$OUT/verdict.txt"
           case "$result" in hardware_miss|dryload_bitwise_match|run_complete_all_pass) exit 0 ;; *) exit 1 ;; esac
 
       - name: SHA256SUMS of every output

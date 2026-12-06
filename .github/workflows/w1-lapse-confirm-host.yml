@@ -60,55 +60,55 @@ jobs:
 
   a2:
     needs: a1
-    if: needs.a1.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 2
+    if: ${{ !cancelled() && needs.a1.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 2 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 2, mode: "${{ inputs.mode }}"}
 
   a3:
     needs: a2
-    if: needs.a2.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 3
+    if: ${{ !cancelled() && needs.a2.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 3 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 3, mode: "${{ inputs.mode }}"}
 
   a4:
     needs: a3
-    if: needs.a3.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 4
+    if: ${{ !cancelled() && needs.a3.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 4 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 4, mode: "${{ inputs.mode }}"}
 
   a5:
     needs: a4
-    if: needs.a4.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 5
+    if: ${{ !cancelled() && needs.a4.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 5 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 5, mode: "${{ inputs.mode }}"}
 
   a6:
     needs: a5
-    if: needs.a5.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 6
+    if: ${{ !cancelled() && needs.a5.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 6 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 6, mode: "${{ inputs.mode }}"}
 
   a7:
     needs: a6
-    if: needs.a6.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 7
+    if: ${{ !cancelled() && needs.a6.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 7 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 7, mode: "${{ inputs.mode }}"}
 
   a8:
     needs: a7
-    if: needs.a7.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 8
+    if: ${{ !cancelled() && needs.a7.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 8 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 8, mode: "${{ inputs.mode }}"}
 
   a9:
     needs: a8
-    if: needs.a8.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 9
+    if: ${{ !cancelled() && needs.a8.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 9 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 9, mode: "${{ inputs.mode }}"}
 
   a10:
     needs: a9
-    if: needs.a9.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 10
+    if: ${{ !cancelled() && needs.a9.outputs.hardware_miss == 'true' && fromJSON(inputs.max_attempts) >= 10 }}
     uses: ./.github/workflows/w1-lapse-confirm-attempt.yml
     with: {attempt: 10, mode: "${{ inputs.mode }}"}
 
@@ -121,9 +121,10 @@ jobs:
       - name: Summary (ten misses = INCONCLUSIVE host result, back to Jeremiah)
         env:
           RESULTS: ${{ toJSON(needs) }}
+          MAX: ${{ inputs.max_attempts }}
         run: |
           echo "$RESULTS" | python3 -c '
-          import json, sys
+          import json, os, sys
           needs = json.load(sys.stdin)
           rows = sorted((int(k[1:]), v["result"], v.get("outputs", {}).get("result", "")) for k, v in needs.items())
           for n, job, verdict in rows:
@@ -133,5 +134,8 @@ jobs:
           if any(v in ("dryload_bitwise_match", "run_complete_all_pass") for v in verdicts):
               sys.exit(0)
           if verdicts and all(v == "hardware_miss" for v in verdicts):
-              print("every attempt missed: INCONCLUSIVE host result (no machine found)")
+              if len(verdicts) == int(os.environ["MAX"]):
+                  print("every attempt missed: INCONCLUSIVE host result (no machine found)")
+              else:
+                  print(f"{len(verdicts)} of {os.environ['MAX']} attempts ran, all misses: the chain ended early (workflow fault), not a host result")
           sys.exit(1)'
