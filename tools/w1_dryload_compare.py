@@ -1,18 +1,24 @@
-"""W1 lapse confirming run: t = 0 bitwise check of a runner's dry load against the H1 records (Wright, 2026-12-06).
+"""W1 lapse confirming run: check C, the t = 0 bitwise check of a runner's dry load against an H1 record (Wright,
+2026-12-06; AMENDMENT-6 r4 s2a, proposed, not adopted).
 
-Compares every dryload-<arm>.json of a fresh zero-step dry load (research/w1_lapse_confirm/run.py dryload, harness
-cb8dccb) with the H1 records in results/research/w1_lapse_confirm_h1_dryload_cb8dccb/ (H1 boot life 8b405c49,
-2026-12-06 18:07 UTC). Takes no time step.
+Compares every dryload-<arm>.json of a fresh zero-step dry load (research/w1_lapse_confirm/run.py dryload, at the
+harness commit the workflow names) with the H1 dry-load record of that same harness commit given as --h1 (the
+workflow's CHECK_C_REF: r4 s6 step 4b, whose t = 0 numbers must first equal the 8b405c49 record bit for bit). An
+H1 record of another harness commit fails on the identity items. Takes no time step.
 
-  numeric  t0_lapse, t0_vs_591_trace_C, R5_t0_cells_0_13: any difference is a hardware miss (exit 3), logged
-           with every differing path and both values.
+  numeric  t0_lapse, t0_vs_591_trace_C, R5_t0_cells_0_13, t0_setup_array_sha256: any difference is a hardware
+           miss (exit 3), logged with every differing path and both values.
   identity trees, harness_sha256, import_closure_A, inputs_B, arm constants: any difference is a hard failure
            (exit 4).
-  profile  the runner's refuse-to-start problems may name only HOST_ITEMS below (it is not H1); any other problem
-           is a hard failure. The profile itself is logged, not compared.
-Exit 0 = every arm bit for bit.
+  profile  the runner's refuse-to-start problems may name only HOST_ITEMS below; any other problem is a hard
+           failure. The profile itself is logged, not compared. A reference record with problems is refused.
+  manifest the run's manifest.json must exist, name exactly the dry-load files compared (sha256) and be clean.
+           Missing, unreadable or mismatched: hard failure. Not clean with every arm bit for bit: hard failure.
+           Not clean beside a t = 0 number difference: left to the hardware miss.
+Exit 0 = every arm bit for bit and a clean manifest; nothing here lets a failed manifest reach a time step.
 """
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -59,6 +65,19 @@ def compare(h1_dir, run_dir):
             report["hardware_miss"].append(f"{arm}: {len(numeric)} t = 0 values differ from H1")
         if identity or problems:
             report["hard_failure"].append(f"{arm}: {len(identity)} identity differences, {len(problems)} non-host problems")
+    try:
+        manifest = json.loads((run_dir / "manifest.json").read_text())
+        named = manifest.get("dry_load_files", {})
+        wrong = [a for a in ARMS
+                 if named.get(a) != hashlib.sha256((run_dir / f"dryload-{a}.json").read_bytes()).hexdigest()]
+        report["manifest"] = {"clean": manifest.get("clean"), "problems": manifest.get("problems"), "files_differ": wrong}
+        if wrong:
+            report["hard_failure"].append(f"manifest names other dry-load files for {wrong}")
+        elif manifest.get("clean") is not True and not report["hardware_miss"]:
+            report["hard_failure"].append(f"manifest not clean: {manifest.get('problems')}")
+    except (OSError, ValueError, AttributeError) as e:
+        report["manifest"] = None
+        report["hard_failure"].append(f"manifest.json missing or unreadable ({e})")
     report["result"] = ("hard_failure" if report["hard_failure"] else
                         "hardware_miss" if report["hardware_miss"] else "bitwise_match")
     return report

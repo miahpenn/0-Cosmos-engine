@@ -152,7 +152,8 @@ jobs:
           for arm in A1o B1o B2o; do
             "$PY" -I harness/research/w1_lapse_confirm/run.py dryload --arm "$arm" --engine-tree old --out "$OUT/dryload"
           done
-          "$PY" -I harness/research/w1_lapse_confirm/run.py manifest --out "$OUT/dryload" || true
+          "$PY" -I harness/research/w1_lapse_confirm/run.py manifest --out "$OUT/dryload"   # a failure ends the attempt here
+          [ -s "$OUT/dryload/manifest.json" ] || { echo "no manifest.json: hard failure before check C"; exit 1; }
 
       - name: Check C - t = 0 bitwise compare against the H1 record (system Python, outside the gated env)
         id: compare
