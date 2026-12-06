@@ -3,8 +3,8 @@
 # this was written: the workflow commit W of r4 s6 step 2. Called only by w1-lapse-confirm-host.yml (workflow_call);
 # never runs on push, pull request or schedule.
 #
-# HARNESS_COMMIT is the draft harness commit H (setup-array shas, the one-job driver). It does NOT hold the runner
-# host record (a safety check refused that edit), so it still refuses to step off H1. CHECK_C_REF names the record
+# HARNESS_COMMIT is harness commit H: setup-array shas, the one-job driver and the runner host record (H1 under the
+# same gate; r3 s1, r4 s1a). CHECK_C_REF names the record
 # of H's H1 dry load (r4 s6 step 4b), which does not exist yet: until it is committed at the dispatched ref, check C
 # cannot read it and the attempt ends as a hard failure before any time step.
 #
@@ -43,8 +43,8 @@ jobs:
       hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
       result: ${{ steps.verdict.outputs.result }}
     env:
-      HARNESS_COMMIT: 5e871b40510d27cd93daae69a0f63780ba236443   # draft H (r4 s6 step 2); no runner host record
-      CHECK_C_REF: results/research/w1_lapse_confirm_h1_dryload_5e871b4   # r4 step 4b record of H: not made yet
+      HARNESS_COMMIT: bcaa1841945242fe1a4bea4333db3c0b9320823e   # H (r4 s6 step 2), with the runner host record
+      CHECK_C_REF: results/research/w1_lapse_confirm_h1_dryload_bcaa184   # r4 step 4b record of H: not made yet
       PRERUN_FILE: ""   # P4 (r4 s4 step 6): the filled PRERUN r14 in the dispatched commit; set when it exists
       OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
       UV_VERSION: "0.11.32"

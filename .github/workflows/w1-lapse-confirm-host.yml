@@ -4,7 +4,7 @@
 # the workflow commit W of r4 s6 step 2. Building this host is not a run go: his one adoption (r4, H and W, the H1
 # dry load of H, both workflow files on main, a zero-step dryload-only dispatch) and then his run go are needed.
 #
-# HARNESS: the attempt workflow names the draft harness commit H, which still refuses to step off H1 (see its header).
+# HARNESS: the attempt workflow names harness commit H, which holds the runner host record (see its header).
 #
 # A fixed chain of up to ten attempts inside this one workflow, each attempt its own job on a fresh runner; no
 # self-dispatch, no actions: write. Attempt N+1 runs only if attempt N reported a hardware miss. max_attempts = 10
