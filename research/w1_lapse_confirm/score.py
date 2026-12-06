@@ -45,6 +45,20 @@ def score_p2(out):
     return report
 
 
+def score_probe(out):
+    """AMENDMENT-5 s4: A1o 10 steps with the probe on (P2' run1) and off, same harness commit and container life.
+    PASS = full final state (geometry, scalars, matter, clock t/tau/e_folds) and every per-step H/M bit for bit."""
+    on, off = load(out, "A1o-p2-run1"), load(out, "A1o-p2-probeoff")
+    same = {"probe_on_off": (on.get("probe"), off.get("probe")) == ("on", "off"),
+            "manifest": on["manifest"] == off["manifest"],
+            "boot_id": on["preflight"]["profile"]["boot_id"] == off["preflight"]["profile"]["boot_id"]}
+    check = gates.p2_prime({"per_step": on["per_step"], "state": state(out, "A1o-p2-run1", 0.015)},
+                           {"per_step": off["per_step"], "state": state(out, "A1o-p2-probeoff", 0.015)})
+    ok = all(same.values()) and check["pass"]
+    return {"probe_on_off": {**check, "same_setup": same, "verdict": "PASS" if ok else "FAIL",
+                             "on_fail": "stop: nothing else runs until the difference is examined"}}
+
+
 def score_p3(out):
     new, old = load(out, "A1n-p3"), load(out, "A1o-p2-run1")
     return {"G0_prime": gates.g0_prime(h0(new["saves"]["0.015"], "H_metric_9"),
@@ -132,6 +146,6 @@ def score_full(out):
 
 
 def score(out, phase):
-    report = {"p2": score_p2, "p3": score_p3, "full": score_full}[phase](out)
+    report = {"p2": score_p2, "probe": score_probe, "p3": score_p3, "full": score_full}[phase](out)
     (out / f"score-{phase}.json").write_text(json.dumps(report, indent=1, allow_nan=False) + "\n")
     print(json.dumps(report, indent=1, allow_nan=False)[:4000], flush=True)

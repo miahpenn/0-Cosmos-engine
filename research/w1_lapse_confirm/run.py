@@ -19,9 +19,12 @@ Modes (python -I research/w1_lapse_confirm/run.py MODE ..., cwd anywhere; thread
                                              D/manifest.json (harness commit, harness file sha256, H1 profile).
   step     --arm X --engine-tree T --out D --manifest M --phase P [--tag S]
            P = p2 (A1o, 10 steps), p3 (A1n, 10 steps), short (to t 0.03, scratch), full (the arm's span).
+           --probe on|off is required. off (p2 only, AMENDMENT-5 s4) never attaches the lapse probe and writes
+           A1o-p2[-S]-probeoff; P2' run1 (probe on) is the other half of that check.
            Refuses to start unless the manifest is clean and profile, boot_id, trees and harness file sha256
            are unchanged since the dry load. TAKES TIME STEPS: only on Jeremiah's go for that phase.
-  score    --out D --phase P                 P = p2 (P2' and G0 legacy hold point), p3 (G0'), full (G2, G3, G4
+  score    --out D --phase P                 P = p2 (P2' and G0 legacy hold point), probe (AMENDMENT-5 s4: P2' run1
+                                             against the probe-off run, bit for bit), p3 (G0'), full (G2, G3, G4
                                              and diagnostics). Reads records only.
 """
 import argparse
@@ -70,7 +73,8 @@ def main():
     p.add_argument("--engine-tree", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--manifest", type=Path)
-    p.add_argument("--phase", choices=("p2", "p3", "short", "full"))
+    p.add_argument("--phase", choices=("p2", "probe", "p3", "short", "full"))
+    p.add_argument("--probe", choices=("on", "off"))
     p.add_argument("--tag", default="")
     args = p.parse_args()
     out = args.out.resolve()
@@ -88,11 +92,14 @@ def main():
     elif args.mode == "manifest":
         arms.make_manifest(out)
     elif args.mode == "step":
-        if args.phase is None or args.manifest is None:
-            raise SystemExit("--phase and --manifest are required")
+        if args.phase is None or args.manifest is None or args.probe is None:
+            raise SystemExit("--phase, --manifest and --probe are required")
+        if args.phase == "probe":
+            raise SystemExit("probe is a score phase; step it as --phase p2 --probe off")
         if args.arm not in PHASE_ARMS[args.phase]:
             raise SystemExit(f"arm {args.arm} is not part of phase {args.phase}")
-        arms.step_arm(args.arm, engine_tree, out, args.manifest.resolve(), args.phase, args.tag)
+        arms.step_arm(args.arm, engine_tree, out, args.manifest.resolve(), args.phase, args.tag,
+                      probe_on=args.probe == "on")
     else:
         from research.w1_lapse_confirm import score
         if args.phase is None:

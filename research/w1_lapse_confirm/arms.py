@@ -187,8 +187,11 @@ def make_manifest(out):
     print("manifest", "CLEAN" if manifest["clean"] else "NOT CLEAN", problems, flush=True)
 
 
-def step_arm(arm, engine_tree, out, manifest_path, phase, tag):
-    """Takes time steps. Refuses to start on any change since the dry load."""
+def step_arm(arm, engine_tree, out, manifest_path, phase, tag, probe_on=True):
+    """Takes time steps. Refuses to start on any change since the dry load.
+
+    probe_on=False (AMENDMENT-5 s4, p2 only): the lapse probe is never attached, so the step runs with no probe
+    call at all; the dense stage residual is then recorded as None. Everything else is identical."""
     rows, field, divisor, span = ARMS[arm]
     manifest = json.loads(manifest_path.read_text())
     problems, pre = preflight(arm, engine_tree)
@@ -197,7 +200,9 @@ def step_arm(arm, engine_tree, out, manifest_path, phase, tag):
     steps = round(end/dt)
     if phase == "full" and steps != span:
         raise SystemExit("unexpected span")
-    name = f"{arm}-{phase}" + (f"-{tag}" if tag else "")
+    if not probe_on and phase != "p2":
+        raise SystemExit("probe off is only for the AMENDMENT-5 s4 A1o p2 check")
+    name = f"{arm}-{phase}" + (f"-{tag}" if tag else "") + ("" if probe_on else "-probeoff")
     save_steps = {round(t/dt): t for t in gates.SAVES if round(t/dt) <= steps}
     stride = DENSE_STRIDE[divisor]
     dense_steps = set(range(0, steps + 1, stride)) | {steps}
@@ -266,7 +271,7 @@ def step_arm(arm, engine_tree, out, manifest_path, phase, tag):
         probe["solves"] += 1
 
     def write_record(final=False):
-        record = {"arm": arm, "rows": rows, "ring": field == "A", "phase": phase, "tag": tag,
+        record = {"arm": arm, "rows": rows, "ring": field == "A", "phase": phase, "tag": tag, "probe": "on" if probe_on else "off",
                   "lambda": .03/divisor, "dt": dt, "steps": steps, "preflight": pre, "manifest": str(manifest_path),
                   "saves": saves, "per_step": per_step, "dense": dense,
                   "origin_trace_diagnostic_first_rows": trace_diag,
@@ -290,7 +295,7 @@ def step_arm(arm, engine_tree, out, manifest_path, phase, tag):
                           "K_600": float(g.K[FAR_CELL]),
                           "stage_max_abs_K_t_minus_kdot": probe["max"] if probe["solves"] else None,
                           "lapse_solves_probed": probe["solves"]})
-        kernel.lapse_probe = lapse_probe if (i + 1) in dense_steps else None
+        kernel.lapse_probe = lapse_probe if probe_on and (i + 1) in dense_steps else None
         probe.update(max=0.0, solves=0)
         if i % 200 == 0:
             print(name, "step", i, "t", state.t, "H0", H[0], flush=True)
@@ -316,7 +321,7 @@ def step_arm(arm, engine_tree, out, manifest_path, phase, tag):
         write_record()
 
     kernel = Kernel(vac, stage)
-    kernel.lapse_probe = lapse_probe  # the setup solve belongs to dense row 0
+    kernel.lapse_probe = lapse_probe if probe_on else None  # the setup solve belongs to dense row 0
     state = build(field, vac, kernel)
     report = {}
     ok = t0_checks(arm, engine_tree, state, vac, report)

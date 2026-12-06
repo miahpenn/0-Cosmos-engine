@@ -1,9 +1,9 @@
 {
- "note": "H1 record for the W1 lapse confirming run (AMENDMENT-2 s1, AMENDMENT-3 F). Captured by Wright 2026-12-06 in this container life (reclaimed and restarted 17:22:52 UTC). The harness refuses to start if any item differs. A reclaim gives a new boot_id: the record and the dry load are redone.",
+ "note": "H1 record for the W1 lapse confirming run (AMENDMENT-2 s1, AMENDMENT-3 F). Captured by Wright 2026-12-06 in this container life (restarted 18:04:49 UTC, boot_id 8b405c49). The previous life (boot_id 72743da7, from 17:22:52 UTC) ended in that restart; against its record only boot_id differs. The harness refuses to start if any item differs. A reclaim gives a new boot_id: the record and the dry load are redone.",
  "profile": {
   "hostname": "vm",
   "container_id": "container_01Sio5P587RqAG99TV9eChpE",
-  "boot_id": "72743da7-fc59-49a3-9baf-6317339af29d",
+  "boot_id": "8b405c49-b489-47ff-95ad-e3808374857f",
   "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
   "cpu_flags_sha256": "9b76e86f2a3773b51aee455e8dbf49ac71574bb41c41157172c65ba777607f77",
   "cpu_count": 4,
