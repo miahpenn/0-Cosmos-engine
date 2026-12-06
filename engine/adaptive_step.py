@@ -10,6 +10,8 @@ from dataclasses import dataclass
 import math
 from typing import Any
 
+import numpy as np
+
 from .matter_system import RadiationAdmissibilityError
 
 
@@ -154,3 +156,43 @@ def advance_with_radiation_admissibility_retries(
             accepted_dt=float(trial_dt),
             attempts=tuple(attempts),
         )
+
+
+# ------------------------------------------------------------------------------------------------ rate-aware step
+# GEAR G-7/G-8 (G lane): at the production quartic (SD_QUARTIC_LAMBDA ~ 1.57e6) the S-D sea oscillates in place at
+# omega ~ alpha * sqrt(V''), far above anything the light-crossing (CFL) step sees: omega_max * dt reached ~0.43 at
+# N=160, CFL 0.06, and about 82% of the centre constraint residual was time-stepping error. The CFL step is tied to h,
+# so that error masqueraded as resolution error. This bound ties the step to the fastest local oscillation instead.
+# It changes only the step size; no field, source or equation is touched.
+
+def sd_potential_omega_max(state) -> float:
+    """Largest local oscillation rate of the S-D sea in coordinate time: max over cells of
+    alpha * sqrt(lambda_max), with lambda_max the Gershgorin bound on |eigenvalues| of the S-D Hessian of V_SD
+    (the coupled GEAR-91 form, phi held). Uses the scalar module's live constants, so research overrides apply."""
+    from . import scalar_system as ss
+
+    S = np.asarray(state.scalars.S, dtype=float)
+    D = np.asarray(state.scalars.D, dtype=float)
+    phi = np.asarray(state.scalars.phi, dtype=float)
+    lam = float(ss.SD_QUARTIC_LAMBDA)
+    eS = np.exp(-2.0 * float(ss.BETA_S) * phi)
+    eD = np.exp(-2.0 * float(ss.BETA_D) * phi)
+    v_ss = eS + 1.5 * lam * S**2 + 1.5 * lam * D**2
+    v_dd = -eD + 1.5 * lam * D**2 + 1.5 * lam * S**2
+    v_sd = 3.0 * lam * S * D
+    bound = np.maximum(np.abs(v_ss), np.abs(v_dd)) + np.abs(v_sd)
+    omega = np.asarray(state.geometry.alpha, dtype=float) * np.sqrt(bound)
+    value = float(np.max(omega))
+    if not math.isfinite(value) or value <= 0.0:
+        raise FloatingPointError(f"non-finite or non-positive S-D oscillation rate: {value!r}")
+    return value
+
+
+def rate_limited_dt(state, nominal_dt: float, omega_courant: float | None) -> tuple[float, float | None]:
+    """Return (dt, omega_max): dt = min(nominal_dt, omega_courant / omega_max). omega_courant None disables the bound
+    and returns (nominal_dt, None)."""
+    nominal_dt = float(nominal_dt)
+    if omega_courant is None:
+        return nominal_dt, None
+    omega = sd_potential_omega_max(state)
+    return min(nominal_dt, float(omega_courant) / omega), omega

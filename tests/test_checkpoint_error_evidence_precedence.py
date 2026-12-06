@@ -19,6 +19,7 @@ def _config(output_dir):
         final_time=0.06,
         checkpoint_interval=0.03,
         output_dir=str(output_dir),
+        omega_courant=None,  # these tests pin the light-crossing step; the rate bound has its own tests
     )
 
 
