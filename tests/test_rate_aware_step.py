@@ -86,3 +86,21 @@ def test_campaign_steps_obey_the_rate_bound_and_record_it(tmp_path):
     assert result.rate_limited_steps == len(seen) - 1 or result.rate_limited_steps == len(seen)
     assert result.sd_omega_max == pytest.approx(max(w for w, _ in seen))
     assert len(seen) > 0.06 / (0.03 * 1.0)
+
+
+def test_rate_bound_scales_with_h_across_the_campaign_grids(tmp_path):
+    kernel = V55ProductionKernel()
+    real_step = kernel.step
+    seen = {}
+
+    def record(state, dt):
+        seen.setdefault(state.grid.n, []).append(sd_potential_omega_max(state) * float(dt))
+        return real_step(state, dt)
+
+    kernel.step = record
+    config = CampaignConfig(resolutions=(40, 80), r_max=40.0, cfl=0.03, final_time=0.03, checkpoint_interval=0.1,
+                            output_dir=str(tmp_path), omega_courant=1e-3)
+    runner.run_campaign(kernel=kernel, config=config)
+    assert max(seen[40]) <= 1e-3 * (1 + 1e-12)
+    assert max(seen[80]) <= 0.5e-3 * (1 + 1e-12)
+    assert max(seen[80]) == pytest.approx(0.5e-3, rel=1e-9)

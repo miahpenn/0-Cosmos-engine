@@ -378,6 +378,11 @@ def run_campaign(
         endpoint_tolerance = 1.0e-12 * max(1.0, abs(target_time))
         endpoint_correction = 0.0
         dt_nominal = config.cfl * state.grid.dr
+        # Rate bound scaled with h against the campaign's coarsest grid, so dt shrinks with h whichever bound is
+        # active and a multi-grid convergence study keeps its time error converging (single grid: unscaled).
+        omega_courant = getattr(config, "omega_courant", None)
+        if omega_courant is not None:
+            omega_courant = float(omega_courant) * min(config.resolutions) / int(resolution)
         next_checkpoint = config.checkpoint_interval
         checkpoint_count = 0
         radiation_step_retries: list[dict] = []
@@ -419,7 +424,7 @@ def run_campaign(
                 )
                 break
             try:
-                step_dt, omega = rate_limited_dt(state, dt_nominal, getattr(config, "omega_courant", None))
+                step_dt, omega = rate_limited_dt(state, dt_nominal, omega_courant)
             except (FloatingPointError, ValueError) as exc:
                 status = "numerical_failure:rate_limited_dt:" + str(exc)
                 break

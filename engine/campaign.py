@@ -215,6 +215,8 @@ class CampaignConfig:
     cfl: float = 0.03
     # Rate-aware step (GEAR G-8): dt also obeys omega_max * dt <= omega_courant, omega_max the fastest local S-D
     # oscillation (engine.adaptive_step.sd_potential_omega_max). None restores the pure light-crossing step.
+    # The value applies to the coarsest grid in ``resolutions``; finer grids use it times N_min / N, so dt ~ h at
+    # every grid and convergence studies stay clean.
     omega_courant: float | None = 0.05
     final_time: float = 160.0
     checkpoint_interval: float = 2.0
