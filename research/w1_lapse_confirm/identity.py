@@ -46,6 +46,8 @@ SUMS591 = "results/research/w1_fring_a6/SHA256SUMS"
 THREAD_ENV = {"OMP_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
               "OPENBLAS_CORETYPE": None, "NPY_DISABLE_CPU_FEATURES": None}
 H1_RECORD = Path(__file__).with_name("h1_profile.json")
+RUNNER_RECORD = Path(__file__).with_name("runner_host_record.json")   # AMENDMENT-6 r3 s1 (proposed)
+STAGE1_FLAGS = ("avx2", "avx512bw", "avx512cd", "avx512dq", "avx512f", "avx512vl", "fma")
 
 
 def git(*args, cwd):
@@ -89,8 +91,13 @@ def host_profile():
         "hostname": socket.gethostname(),
         "container_id": os.environ.get("CLAUDE_CODE_CONTAINER_ID"),
         "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+        "boot_time": next((int(l.split()[1]) for l in Path("/proc/stat").read_text().splitlines()
+                           if l.startswith("btime ")), None),
+        "runner_name": os.environ.get("RUNNER_NAME"),
+        "runner_image": " ".join(filter(None, (os.environ.get("ImageOS"), os.environ.get("ImageVersion")))) or None,
         "cpu_model": model,
         "cpu_flags_sha256": hashlib.sha256(" ".join(flags).encode()).hexdigest(),
+        "cpu_flags_stage1": sorted(f for f in STAGE1_FLAGS if f in flags),
         "cpu_count": os.cpu_count(),
         "os": os_release.get("PRETTY_NAME", "").strip('"'),
         "kernel": platform.release(),
@@ -109,9 +116,32 @@ def host_profile():
 
 
 def profile_problems(profile):
-    """Refuse-to-start: any difference from the committed H1 record, or thread variables not as set."""
-    expected = json.loads(H1_RECORD.read_text())["profile"]
-    problems = [f"{k}: {profile.get(k)!r} != recorded {v!r}" for k, v in expected.items() if profile.get(k) != v]
+    """Refuse-to-start under the runner host record (AMENDMENT-6 r3 s1, r4 s1a; H1 passes the same gate).
+
+    Every item of the committed H1 record that is not on the record's allowed-to-differ list must equal H1's value
+    (the record's copy is checked against h1_profile.json first). Items on that list are recorded, not compared,
+    except for the record's rules: the stage 1 CPU flags present, at least 4 logical CPUs, NumPy targets including
+    AVX512F, AVX512CD and AVX512_SKX, and an Ubuntu 24.04 OS. Thread variables must be as set."""
+    h1 = json.loads(H1_RECORD.read_text())["profile"]
+    record = json.loads(RUNNER_RECORD.read_text())
+    rules, allowed, compared = record["rules"], set(record["allowed_to_differ"]), record["compared"]
+    problems = []
+    if hashlib.sha256(H1_RECORD.read_bytes()).hexdigest() != record["h1_profile_sha256"]:
+        problems.append("h1_profile.json is not the record the runner host record was copied from")
+    problems += [f"runner host record: {k} not H1's value" for k, v in compared.items() if h1.get(k) != v]
+    problems += [f"runner host record: H1 item {k} is neither compared nor allowed to differ"
+                 for k in h1 if k not in compared and k not in allowed]
+    problems += [f"{k}: {profile.get(k)!r} != recorded {v!r}" for k, v in compared.items() if profile.get(k) != v]
+    flags = profile.get("cpu_flags_stage1") or []
+    if sorted(flags) != sorted(rules["cpu_flags_stage1"]):
+        problems.append(f"cpu_flags_stage1: {flags!r} lacks {sorted(set(rules['cpu_flags_stage1']) - set(flags))}")
+    if not isinstance(profile.get("cpu_count"), int) or profile["cpu_count"] < rules["cpu_count_min"]:
+        problems.append(f"cpu_count: {profile.get('cpu_count')!r} < {rules['cpu_count_min']}")
+    missing = sorted(set(rules["numpy_avx512_required"]) - set(profile.get("numpy_avx512") or []))
+    if missing:
+        problems.append(f"numpy_avx512: lacks {missing}")
+    if not str(profile.get("os", "")).startswith(rules["os_prefix"]):
+        problems.append(f"os: {profile.get('os')!r} is not {rules['os_prefix']}")
     problems += [f"{k}: {profile['thread_env'].get(k)!r} != {v!r}" for k, v in THREAD_ENV.items()
                  if profile["thread_env"].get(k) != v]
     return problems

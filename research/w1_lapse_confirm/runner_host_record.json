@@ -1,0 +1,67 @@
+{
+ "note": "Runner host record for the W1 lapse confirming run (AMENDMENT-6 r3 s1 as kept by r4 s1a; proposed, not adopted). Wright, 2026-12-06. 'compared' holds H1's values copied from h1_profile.json (sha256 6ab91616), which stays the reference. 'allowed_to_differ' items are recorded per job, not compared, except as 'rules' says: the stage 1 CPU flags present, at least 4 logical CPUs, NumPy targets including AVX512F, AVX512CD and AVX512_SKX, OS Ubuntu 24.04 (glibc 2.39 is compared). H1 passes the same gate; its boot_id is recorded, not compared. Any other item that differs from H1 is a refusal.",
+ "h1_profile_sha256": "6ab91616bb9746774ea8eb063aa09414240f05176448367f38ae34876be93403",
+ "compared": {
+  "glibc": "glibc-2.39",
+  "python": "3.13.5",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "openblas": {
+   "numpy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "ee2039cf13a45e1e89f04d0cea9585657d93ffaa425594e1935161013fdf4e12"
+   },
+   "scipy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "8fb864c29cac4b25f6e2c139491ea96f2724dde42d51394f84e9c4a622e34790"
+   }
+  },
+  "thread_env": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "OPENBLAS_CORETYPE": null,
+   "NPY_DISABLE_CPU_FEATURES": null
+  },
+  "pip_freeze_sha256": "d9e06c79508bccd79138f191ed8025583a5924b9e302831e09650e5dca8ff495",
+  "pip_freeze_count": 7
+ },
+ "allowed_to_differ": [
+  "hostname",
+  "container_id",
+  "runner_name",
+  "boot_id",
+  "boot_time",
+  "cpu_model",
+  "cpu_flags_sha256",
+  "cpu_count",
+  "kernel",
+  "python_build",
+  "python_executable_sha256",
+  "numpy_avx512",
+  "runner_image",
+  "os"
+ ],
+ "rules": {
+  "cpu_flags_stage1": [
+   "avx2",
+   "avx512bw",
+   "avx512cd",
+   "avx512dq",
+   "avx512f",
+   "avx512vl",
+   "fma"
+  ],
+  "cpu_count_min": 4,
+  "numpy_avx512_required": [
+   "AVX512CD",
+   "AVX512F",
+   "AVX512_SKX"
+  ],
+  "os_prefix": "Ubuntu 24.04"
+ }
+}
