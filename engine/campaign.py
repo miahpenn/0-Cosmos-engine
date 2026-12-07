@@ -125,6 +125,11 @@ def _validate_config_values(config) -> dict:
     checkpoint_interval = _positive_finite(
         "checkpoint_interval", config.checkpoint_interval
     )
+    omega_courant = getattr(config, "omega_courant", None)
+    if omega_courant is not None:
+        omega_courant = _positive_finite("omega_courant", omega_courant)
+        if omega_courant > 1.0:
+            raise ValueError("omega_courant must be at most 1 (radians of S-D oscillation per step)")
     charge_to_mass, carrier_profile = _validated_radial_maxwell_config(
         config, r_max
     )
@@ -192,6 +197,7 @@ def _validate_config_values(config) -> dict:
         "resolutions": resolutions,
         "r_max": r_max,
         "cfl": cfl,
+        "omega_courant": omega_courant,
         "final_time": final_time,
         "checkpoint_interval": checkpoint_interval,
         "output_dir": output_dir,
@@ -207,6 +213,11 @@ class CampaignConfig:
     resolutions: tuple = (80, 120, 160)
     r_max: float = 80.0
     cfl: float = 0.03
+    # Rate-aware step (GEAR G-8): dt also obeys omega_max * dt <= omega_courant, omega_max the fastest local S-D
+    # oscillation (engine.adaptive_step.sd_potential_omega_max). None restores the pure light-crossing step.
+    # The value applies to the coarsest grid in ``resolutions``; finer grids use it times N_min / N, so dt ~ h at
+    # every grid and convergence studies stay clean.
+    omega_courant: float | None = 0.05
     final_time: float = 160.0
     checkpoint_interval: float = 2.0
     output_dir: str = "runs"

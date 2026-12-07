@@ -236,6 +236,10 @@ jobs:
             ["engine/model_constants.py"]="decb3395d2280e8f40be48ab5eb96693bc30cfd6"
             ["engine/cosmos.py"]="b3167ec972fa9b2511720ed87eb31bd77eda99ec"
             ["engine/lattice_wall.py"]="a3becc6332d384eab3af662ba82d01512e6213e7"
+            # PR #622, owner-authorized exact blobs (Dec 6 2026).
+            ["engine/adaptive_step.py"]="ac7276fe64a72f6a98174a591fddcf5b3aefc7ad"
+            ["engine/campaign.py"]="362f24ef06af06cf16371c6aafc86c7427355720"
+            ["engine/run_production.py"]="51b81bac901fe122de8256d519871eb92e14f12e"
           )
           for path in "${!authorized_off_audit_heads[@]}"; do
             if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_off_audit_heads[$path]}" ]; then
