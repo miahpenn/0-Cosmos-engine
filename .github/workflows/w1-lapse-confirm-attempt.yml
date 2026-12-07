@@ -88,6 +88,7 @@ jobs:
           miss=""
           [ -n "$missing" ] && miss="CPU flags missing:$missing"
           [ "$(getconf _NPROCESSORS_ONLN)" -ge 4 ] || miss="${miss:+$miss; }$(getconf _NPROCESSORS_ONLN) logical CPUs (need 4)"
+          grep -m1 '^model name' /proc/cpuinfo | grep -q 'AMD EPYC 9V74' || miss="${miss:+$miss; }CPU model is not AMD EPYC 9V74 (stepping check requires it)"
           if [ -n "$miss" ]; then
             echo "HARDWARE MISS (stage 1): $miss" | tee -a "$OUT/stage1.txt"
             echo "code=3" >> "$GITHUB_OUTPUT"
