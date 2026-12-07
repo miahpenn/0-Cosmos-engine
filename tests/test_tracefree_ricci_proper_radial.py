@@ -844,3 +844,22 @@ def test_native_v1_static_authorization_exact_blobs():
     assert _unexpected_source_pinned_paths([runner_sibling], set()) == [runner_sibling]
     assert remaining(paths + [runner_sibling], sibling_blob=expected[runner],
                      sibling_path=runner_sibling) == [runner_sibling]
+
+
+def test_rate_aware_step_off_audit_authorization_is_exact_blob():
+    """PR #622 (GEAR G-8): the three campaign-path files are owner-authorized at exact blobs only."""
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
+        _drop_authorized_off_audit_paths,
+    )
+
+    expected = {
+        "engine/adaptive_step.py": "ac7276fe64a72f6a98174a591fddcf5b3aefc7ad",
+        "engine/campaign.py": "362f24ef06af06cf16371c6aafc86c7427355720",
+        "engine/run_production.py": "51b81bac901fe122de8256d519871eb92e14f12e",
+    }
+    for path, blob in expected.items():
+        assert AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS[path] == blob
+    paths = list(expected)
+    assert _drop_authorized_off_audit_paths(paths, lambda path: expected[path]) == []
+    assert _drop_authorized_off_audit_paths(paths, lambda path: "f" * 40) == paths

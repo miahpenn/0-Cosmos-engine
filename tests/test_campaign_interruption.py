@@ -20,6 +20,7 @@ def _config(output_dir, resolutions=(40, 60), final_time=0.06, checkpoint_interv
         final_time=final_time,
         checkpoint_interval=checkpoint_interval,
         output_dir=str(output_dir),
+        omega_courant=None,  # these tests pin the light-crossing step; the rate bound has its own tests
     )
 
 

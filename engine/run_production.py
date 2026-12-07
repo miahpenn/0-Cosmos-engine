@@ -18,6 +18,7 @@ from .adaptive_step import (
     AdaptiveStepOutcome,
     RadiationStepSizeUnderflow,
     advance_with_radiation_admissibility_retries,
+    rate_limited_dt,
 )
 from .campaign import CampaignConfig, prepare_campaign
 from .production_kernel import V55ProductionKernel
@@ -41,6 +42,9 @@ class ResolutionResult:
     misner_sharp_current_rms: float | None
     last_diagnostics: dict
     endpoint_roundoff_correction: float = 0.0
+    rate_limited_steps: int = 0
+    sd_omega_max: float | None = None
+    omega_courant_effective: float | None = None
 
 
 def _checkpoint_matches_time(path: str | Path, accepted_time: float) -> bool:
@@ -375,9 +379,16 @@ def run_campaign(
         endpoint_tolerance = 1.0e-12 * max(1.0, abs(target_time))
         endpoint_correction = 0.0
         dt_nominal = config.cfl * state.grid.dr
+        # Rate bound scaled with h against the campaign's coarsest grid, so dt shrinks with h whichever bound is
+        # active and a multi-grid convergence study keeps its time error converging (single grid: unscaled).
+        omega_courant = getattr(config, "omega_courant", None)
+        if omega_courant is not None:
+            omega_courant = float(omega_courant) * min(config.resolutions) / int(resolution)
         next_checkpoint = config.checkpoint_interval
         checkpoint_count = 0
         radiation_step_retries: list[dict] = []
+        rate_limited_steps = 0
+        sd_omega_max = None
         status = "completed"
 
         # Include the initial slice so the evolution ledger has an actual t=0
@@ -413,7 +424,15 @@ def run_campaign(
                     state, target_time, endpoint_tolerance
                 )
                 break
-            requested_dt = min(dt_nominal, remaining)
+            try:
+                step_dt, omega = rate_limited_dt(state, dt_nominal, omega_courant)
+            except (FloatingPointError, ValueError) as exc:
+                status = "numerical_failure:rate_limited_dt:" + str(exc)
+                break
+            if omega is not None:
+                sd_omega_max = omega if sd_omega_max is None else max(sd_omega_max, omega)
+                rate_limited_steps += step_dt < dt_nominal
+            requested_dt = min(step_dt, remaining)
             state_before_time = float(state.t)
             try:
                 outcome: AdaptiveStepOutcome = advance_with_radiation_admissibility_retries(
@@ -582,6 +601,9 @@ def run_campaign(
             misner_sharp_current_max=ms_max,
             misner_sharp_current_rms=ms_rms,
             last_diagnostics=_json_safe(last),
+            rate_limited_steps=int(rate_limited_steps),
+            sd_omega_max=None if sd_omega_max is None else float(sd_omega_max),
+            omega_courant_effective=None if omega_courant is None else float(omega_courant),
         )
         run_dir = Path(config.output_dir) / f"N{resolution}"
         try:
