@@ -17,6 +17,10 @@ M recorded only at the times the scorer uses (DESIGN r1 s6: every step in R1f, e
 step in the G4' arms, r3 s2), the dense record at a longer stride on the ring, the full H and M arrays at each save
 (DESIGN r1 s4's second reading), the unmatched-alpha watch following the state (DESIGN r1 s5 hold 2), and the
 alpha = 1 flag (G4' r3 s4), off in every arm but B1c and B2c. The records only read.
+AMENDMENT 2 (Drive 1NG5Q2LIpVL0MLmzKr3gdVwUTbCM0dXsd) s3, records only, ring arms: at t 0.8235, 1.6455 and the end
+the save also holds the full radial alpha profile and, from the step's last lapse solve (the one on the completed
+slice, whose alpha the accepted state carries, checked bit for bit), kdot and K_t in the last cell (K_t - kdot
+elsewhere is taken over cells 0..n-2, so the last cell was never kept). H and M in full were already saved.
 """
 import copy
 import hashlib
@@ -51,6 +55,7 @@ ARMS = {  # name: (field, dr, mode, divisor, end, steps, record stride, dense st
 RING_ARMS = ("R1f", "R2f")
 G4P_ARMS = ("B1", "B2", "B1c", "B2c")
 SAVES = {"A": (0.015, 0.8235, 1.6455, 2.1), "B": (0.015, 0.8235, 1.6455)}
+LAST_CELL_SAVES = {"A": (0.8235, 1.6455, 2.1), "B": ()}   # AMENDMENT 2 s3: records only, ring arms
 RING_DR = 0.025
 INPUTS = HARNESS_ROOT / "results/research/w1_ring_inputs"
 TRACE_A025 = "results/research/w1_fring_origin_trace/A-0.025.json"
@@ -281,6 +286,9 @@ def run_arm(arm, out, phase, pre, problems, manifest=None, manifest_path=None, s
         raise SystemExit("unexpected span")
     name = f"{arm}-{phase}"
     save_steps = {round(t/dt): t for t in SAVES[field] if round(t/dt) <= steps}
+    last_cell_steps = {round(t/dt) for t in LAST_CELL_SAVES[field] if round(t/dt) <= steps}
+    if not last_cell_steps <= set(save_steps):
+        raise RuntimeError("a last-cell save is not a save")
     record_steps = set(range(0, steps + 1, stride)) | set(save_steps)
     if any(s % stride for s in save_steps):
         raise RuntimeError("a save falls between recorded steps")
@@ -294,6 +302,7 @@ def run_arm(arm, out, phase, pre, problems, manifest=None, manifest_path=None, s
     stages, carry = {}, {"previous": None, "initial": None, "count": 0}
     per_step, dense, saves, walls = [], [], {}, []
     probe = {"max": 0.0, "solves": 0}
+    last_solve = {}   # AMENDMENT 2 s3: the newest solve of a save step (records only)
 
     solver, src_sha = (None, None) if mode == "c" else repair.load_solver(HARNESS_ROOT)
     if manifest is not None and src_sha is not None and src_sha != manifest["u_solve_source_sha256"]:
@@ -352,6 +361,19 @@ def run_arm(arm, out, phase, pre, problems, manifest=None, manifest_path=None, s
         probe["max"] = max(probe["max"], float(np.max(np.abs(res))))
         probe["solves"] += 1
 
+    def last_cell_probe(dense_too):
+        """AMENDMENT 2 s3: keeps kdot and K_t of each solve of the step (the newest overwrites), and runs the
+        dense probe as well when the step is a dense step. Reads only, like the dense probe."""
+        def probe_(grid, geometry, scalars, matter, result):
+            if dense_too:
+                lapse_probe(grid, geometry, scalars, matter, result)
+            alpha, kdot = result
+            K_t = w1arms.k_rhs(grid, geometry, copy.deepcopy(scalars), copy.deepcopy(matter), vac, alpha)
+            last_solve.clear()
+            last_solve.update(alpha=np.array(alpha, copy=True), kdot=float(kdot), K_t_last=float(K_t[-1]),
+                              K_t_minus_kdot_last=float(K_t[-1] - kdot))
+        return probe_
+
     def write_record(final=False, state=None):
         record = {"arm": arm, "repair": mode, "alpha_one_flag": mode == "c", "rows": "new", "ring": field == "A",
                   "dr": dr, "n": n, "phase": phase, "lambda": .03/divisor, "dt": dt, "steps": steps, "end": end,
@@ -386,7 +408,12 @@ def run_arm(arm, out, phase, pre, problems, manifest=None, manifest_path=None, s
                           "K_600": float(g.K[FAR_CELL]),
                           "stage_max_abs_K_t_minus_kdot": probe["max"] if probe["solves"] else None,
                           "lapse_solves_probed": probe["solves"]})
-        kernel.lapse_probe = lapse_probe if (i + 1) in dense_steps and mode != "c" else None
+        dense_next = (i + 1) in dense_steps and mode != "c"
+        if (i + 1) in last_cell_steps and mode != "c":
+            last_solve.clear()
+            kernel.lapse_probe = last_cell_probe(dense_next)
+        else:
+            kernel.lapse_probe = lapse_probe if dense_next else None
         probe.update(max=0.0, solves=0)
         check_feeding()
         if i % 200 == 0:
@@ -413,6 +440,14 @@ def run_arm(arm, out, phase, pre, problems, manifest=None, manifest_path=None, s
                            "R5_cells_0_13": identity.r5(g),
                            "r": np.asarray(state.grid.centers, float).tolist(),
                            "H_full": H_full.tolist(), "M_full": M_full.tolist()}
+        if i in last_cell_steps:
+            if not last_solve or not np.array_equal(last_solve["alpha"], g.alpha):
+                raise RuntimeError("last-cell record: the step's newest solve is not the accepted state's lapse")
+            saves[f"{t:g}"]["amendment_2"] = {
+                "alpha_full": np.asarray(g.alpha, float).tolist(), "kdot": last_solve["kdot"],
+                "K_t_last_cell": last_solve["K_t_last"], "K_t_minus_kdot_last_cell": last_solve["K_t_minus_kdot_last"],
+                "last_cell": int(state.grid.n - 1), "r_last_cell": float(state.grid.centers[-1]),
+                "records_only": True}
         a6run.save_state(out / f"{name}-t{t:g}.npz", state, vac, {
             "endpoint": endpoint, "initial": carry["initial"],
             **{f"X_{k}": v for k, v in x_tot.items()}, **{f"DT_{k}": v for k, v in ab_tot.items()}})

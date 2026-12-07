@@ -264,6 +264,55 @@ def test_same_numbers_catches_one_bit():
     assert score.same_numbers(a, c, with_state=False)["bitwise"]
 
 
+
+# ---------------------------------------------------------------- AMENDMENT 2 (report-only lines, records only)
+
+@pytest.mark.parametrize("E_peak", [8.784e-8, 8.784e-8 / 2, 8.784e-8 / 3.9, 8.784e-8 / 4.5, 8.784e-8 / 9,
+                                    8.784e-8 / 16, 8.784e-8 / 27, 8.784e-8 / 40])
+def test_report_only_lines_leave_the_verdict_alone(E_peak):
+    coarse, fine = synthetic_ring(E_peak=E_peak)
+    with_lines = score.ring_reading(coarse, fine)
+    without = score.ring_reading(coarse, fine, report_only_lines=False)
+    assert "dec6_bands_report_only" in with_lines and "dec6_bands_report_only" not in without
+    assert with_lines["verdict"] == without["verdict"]
+    assert {k: v for k, v in with_lines.items() if k not in ("fail_reading", "dec6_bands_report_only")} == without
+    assert with_lines["dec6_bands_report_only"]["feeds_verdict"] is False
+
+
+def test_scorer_check_verdicts_unchanged_with_the_report_only_lines():
+    rep = score.self_check()
+    a, b = rep["dr_0.05_arms"], rep["dr_0.05_arms_divided_by_16"]
+    assert (a["verdict"], b["verdict"]) == ("FAIL", "PASS")
+    assert a["fail_reading"].startswith("not ordinary fourth-order grid error")
+    assert "centre and the Aa equation" in a["fail_reading"] and b["fail_reading"] is None
+    assert a["dec6_bands_report_only"]["in_band"] == [] and b["dec6_bands_report_only"]["in_band"] == ["fourth_order"]
+
+
+@pytest.mark.parametrize("R,bands,edge_first", [
+    (1.6, ["edge_leak"], True), (2.6, ["edge_leak"], True), (2.61, [], False), (1.59, [], False),
+    (3.2, ["second_order"], False), (5.0, ["second_order"], False), (12.0, ["fourth_order"], False),
+    (20.0, ["fourth_order"], False), (16.0, ["fourth_order"], False)])
+def test_dec6_bands_and_fail_text(R, bands, edge_first):
+    assert score.dec6_report(R)["in_band"] == bands
+    verdict = score.ring_verdict(score.BASELINE_E / R, R, 0.0)
+    text = score.fail_reading(verdict, R)
+    if verdict != "FAIL":
+        assert text is None
+    else:
+        assert ("outer edge first" in text) == edge_first and ("Aa equation" in text) != edge_first
+
+
+def test_last_cell_saves_are_ring_saves_only():
+    from research.w1_ring import arms
+    assert arms.LAST_CELL_SAVES["A"] == (0.8235, 1.6455, 2.1) and arms.LAST_CELL_SAVES["B"] == ()
+    assert set(arms.LAST_CELL_SAVES["A"]) <= set(arms.SAVES["A"])
+    for arm in arms.RING_ARMS:
+        _, dr, _, div, end, steps, stride, _ = arms.ARMS[arm]
+        dt = 0.03 * dr / div
+        for t in arms.LAST_CELL_SAVES["A"]:
+            k = round(t / dt)
+            assert k <= steps and k % stride == 0 and abs(k * dt - t) < 1e-12
+
 def test_driver_step_counts_match_the_arms_table():
     drv = (ROOT / "research/w1_ring/driver.py").read_text()
     arms = (ROOT / "research/w1_ring/arms.py").read_text()

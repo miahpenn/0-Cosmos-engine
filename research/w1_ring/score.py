@@ -19,6 +19,10 @@ G4' (no ring, r3 s2, s4, s5):
   Control: Q_ctrl(B1c) <= 2.4e-12 and Q_ctrl(B2c) <= 2.4e-12, else INCONCLUSIVE (no fallback).
   Verdict: INCONCLUSIVE if the control fails; else FAIL if any line FAILs, PASS if every line PASSes, else
   INCONCLUSIVE. Amendment 1: Line 2 is read and reported for growth between the step sizes before any FAIL.
+AMENDMENT 2 (Drive 1NG5Q2LIpVL0MLmzKr3gdVwUTbCM0dXsd), no number or verdict line changed:
+  s1  an R < 4 FAIL names no cause; the record says only what it rules out and where to look first.
+  s2  R is also reported against the December 6 bands (1.6-2.6 edge leak, 3.2-5.0 second order, 12-20 fourth
+      order). Report only: they feed no verdict (no no-ring arm at dr 0.025; feeding is new since then).
 Window edges are taken with a 1e-9 tolerance on the clock (far below every dt), so the nominal end steps count.
 """
 import json
@@ -50,6 +54,8 @@ MATCH_TOL = 1e-12
 C = 2.4e-12
 C_D = 3.39e-12
 G4P_WINDOW = (0.8235, 1.6455)
+# AMENDMENT 2 s2: report only
+DEC6_BANDS = {"edge_leak": (1.6, 2.6), "second_order": (3.2, 5.0), "fourth_order": (12.0, 20.0)}
 G4P_CELLS = 6
 
 
@@ -92,7 +98,23 @@ def ring_verdict(max_E, R, share):
     return "UNDECIDED"
 
 
-def ring_reading(coarse_rec, fine_rec, scale=1.0):
+def fail_reading(verdict, R):
+    """AMENDMENT 2 s1: text only, read after the verdict and never by it."""
+    if verdict != "FAIL":
+        return None
+    first = ("R is in 1.6-2.6: look at the outer edge first" if DEC6_BANDS["edge_leak"][0] <= R <= DEC6_BANDS["edge_leak"][1]
+             else "look at the centre and the Aa equation")
+    return f"not ordinary fourth-order grid error; {first}"
+
+
+def dec6_report(R):
+    """AMENDMENT 2 s2: R against the December 6 bands, report only."""
+    return {"R": R, "bands": {k: list(v) for k, v in DEC6_BANDS.items()},
+            "in_band": [k for k, (lo, hi) in DEC6_BANDS.items() if lo <= R <= hi],
+            "report_only": True, "feeds_verdict": False}
+
+
+def ring_reading(coarse_rec, fine_rec, scale=1.0, report_only_lines=True):
     coarse = {k: (t, h*scale) for k, (t, h) in centre_series(coarse_rec).items()}
     fine = {k: (t, h*scale) for k, (t, h) in centre_series(fine_rec).items()}
     t, E, E3 = ring_E(coarse, fine)
@@ -102,10 +124,20 @@ def ring_reading(coarse_rec, fine_rec, scale=1.0):
     max_E = float(abs(E[i]))
     R = BASELINE_E/max_E if max_E > 0 else math.inf
     share = float(abs(E3[i] - E[i])/abs(E[i])) if E[i] != 0 else math.inf
-    return {"max_abs_E": max_E, "at_t": float(t[i]), "E_at_peak": float(E[i]), "E3_at_peak": float(E3[i]),
-            "R": R, "time_share": share, "common_times": int(E.size), "window": [float(t[0]), float(t[-1])],
-            "baseline": BASELINE_E, "abs_line": ABS_LINE, "verdict": ring_verdict(max_E, R, share),
-            "thin_edges": [list(x) for x in THIN]}
+    out = {"max_abs_E": max_E, "at_t": float(t[i]), "E_at_peak": float(E[i]), "E3_at_peak": float(E3[i]),
+           "R": R, "time_share": share, "common_times": int(E.size), "window": [float(t[0]), float(t[-1])],
+           "baseline": BASELINE_E, "abs_line": ABS_LINE, "verdict": ring_verdict(max_E, R, share),
+           "thin_edges": [list(x) for x in THIN]}
+    if report_only_lines:   # added after the verdict; nothing below reads them
+        out["fail_reading"] = fail_reading(out["verdict"], R)
+        out["dec6_bands_report_only"] = dec6_report(R)
+    return out
+
+
+def last_cell_report(rec):
+    """AMENDMENT 2 s3, records only: kdot and K_t in the last cell at each save that holds them."""
+    return {t: {k: v for k, v in s["amendment_2"].items() if k != "alpha_full"}
+            for t, s in sorted(rec.get("saves", {}).items()) if "amendment_2" in s}
 
 
 def m_reading(coarse_rec, fine_rec):
@@ -337,6 +369,7 @@ def score_full(out):
     if all(recs.get(a, {}).get("complete") is True for a in ("R1f", "R2f")):   # read even under a hold, reported
         rep["ring"] = ring_reading(recs["R1f"], recs["R2f"])
         rep["second_reading_M"] = m_reading(recs["R1f"], recs["R2f"])
+        rep["last_cell_records_only"] = {a: last_cell_report(recs[a]) for a in ("R1f", "R2f")}
         rep["ring_arms"] = {a: {"step_wall": recs[a].get("step_wall"), "dt": recs[a]["dt"], "steps": recs[a]["steps"],
                                 "feeding": {k: recs[a]["feeding"].get(k) for k in (
                                     "solves_registered", "hold_count", "collisions", "max_collision_u_difference",
