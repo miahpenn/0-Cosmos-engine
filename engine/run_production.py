@@ -44,6 +44,7 @@ class ResolutionResult:
     endpoint_roundoff_correction: float = 0.0
     rate_limited_steps: int = 0
     sd_omega_max: float | None = None
+    omega_courant_effective: float | None = None
 
 
 def _checkpoint_matches_time(path: str | Path, accepted_time: float) -> bool:
@@ -602,6 +603,7 @@ def run_campaign(
             last_diagnostics=_json_safe(last),
             rate_limited_steps=int(rate_limited_steps),
             sd_omega_max=None if sd_omega_max is None else float(sd_omega_max),
+            omega_courant_effective=None if omega_courant is None else float(omega_courant),
         )
         run_dir = Path(config.output_dir) / f"N{resolution}"
         try:

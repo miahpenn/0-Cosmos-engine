@@ -30,10 +30,11 @@ def _expected(S, D, phi, alpha):
         [eS + 1.5 * lam * (S * S + D * D), 3 * lam * S * D, -2 * bS * eS * S],
         [3 * lam * S * D, -eD + 1.5 * lam * (S * S + D * D), 2 * bD * eD * D],
         [-2 * bS * eS * S, 2 * bD * eD * D,
-         ss.V0 * ss.LAMBDA**2 * math.exp(-ss.LAMBDA * phi) + 2 * bS**2 * eS * S * S - 2 * bD**2 * eD * D * D],
+         2 * bS**2 * eS * S * S - 2 * bD**2 * eD * D * D],
     ])
     g = np.diag([1.0, 1.0, math.sqrt(K)])
     M = g @ H @ g
+    M[2, 2] += ss.V0 * ss.LAMBDA**2 * math.exp(-ss.LAMBDA * phi)   # V_cos'' enters unscaled
     return alpha * math.sqrt(max(np.sum(np.abs(M), axis=1)))
 
 
@@ -45,7 +46,7 @@ def test_omega_max_matches_gershgorin_bound_cell_by_cell():
 
 def test_empty_sea_rate_is_the_bare_mass_times_lapse():
     state = _state([0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.7, 1.3])
-    phi_rate2 = ss.KAPPA * ss.V0 * ss.LAMBDA**2        # phi's own potential, tiny beside the unit masses
+    phi_rate2 = ss.V0 * ss.LAMBDA**2                   # phi's own potential (V_cos''), tiny beside the unit masses
     assert sd_potential_omega_max(state) == pytest.approx(1.3 * math.sqrt(max(1.0, phi_rate2)), rel=1e-15)
 
 
@@ -58,10 +59,11 @@ def test_bound_covers_the_true_largest_frequency():
         H = np.array([[eS + 1.5 * lam * (S * S + D * D), 3 * lam * S * D, -2 * bS * eS * S],
                       [3 * lam * S * D, -eD + 1.5 * lam * (S * S + D * D), 2 * bD * eD * D],
                       [-2 * bS * eS * S, 2 * bD * eD * D,
-                       ss.V0 * ss.LAMBDA**2 * math.exp(-ss.LAMBDA * phi) + 2 * bS**2 * eS * S * S
-                       - 2 * bD**2 * eD * D * D]])
+                       2 * bS**2 * eS * S * S - 2 * bD**2 * eD * D * D]])
         g = np.diag([1.0, 1.0, math.sqrt(K)])
-        true = math.sqrt(np.max(np.abs(np.linalg.eigvalsh(g @ H @ g))))
+        M = g @ H @ g
+        M[2, 2] += ss.V0 * ss.LAMBDA**2 * math.exp(-ss.LAMBDA * phi)
+        true = math.sqrt(np.max(np.abs(np.linalg.eigvalsh(M))))
         assert sd_potential_omega_max(_state([S], [D], [phi], [1.0])) >= true * (1 - 1e-12)
 
 
@@ -127,3 +129,13 @@ def test_rate_bound_scales_with_h_across_the_campaign_grids(tmp_path):
     assert max(seen[40]) <= 1e-3 * (1 + 1e-12)
     assert max(seen[80]) <= 0.5e-3 * (1 + 1e-12)
     assert max(seen[80]) == pytest.approx(0.5e-3, rel=1e-9)
+
+
+def test_effective_omega_courant_is_recorded_per_resolution(tmp_path):
+    config = CampaignConfig(resolutions=(40, 80), r_max=40.0, cfl=0.03, final_time=0.003, checkpoint_interval=0.1,
+                            output_dir=str(tmp_path), omega_courant=1e-3)
+    results = runner.run_campaign(kernel=V55ProductionKernel(), config=config)
+    assert [r.omega_courant_effective for r in results] == [pytest.approx(1e-3), pytest.approx(0.5e-3)]
+    config_off = CampaignConfig(resolutions=(40,), r_max=40.0, cfl=0.03, final_time=0.003, checkpoint_interval=0.1,
+                                output_dir=str(tmp_path / "off"), omega_courant=None)
+    assert runner.run_campaign(kernel=V55ProductionKernel(), config=config_off)[0].omega_courant_effective is None

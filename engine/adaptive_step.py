@@ -168,9 +168,9 @@ def advance_with_radiation_admissibility_retries(
 def sd_potential_omega_max(state) -> float:
     """Largest local oscillation rate of the scalar sector in coordinate time: max over cells of
     alpha * sqrt(lambda_max), with lambda_max a Gershgorin bound on |eigenvalues| of the (S, D, phi) frequency
-    matrix: the Hessian of V_SD (coupled GEAR-91 form) plus phi's own potential, in the kinetic metric
-    diag(1, 1, 1/KAPPA), so the phi couplings enter scaled by sqrt(KAPPA) and phi's diagonal by KAPPA (Duet's
-    review item 4: the S-phi and D-phi cross terms are bounded, not dropped). Uses the scalar module's live
+    matrix: the S-D rows from the Hessian of V_SD (coupled GEAR-91 form); phi's row from its own equation,
+    phi_tt = -(V_cos' + KAPPA dV_SD/dphi), so its diagonal is V_cos'' + KAPPA V_SD,phiphi and the S-phi, D-phi couplings
+    enter scaled by sqrt(KAPPA) in the symmetrised form (Duet's review item 4: bounded, not dropped). Uses the scalar module's live
     constants, so research overrides apply."""
     from . import scalar_system as ss
 
@@ -186,13 +186,16 @@ def sd_potential_omega_max(state) -> float:
     bS, bD = float(ss.BETA_S), float(ss.BETA_D)
     v_sphi = -2.0 * bS * eS * S
     v_dphi = 2.0 * bD * eD * D
-    v_phiphi = (float(ss.V0) * float(ss.LAMBDA) ** 2 * np.exp(-float(ss.LAMBDA) * phi)
-                + 2.0 * bS * bS * eS * S**2 - 2.0 * bD * bD * eD * D**2)
     kap = float(ss.KAPPA); rk = math.sqrt(kap)
+    # phi's equation is phi_tt = -(V_cos' + KAPPA dV_SD/dphi) (scalar_system.scalar_rhs_arrays), so its frequency entry
+    # is V_cos'' + KAPPA * V_SD,phiphi: KAPPA multiplies only the S-D part (Duet's second read).
+    v_cos_pp = float(ss.V0) * float(ss.LAMBDA) ** 2 * np.exp(-float(ss.LAMBDA) * phi)
+    v_sd_phiphi = 2.0 * bS * bS * eS * S**2 - 2.0 * bD * bD * eD * D**2
+    w_phiphi = v_cos_pp + kap * v_sd_phiphi
     bound = np.maximum.reduce([
         np.abs(v_ss) + np.abs(v_sd) + rk * np.abs(v_sphi),
         np.abs(v_dd) + np.abs(v_sd) + rk * np.abs(v_dphi),
-        kap * np.abs(v_phiphi) + rk * (np.abs(v_sphi) + np.abs(v_dphi)),
+        np.abs(w_phiphi) + rk * (np.abs(v_sphi) + np.abs(v_dphi)),
     ])
     omega = np.asarray(state.geometry.alpha, dtype=float) * np.sqrt(bound)
     value = float(np.max(omega))
