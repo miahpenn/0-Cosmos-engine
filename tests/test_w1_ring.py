@@ -275,3 +275,45 @@ def test_driver_step_counts_match_the_arms_table():
     assert "RING_STEPS = {\"R1f\": 2800, \"R2f\": 5600}" in drv
     assert "G4P_STEPS = {\"B1\": 1097, \"B2\": 2194, \"B1c\": 1097, \"B2c\": 2194}" in drv
     assert 0.03 * table["R1f"][0] == pytest.approx(7.5e-4) and 0.03 * table["R2f"][0] / 2 == pytest.approx(3.75e-4)
+
+
+# ---------------------------------------------------------------- the driver's G4' lane (no subprocess)
+
+class _Done:
+    def __init__(self, code=0):
+        self.code = code
+
+    def wait(self):
+        return self.code
+
+
+def _lane(tmp_path, minutes_now, g4p_wall, fail=None):
+    import importlib.util
+    import types
+    spec = importlib.util.spec_from_file_location("ring_driver", ROOT / "research/w1_ring/driver.py")
+    drv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(drv)
+    job = drv.Job(types.SimpleNamespace(out=tmp_path, job_start=0.0))
+    started = []
+    clock = {"min": minutes_now}
+    job.elapsed = lambda: clock["min"]
+
+    def step(arm, phase, out):
+        started.append(arm)
+        if arm in drv.G4P_STEPS:
+            clock["min"] += drv.G4P_STEPS[arm] * g4p_wall / 60
+        return _Done(1 if arm == fail else 0)
+    job.step = step
+    codes = {}
+    job.lane_r1f_then_g4p(codes, g4p_wall)
+    return started, codes, drv
+
+
+def test_g4p_arms_run_after_r1f_only_if_all_fit(tmp_path):
+    started, codes, drv = _lane(tmp_path, 120.0, 1.12)          # 6582 x 1.12 s = 123 min; 243 <= 300
+    assert started == ["R1f", "B2", "B2c", "B1", "B1c"] and not any(codes.values())
+    started, _, _ = _lane(tmp_path, 180.0, 1.12)                 # 303 > 300: none starts
+    assert started == ["R1f"]
+    started, _, _ = _lane(tmp_path, 120.0, 1.12, fail="B2c")     # a failure stops the lane
+    assert started == ["R1f", "B2", "B2c"]
+    assert drv.G4P_ORDER == ("B2", "B2c", "B1", "B1c")
