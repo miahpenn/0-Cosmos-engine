@@ -270,6 +270,16 @@ def _write_ledgers(
         "handoffs": [_json_safe(asdict(h)) for h in handoffs],
         "history": _json_safe(history),
         "radiation_step_retries": _json_safe(radiation_step_retries or []),
+        # Reference for the history rows' volume_efolds (GEAR G-1): ln V_p of
+        # the run's initial slice. Kept here, not in the checkpoint npz, so
+        # checkpoint bytes are unchanged; a future resume path restores it
+        # from this record into ProductionState.ln_proper_volume_initial.
+        "volume_reference": {
+            "ln_proper_volume_initial": _json_safe(
+                getattr(state, "ln_proper_volume_initial", None)
+            ),
+            "convention": "sqrt(gamma) = r**2*sqrt(a)*b/X**3, summed with dr",
+        },
     }
     atomic_write_text(
         run_dir / "ledgers.json", json.dumps(payload, indent=2, allow_nan=False)
