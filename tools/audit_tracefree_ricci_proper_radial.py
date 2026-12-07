@@ -297,6 +297,12 @@ AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
     # Re-authorized for the pocket fixtures on the wall (Nov 16 2026): EXPANDING_STRUCTURES, POCKET_FIXTURE_WALL_LABEL
     # and docstrings; the wall's evolution unchanged.
     "engine/lattice_wall.py": "a3becc6332d384eab3af662ba82d01512e6213e7",
+    # Rate-aware production step (GEAR G-8, PR #622). Owner authorization Dec 6 2026, in his words: "I authorize
+    # engine/adaptive_step.py at ac7276fe..., engine/campaign.py at 362f24ef... (unchanged), engine/run_production.py
+    # at 51b81bac..., the step limit on at 0.05, and you can merge." Exact blobs only; not imported by this audit.
+    "engine/adaptive_step.py": "ac7276fe64a72f6a98174a591fddcf5b3aefc7ad",
+    "engine/campaign.py": "362f24ef06af06cf16371c6aafc86c7427355720",
+    "engine/run_production.py": "51b81bac901fe122de8256d519871eb92e14f12e",
 }
 
 
