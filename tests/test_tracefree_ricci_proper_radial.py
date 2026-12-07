@@ -736,6 +736,24 @@ def test_eight_node_areal_authorization_is_exact_blob():
         assert not _source_blob_matches(path, historical, historical, "f" * 40)
 
 
+def test_w1_lapse_fourth_order_authorization_is_exact_blob():
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_W1_LAPSE_FOURTH_ORDER_HEAD_BLOBS,
+        AUTHORIZED_RUNTIME_PATHS,
+        SOURCE_BLOBS,
+        _source_blob_matches,
+    )
+
+    assert AUTHORIZED_W1_LAPSE_FOURTH_ORDER_HEAD_BLOBS == {
+        "engine/cmc_gauge.py": "0462a874b058d89a39c1c1b1d4dd7a58d72edd49",
+    }
+    for path, authorized_head in AUTHORIZED_W1_LAPSE_FOURTH_ORDER_HEAD_BLOBS.items():
+        assert path in AUTHORIZED_RUNTIME_PATHS
+        historical = SOURCE_BLOBS[path]
+        assert _source_blob_matches(path, historical, historical, authorized_head)
+        assert not _source_blob_matches(path, historical, historical, "f" * 40)
+
+
 
 def test_native_v1_static_authorization_exact_blobs():
     """Owner-authorized static transfer and I1–I5; both guards must fail closed."""

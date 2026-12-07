@@ -96,6 +96,10 @@ jobs:
           declare -A authorized_cmc_centre_row_heads=(
             ["engine/cmc_gauge.py"]="c56c077e1fe339bb0699b79d71d407f26dcb3475"
           )
+          # PR #620, the W1 fourth-order CMC lapse rows (Jeremiah, Dec 6 2026).
+          declare -A authorized_w1_lapse_fourth_order_heads=(
+            ["engine/cmc_gauge.py"]="0462a874b058d89a39c1c1b1d4dd7a58d72edd49"
+          )
           declare -A authorized_initializer_origin_heads=(
             ["engine/v55_initial.py"]="75e5f2cb7794520ad7d278e17496b9c03fbf635e"
           )
@@ -171,7 +175,8 @@ jobs:
             signed_scalar_momentum_authorized="${authorized_signed_scalar_momentum_heads[$path]:-}"
             w1_supplied_slice_authorized="${authorized_w1_supplied_slice_heads[$path]:-}"
             eight_node_areal_authorized="${authorized_eight_node_areal_heads[$path]:-}"
-            if [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ]; then
+            w1_lapse_fourth_order_authorized="${authorized_w1_lapse_fourth_order_heads[$path]:-}"
+            if [ "$head_blob" != "$w1_lapse_fourth_order_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ]; then
               printf 'Unapproved head blob for protected runtime path %s: %s\n' "$path" "$head_blob"
               exit 1
             fi

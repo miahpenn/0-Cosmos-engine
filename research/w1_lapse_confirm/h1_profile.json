@@ -1,0 +1,54 @@
+{
+ "note": "H1 record for the W1 lapse confirming run (AMENDMENT-2 s1, AMENDMENT-3 F). Captured by Wright 2026-12-06 in this container life (restarted 18:04:49 UTC, boot_id 8b405c49). The previous life (boot_id 72743da7, from 17:22:52 UTC) ended in that restart; against its record only boot_id differs. The harness refuses to start if any item differs. A reclaim gives a new boot_id: the record and the dry load are redone.",
+ "profile": {
+  "hostname": "vm",
+  "container_id": "container_01Sio5P587RqAG99TV9eChpE",
+  "boot_id": "8b405c49-b489-47ff-95ad-e3808374857f",
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cpu_flags_sha256": "9b76e86f2a3773b51aee455e8dbf49ac71574bb41c41157172c65ba777607f77",
+  "cpu_count": 4,
+  "os": "Ubuntu 24.04.5 LTS",
+  "kernel": "6.18.44-fc-v1252",
+  "glibc": "glibc-2.39",
+  "python": "3.13.5",
+  "python_build": [
+   "main",
+   "Jul 23 2025 00:37:22"
+  ],
+  "python_executable_sha256": "0eba26d5f04a3673ee264ca406ef286d5025da098c1a24987a8118c23d69153c",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "numpy_avx512": [
+   "AVX512CD",
+   "AVX512F",
+   "AVX512_CLX",
+   "AVX512_CNL",
+   "AVX512_ICL",
+   "AVX512_SKX",
+   "AVX512_SPR"
+  ],
+  "openblas": {
+   "numpy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "ee2039cf13a45e1e89f04d0cea9585657d93ffaa425594e1935161013fdf4e12"
+   },
+   "scipy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "8fb864c29cac4b25f6e2c139491ea96f2724dde42d51394f84e9c4a622e34790"
+   }
+  },
+  "thread_env": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "OPENBLAS_CORETYPE": null,
+   "NPY_DISABLE_CPU_FEATURES": null
+  },
+  "pip_freeze_sha256": "d9e06c79508bccd79138f191ed8025583a5924b9e302831e09650e5dca8ff495",
+  "pip_freeze_count": 7
+ }
+}

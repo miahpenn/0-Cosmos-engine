@@ -175,6 +175,17 @@ AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS = {
 }
 
 
+# Exact-blob authorization for the W1 fourth-order CMC lapse rows in PR #620
+# (DERIVATION-W1-lapse-operator-fourth-order-2026-12-05, Drive
+# 1wnPwuaA3foSkUDA0jrYYb_0d2XfR1HXuW65QLEqxv4g): the lapse solve applies the K right
+# side's own fourth-order operator, so K_t = kdot at cells 0..n-2 to solve round-off.
+# Authorized by Jeremiah (Dec 6 2026, "Commit to repo"); entry made by Lumen covering
+# Aster's allowlist role. Open-edge solver only; the lattice wall's lapse is unchanged.
+AUTHORIZED_W1_LAPSE_FOURTH_ORDER_HEAD_BLOBS = {
+    "engine/cmc_gauge.py": "0462a874b058d89a39c1c1b1d4dd7a58d72edd49",
+}
+
+
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
         blob for blob in (
@@ -193,6 +204,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_SIGNED_SCALAR_MOMENTUM_HEAD_BLOBS.get(path),
             AUTHORIZED_W1_SUPPLIED_SLICE_HEAD_BLOBS.get(path),
             AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS.get(path),
+            AUTHORIZED_W1_LAPSE_FOURTH_ORDER_HEAD_BLOBS.get(path),
         ) if blob is not None
     }
 AUTHORIZED_RUNTIME_PATHS = (
@@ -211,6 +223,7 @@ AUTHORIZED_RUNTIME_PATHS = (
     | frozenset(AUTHORIZED_SIGNED_SCALAR_MOMENTUM_HEAD_BLOBS)
     | frozenset(AUTHORIZED_W1_SUPPLIED_SLICE_HEAD_BLOBS)
     | frozenset(AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS)
+    | frozenset(AUTHORIZED_W1_LAPSE_FOURTH_ORDER_HEAD_BLOBS)
 )
 
 RESOLUTIONS = (40, 60, 80, 120, 160)
