@@ -11,13 +11,20 @@ F, feeding u. A class-level wrap of the grid's two fourth-order derivative metho
 SphericalCellGrid, and the native grid as well). After each solve the kernel registers u under the bytes of
 alpha = 1 + u. A derivative call whose input bytes match a registered alpha differentiates that solve's u instead.
 Collision rule (AMENDMENT 1 s2): on a match use the newest solve's u; count collisions (same alpha bytes, different
-u) and the largest u difference, not a hold; HOLD if the input matches an older solve and not the newest; HOLD on
-any alpha-like input that matches no solve. Registrations live for the last WINDOW solves, so an alpha from step k
-that is differentiated again early in step k+1 is still checkable; an older one reads as unmatched (a hold).
+u) and the largest u difference, not a hold; HOLD if the input matches an older solve and not the newest.
+Unmatched alpha-like inputs follow AMENDMENT 2 s2 (a site rule, Amendment 1's "hold on any alpha site that finds no
+match"): an alpha site is a caller (method and caller chain) that has received a matched alpha in this arm; an
+unmatched alpha-like input there is a HOLD; anywhere else it is counted and logged by caller, with the field it
+equals (a or b of one of the last WINDOW solves' geometries, else "other"), and does not stop the arm. The scorer
+lists those callers and holds on any that is not an a or b derivative. (a and b sit within rounding of 1 and their
+last cells cross 1 mid-run, so they can look alpha-like.) Registrations live for the last WINDOW solves, so an alpha
+from step k that is differentiated again early in step k+1 is still checkable.
 "Alpha-like" (Duet's build point): parity +1 input, last cell exactly 1.0, every cell within 1e-6 of 1, and not
 every cell exactly 1.0. Calls of the grid's other derivative methods (second-order cell derivatives, face
 gradients) are watched too: an alpha-like or registered input there is a hold, since F does not feed them.
-Every alpha call is logged by method and caller chain (the per-caller log of AMENDMENT 1 s2).
+Every alpha call is logged by method and caller chain (the per-caller log of AMENDMENT 1 s2). The solver files are
+named alike in the chain (cmc_gauge.py for the as-coded and the u-solve source; AMENDMENT 2 s1), so B2f's and B2n's
+call lists can be compared.
 """
 import collections
 import hashlib
@@ -96,11 +103,19 @@ def _key(values):
     return np.ascontiguousarray(v).tobytes()
 
 
+def _file_name(filename):
+    """The caller-chain name of a source file. The u-solve (and must-fail) sources carry a pseudo file name; they keep
+    cmc_gauge.py's line numbers, so they are named cmc_gauge.py like the as-coded solver (AMENDMENT 2 s1)."""
+    if filename.startswith(f"<git {GAUGE_REV}:engine/cmc_gauge.py"):
+        return "cmc_gauge.py"
+    return Path(filename).name
+
+
 def _site(frame, depth=4):
     chain = []
     while frame is not None and len(chain) < depth:
         code = frame.f_code
-        chain.append(f"{Path(code.co_filename).name}:{code.co_name}:{frame.f_lineno}")
+        chain.append(f"{_file_name(code.co_filename)}:{code.co_name}:{frame.f_lineno}")
         frame = frame.f_back
     return " < ".join(chain)
 
@@ -117,7 +132,10 @@ class Registry:
         self.by_key = {}                            # key -> [seq, ...] ascending
         self.collisions = 0
         self.max_collision_du = 0.0
-        self.calls = collections.Counter()          # "outcome | method | caller chain" -> count
+        self.calls = collections.Counter()          # "outcome | method | caller chain" -> count (matched alpha)
+        self.alpha_sites = set()                    # "method | caller chain" that received a matched alpha
+        self.metric = collections.deque(maxlen=window)   # (a bytes, b bytes) of the last solves' geometries
+        self.unmatched_elsewhere = collections.Counter()  # "field | method | caller chain" -> count
         self.holds = collections.Counter()
         self.first_holds = []
 
@@ -140,6 +158,18 @@ class Registry:
             if not self.by_key[k]:
                 del self.by_key[k]
 
+    def register_metric(self, a, b):
+        """The a and b the solve saw, so an unmatched alpha-like input elsewhere can be named (AMENDMENT 2 s2)."""
+        self.metric.append((_key(a), _key(b)))
+
+    def _field(self, key):
+        for ka, kb in reversed(self.metric):
+            if key == ka:
+                return "a"
+            if key == kb:
+                return "b"
+        return "other"
+
     def _hold(self, kind, label):
         self.holds[kind] += 1
         if len(self.first_holds) < 50:
@@ -154,20 +184,25 @@ class Registry:
         if not seqs and not alpha_like(values, parity):
             return values
         site = _site(frame)
+        label = f"{method} | {site}"
         if not seqs:
-            outcome = "unmatched_alpha_like"
+            if label in self.alpha_sites:
+                self._hold("unmatched_alpha_like_at_alpha_site", label)
+                self.calls[f"unmatched_alpha_like_at_alpha_site | {label}"] += 1
+            else:
+                self.unmatched_elsewhere[f"{self._field(key)} | {label}"] += 1
+            return values
+        self.alpha_sites.add(label)
+        s = seqs[-1]
+        outcome = "newest" if s == self.seq else "older_solve_not_newest"
+        if outcome != "newest":
             self._hold(outcome, f"{method} | {site}")
-        else:
-            s = seqs[-1]
-            outcome = "newest" if s == self.seq else "older_solve_not_newest"
-            if outcome != "newest":
-                self._hold(outcome, f"{method} | {site}")
-            if method not in FEED_METHODS:
-                self._hold("alpha_to_unfed_method", f"{method} | {site}")
-            elif parity != 1:
-                self._hold("alpha_with_odd_parity", f"{method} | {site}")
-            elif self.feed:
-                values = self.entries[s][1]
+        if method not in FEED_METHODS:
+            self._hold("alpha_to_unfed_method", f"{method} | {site}")
+        elif parity != 1:
+            self._hold("alpha_with_odd_parity", f"{method} | {site}")
+        elif self.feed:
+            values = self.entries[s][1]
         self.calls[f"{outcome} | {method} | {site}"] += 1
         return values
 
@@ -175,13 +210,19 @@ class Registry:
         matched = collections.Counter()
         for label, n in self.calls.items():
             outcome, method, site = label.split(" | ", 2)
-            matched[f"{method} | {site}"] += n
+            if not outcome.startswith("unmatched"):
+                matched[f"{method} | {site}"] += n
+        not_ab = {k: v for k, v in self.unmatched_elsewhere.items() if not k.startswith(("a | ", "b | "))}
         return {"feed": self.feed, "solves_registered": self.seq, "window": self.window,
                 "collisions": self.collisions, "max_collision_u_difference": self.max_collision_du,
                 "holds": dict(self.holds), "hold_count": int(sum(self.holds.values())),
-                "first_holds": self.first_holds, "alpha_calls_total": int(sum(self.calls.values())),
+                "first_holds": self.first_holds, "alpha_calls_total": int(sum(matched.values())),
                 "alpha_calls_by_outcome_method_caller": dict(sorted(self.calls.items())),
-                "alpha_calls_by_method_caller": dict(sorted(matched.items()))}
+                "alpha_calls_by_method_caller": dict(sorted(matched.items())),
+                "alpha_sites": sorted(self.alpha_sites),
+                "unmatched_alpha_like_elsewhere": dict(sorted(self.unmatched_elsewhere.items())),
+                "unmatched_alpha_like_elsewhere_total": int(sum(self.unmatched_elsewhere.values())),
+                "unmatched_alpha_like_elsewhere_not_a_or_b": dict(sorted(not_ab.items()))}
 
 
 def install(registry, classes):

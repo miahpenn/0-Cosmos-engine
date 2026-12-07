@@ -1,6 +1,7 @@
 """W1 G4 stepping check: harness entry point (Wright, 2026-12-07). Code only until Jeremiah's run go.
 
-DESIGN r2 (Drive 12TTpSNQZxM_sgyjuiLZPAIg9DBotmTDP) with AMENDMENT 1 (Drive 1piZmd4Iz11VdV7fE5UjhpbeH5Dgxmvqu).
+DESIGN r2 (Drive 12TTpSNQZxM_sgyjuiLZPAIg9DBotmTDP) with AMENDMENT 1 (Drive 1piZmd4Iz11VdV7fE5UjhpbeH5Dgxmvqu)
+and AMENDMENT 2 (Drive 1Jzg49ooQXHBOA1drOpeAnHqUdOjdvg3Q).
 Same import root, thread rules and identity checks as the W1 harness (research/w1_lapse_confirm/run.py): engine/
 and vendor/ from this harness tree, whose engine/ and vendor/ equal PR #620 head c7a6e2a8.
 

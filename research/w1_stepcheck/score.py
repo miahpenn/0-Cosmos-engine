@@ -1,8 +1,10 @@
 """Scorer for the W1 G4 stepping check (DESIGN r2 s5 with AMENDMENT 1 s3). Wright, 2026-12-07. Reads records only.
 
 p10   The 10-step F piece (AMENDMENT 1 s2). PASS only if both pieces completed with no feeding hold (no call on an
-      older solve, no alpha-like call without a match, no alpha into a method F does not feed, no odd parity),
-      and B2f's alpha calls, by method and caller chain, equal B2n's register-only list call for call.
+      older solve, no unmatched alpha-like call at an alpha site, no alpha into a method F does not feed, no odd
+      parity), no unmatched alpha-like call elsewhere that is not a or b (AMENDMENT 2 s2), and B2f's alpha calls,
+      by method and caller chain, equal B2n's register-only list call for call (solver files named alike,
+      AMENDMENT 2 s1). The same a-or-b rule holds for the full F arms at scoring.
       Collisions are counted and reported, not a hold.
 full  Control first: fresh B2n against the stored B2n (dense rows, per-step centre H and M, saves at 0.015,
       0.8235 and 1.6455), bit for bit. On an AMD EPYC 9V74 any mismatch is a HOLD; on another CPU class the
@@ -166,6 +168,9 @@ def score_p10(out):
             problems.append(f"{arm}-p10 feeding holds: {fe.get('holds')}")
         if fe.get("feed") is not (arm == "B2f"):
             problems.append(f"{arm}-p10 feeding mode is not as planned")
+        if fe.get("unmatched_alpha_like_elsewhere_not_a_or_b", {"missing": 1}):
+            problems.append(f"{arm}-p10 unmatched alpha-like input that is not a or b: "
+                            f"{fe.get('unmatched_alpha_like_elsewhere_not_a_or_b')}")
     if not problems:
         f_list = rep["B2f"]["feeding"]["alpha_calls_by_method_caller"]
         n_list = rep["B2n"]["feeding"]["alpha_calls_by_method_caller"]
@@ -205,7 +210,8 @@ def score_full(out):
                                                        for x in r["dense"]),
                        "feeding": None if r.get("feeding") is None else
                        {k: r["feeding"][k] for k in ("solves_registered", "collisions", "max_collision_u_difference",
-                                                    "hold_count", "alpha_calls_total")},
+                                                    "hold_count", "alpha_calls_total",
+                                                    "unmatched_alpha_like_elsewhere")},
                        "step_wall": r.get("step_wall")} for a, r in arms.items()}
     rep["stored_rms_centre_H_t_0.62_1.02"] = {a: h_rms(r) for a, r in stored_recs.items()}
     verdicts = {}
@@ -228,6 +234,10 @@ def score_full(out):
         fe = arms[a].get("feeding") or {}
         if fe.get("hold_count", 1):
             problems.append(f"{a} feeding holds {fe.get('holds')}")
+        # AMENDMENT 2 s2: unmatched alpha-like inputs away from alpha sites are listed; any not a or b is a hold.
+        if fe.get("unmatched_alpha_like_elsewhere_not_a_or_b", {"missing": 1}):
+            problems.append(f"{a} unmatched alpha-like input that is not a or b: "
+                            f"{fe.get('unmatched_alpha_like_elsewhere_not_a_or_b')}")
     rep["problems"] = problems
     rep["status"] = "HOLD" if problems else "COMPLETE"
     (out / "score-full.json").write_text(json.dumps(rep, indent=1) + "\n")

@@ -1,4 +1,4 @@
-"""Dry load and arm stepping for the W1 G4 stepping check (DESIGN r2 with AMENDMENT 1). Wright, 2026-12-07.
+"""Dry load and arm stepping for the W1 G4 stepping check (DESIGN r2 with AMENDMENTS 1 and 2). Wright, 2026-12-07.
 Imported by run.py after the W1 import root exists (engine from this harness tree = PR #620 head c7a6e2a8).
 
 Arms (no ring, dr 0.05, open edge, eight-node start, KO off, PIRK, the W1 harness's pins, dense records, fixed dt):
@@ -46,7 +46,7 @@ X_TERMS, AB_TERMS = a6run.X_TERMS, a6run.AB_TERMS
 TRACE = w1arms.TRACE
 # Dry-load hold points (AMENDMENT 1 s1)
 U_RESIDUAL_HOLD = 3e-12
-F_RESIDUAL_HOLD = 1e-15            # cells 0..n-3; the last two cells are reported apart (Duet)
+F_RESIDUAL_HOLD = 1e-15            # cells 0..n-2; cell n-1 reported apart (AMENDMENT 2 s3 open 1)
 MUST_FAIL_ABOVE = 3e-12
 WAY_III_CENTRE = 4.01e-11          # r2 s4 item 3: alpha shift centre size within 10% of way (iii)
 
@@ -108,6 +108,7 @@ class RepairKernel(w1arms.Kernel):
             return super()._solve_lapse(grid, geometry, scalars, matter, **kwargs)   # W1's path, unchanged
         if self.mode == "n":   # register-only (B2n's 10-step piece): as-coded solve, registered before the probe
             result = super(w1arms.Kernel, self)._solve_lapse(grid, geometry, scalars, matter, **kwargs)
+            self.registry.register_metric(geometry.a, geometry.b)
             self.registry.register(result[0], np.asarray(result[0]) - 1.0)
             if self.lapse_probe is not None:
                 self.lapse_probe(grid, geometry, scalars, matter, result)
@@ -120,6 +121,7 @@ class RepairKernel(w1arms.Kernel):
         if u is None or not np.array_equal(result[0], 1.0 + u):
             raise RuntimeError("u-solve did not return alpha = 1 + u")
         if self.registry is not None:
+            self.registry.register_metric(geometry.a, geometry.b)
             self.registry.register(result[0], u)
         if self.lapse_probe is not None:
             self.lapse_probe(grid, geometry, scalars, matter, result)
@@ -225,6 +227,7 @@ def dry_state(label, state, vac, solvers, registry, is_saved):
             raise SystemExit(f"{label} {name}: kdot or alpha = 1 + u does not hold")
         registry.active = False
         res_u = _residual(grid, g, sc, mt, vac, alpha_u, kdot)
+        registry.register_metric(g.a, g.b)
         registry.register(alpha_u, u)
         registry.active = True
         res_f = _residual(grid, g, sc, mt, vac, alpha_u, kdot)
@@ -232,8 +235,8 @@ def dry_state(label, state, vac, solvers, registry, is_saved):
         out[name] = {"source_sha256": src_sha,
                      "U_max_abs_K_t_minus_kdot_cells_0_to_n-2": float(np.max(np.abs(res_u[:-1]))),
                      "U_argmax": int(np.argmax(np.abs(res_u[:-1]))),
-                     "F_max_abs_K_t_minus_kdot_cells_0_to_n-3": float(np.max(np.abs(res_f[:-2]))),
-                     "F_argmax": int(np.argmax(np.abs(res_f[:-2]))),
+                     "F_max_abs_K_t_minus_kdot_cells_0_to_n-2": float(np.max(np.abs(res_f[:-1]))),
+                     "F_argmax": int(np.argmax(np.abs(res_f[:-1]))),
                      "F_cell_n-2": float(res_f[n - 2]), "F_cell_n-1": float(res_f[n - 1]),
                      "U_cell_n-2": float(res_u[n - 2]), "U_cell_n-1": float(res_u[n - 1]),
                      "u_centre": float(u[0]), "u_last": float(u[-1])}
@@ -244,15 +247,15 @@ def dry_state(label, state, vac, solvers, registry, is_saved):
     # Hold points
     if not u_rec["U_max_abs_K_t_minus_kdot_cells_0_to_n-2"] <= U_RESIDUAL_HOLD:
         holds.append(f"{label}: U residual {u_rec['U_max_abs_K_t_minus_kdot_cells_0_to_n-2']:.3e} > {U_RESIDUAL_HOLD:g}")
-    if not u_rec["F_max_abs_K_t_minus_kdot_cells_0_to_n-3"] <= F_RESIDUAL_HOLD:
-        holds.append(f"{label}: F residual {u_rec['F_max_abs_K_t_minus_kdot_cells_0_to_n-3']:.3e} > {F_RESIDUAL_HOLD:g}"
+    if not u_rec["F_max_abs_K_t_minus_kdot_cells_0_to_n-2"] <= F_RESIDUAL_HOLD:
+        holds.append(f"{label}: F residual {u_rec['F_max_abs_K_t_minus_kdot_cells_0_to_n-2']:.3e} > {F_RESIDUAL_HOLD:g}"
                      f" at cell {u_rec['F_argmax']}")
     for mf in repair.MUST_FAIL_LINES:
         if mf.startswith("mf1") and not is_saved:
             out[mf]["counts"] = False   # u is close to zero at t = 0 (AMENDMENT 1 s1)
             continue
         out[mf]["counts"] = True
-        for kind, key in (("U", "U_max_abs_K_t_minus_kdot_cells_0_to_n-2"), ("F", "F_max_abs_K_t_minus_kdot_cells_0_to_n-3")):
+        for kind, key in (("U", "U_max_abs_K_t_minus_kdot_cells_0_to_n-2"), ("F", "F_max_abs_K_t_minus_kdot_cells_0_to_n-2")):
             if not out[mf][key] > MUST_FAIL_ABOVE:
                 holds.append(f"{label}: must-fail {mf} reads {out[mf][key]:.3e} for {kind}, not above {MUST_FAIL_ABOVE:g}")
     shift = u_rec["alpha_shift_vs_as_coded"]
@@ -298,6 +301,9 @@ def dry_load(out):
     holds = report["t0"]["holds"] + (report["saved"] or {}).get("holds", []) + holds
     if registry.holds:
         holds.append(f"feeding: {dict(registry.holds)}")
+    not_ab = report["feeding_dry_load"]["unmatched_alpha_like_elsewhere_not_a_or_b"]
+    if not_ab:
+        holds.append(f"feeding: unmatched alpha-like input that is not a or b: {not_ab}")
     report["holds"] = holds
     report["refuse_to_start_problems"] = problems
     report["t0_checks_pass"] = bool(ok)

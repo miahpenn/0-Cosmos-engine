@@ -82,14 +82,65 @@ def test_older_solve_is_a_hold_newest_is_not(wrapped):
     assert reg.summary()["holds"] == {"older_solve_not_newest": 1}
 
 
-def test_unmatched_alpha_like_is_a_hold_and_window_evicts(wrapped):
+def test_unmatched_alpha_at_an_alpha_site_holds_and_window_evicts(wrapped):
     reg, g = wrapped
+
+    def d(x):                                           # one caller, so one site
+        return g.cell_derivative_fourth(x, parity=1)
+
     a1, u1 = alpha_and_u(1e-9)
     reg.register(a1, u1)
-    for k in range(3):   # window 3: a1 falls out
-        reg.register(*alpha_and_u(1e-8 * (k + 2)))
-    g.cell_derivative_fourth(a1, parity=1)
-    assert reg.summary()["holds"] == {"unmatched_alpha_like": 1}
+    for step in range(2):                               # the same call line each time, as in each engine step
+        d(a1)                                           # 1st: matched, so an alpha site; 2nd: unmatched there
+        for k in range(3 * (step == 0)):                # window 3: a1 falls out
+            reg.register(*alpha_and_u(1e-8 * (k + 2)))
+    s = reg.summary()
+    assert s["holds"] == {"unmatched_alpha_like_at_alpha_site": 1}
+    assert s["unmatched_alpha_like_elsewhere_total"] == 0
+
+
+def a_like(e=2.0**-53, n=6):
+    """An a-like array (AMENDMENT 2 s2): last cell exactly 1, the others a few units of 2^-53 away."""
+    return 1.0 + 2 * e * np.round(np.linspace(-6, 0, n))
+
+
+def test_a_like_input_at_a_non_alpha_site_is_logged_not_held(wrapped):
+    reg, g = wrapped
+    alpha, u = alpha_and_u()
+    v = a_like()
+    assert repair.alpha_like(v, 1)
+    reg.register_metric(v, np.full(6, 1.0 + 2.0**-52))
+    reg.register(alpha, u)
+    g.cell_derivative_fourth(alpha, parity=1)           # an alpha site
+    g.cell_derivative_fourth(v, parity=1)               # a, at another site
+    s = reg.summary()
+    assert s["hold_count"] == 0 and s["unmatched_alpha_like_elsewhere_total"] == 1
+    assert list(s["unmatched_alpha_like_elsewhere"])[0].startswith("a | cell_derivative_fourth | ")
+    assert s["unmatched_alpha_like_elsewhere_not_a_or_b"] == {}
+    assert s["alpha_calls_total"] == 1                  # the a call is not in the alpha call list
+    w = a_like() + 0.0
+    w[0] += 2.0**-50                                    # alpha-like, but neither a nor b
+    g.cell_derivative_fourth(w, parity=1)
+    assert len(reg.summary()["unmatched_alpha_like_elsewhere_not_a_or_b"]) == 1
+    assert reg.summary()["hold_count"] == 0             # a hold only at scoring
+
+
+def test_both_solver_file_names_give_equal_call_lists():
+    """The u-solve source keeps cmc_gauge.py's line numbers; both files are named cmc_gauge.py in the chain."""
+    lists = []
+    for fname in (f"<git {repair.GAUGE_REV}:engine/cmc_gauge.py, u-solve>", "/x/engine/cmc_gauge.py"):
+        reg = repair.Registry(feed=False)
+        originals = repair.install(reg, (ToyGrid,))
+        try:
+            ns = {"g": ToyGrid()}
+            exec(compile("def project(a):\n    return g.cell_derivative_fourth(a, parity=1)\n", fname, "exec"), ns)
+            alpha, u = alpha_and_u()
+            reg.register(alpha, u)
+            ns["project"](alpha)
+        finally:
+            repair.uninstall(originals)
+        lists.append(reg.summary()["alpha_calls_by_method_caller"])
+    assert lists[0] == lists[1] and all(" | cmc_gauge.py:project:2 < " in k for k in lists[0])
 
 
 def test_alpha_like_definition():
