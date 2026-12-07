@@ -175,6 +175,14 @@ AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS = {
 }
 
 
+# Exact-blob authorization for the cell volume e-fold readout (GEAR G-1, PR #621). Owner authorization Dec 7 2026, his
+# words "Push it" to adding these pins: production_kernel.py adds lapse_mean_proper, H_cell, ln_proper_volume and
+# volume_efolds to the diagnostics row (readout only; the evolution is unchanged).
+AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS = {
+    "engine/production_kernel.py": "5f090312d8739ca77ab694a0ae23f6727f3c47f7",
+}
+
+
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
         blob for blob in (
@@ -193,6 +201,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_SIGNED_SCALAR_MOMENTUM_HEAD_BLOBS.get(path),
             AUTHORIZED_W1_SUPPLIED_SLICE_HEAD_BLOBS.get(path),
             AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS.get(path),
+            AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS.get(path),
         ) if blob is not None
     }
 AUTHORIZED_RUNTIME_PATHS = (
@@ -211,6 +220,7 @@ AUTHORIZED_RUNTIME_PATHS = (
     | frozenset(AUTHORIZED_SIGNED_SCALAR_MOMENTUM_HEAD_BLOBS)
     | frozenset(AUTHORIZED_W1_SUPPLIED_SLICE_HEAD_BLOBS)
     | frozenset(AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS)
+    | frozenset(AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS)
 )
 
 RESOLUTIONS = (40, 60, 80, 120, 160)
@@ -302,7 +312,11 @@ AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
     # at 51b81bac..., the step limit on at 0.05, and you can merge." Exact blobs only; not imported by this audit.
     "engine/adaptive_step.py": "ac7276fe64a72f6a98174a591fddcf5b3aefc7ad",
     "engine/campaign.py": "362f24ef06af06cf16371c6aafc86c7427355720",
-    "engine/run_production.py": "51b81bac901fe122de8256d519871eb92e14f12e",
+    # Cell volume e-fold readout (GEAR G-1, PR #621). Owner authorization Dec 7 2026, his words "Push it" to adding these
+    # pins. run_production.py moves from #622's 51b81bac to 39a917ab (#622's step limit plus #621's volume_reference
+    # block in ledgers.json); cosmology_observables.py adds the readout helpers. Exact blobs only.
+    "engine/run_production.py": "39a917ab1d393771185f6d737f06dd0da49dca05",
+    "engine/cosmology_observables.py": "ffd6238d6999012781f345a02e58641294e566ca",
 }
 
 

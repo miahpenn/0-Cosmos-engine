@@ -125,6 +125,10 @@ jobs:
             ["engine/v55_initial.py"]="d613ab44efa6919c6de208a45ac0c2ee8559d25a"
             ["engine/production_kernel.py"]="849014d34c532b1f142def2b9b30ae02809e81d7"
           )
+          # PR #621 (GEAR G-1), owner-authorized exact blob (Dec 7 2026): cell volume e-fold readout.
+          declare -A authorized_g1_volume_readout_heads=(
+            ["engine/production_kernel.py"]="5f090312d8739ca77ab694a0ae23f6727f3c47f7"
+          )
           declare -A authorized_w1_supplied_slice_heads=(
             ["engine/v55_initial.py"]="f1bb4a4c025bdea0e2c9b701d77f90009053aeb1"
             ["engine/production_kernel.py"]="7adc5d03ca7124c5fc3919d2b27da9c17786ccca"
@@ -171,7 +175,8 @@ jobs:
             signed_scalar_momentum_authorized="${authorized_signed_scalar_momentum_heads[$path]:-}"
             w1_supplied_slice_authorized="${authorized_w1_supplied_slice_heads[$path]:-}"
             eight_node_areal_authorized="${authorized_eight_node_areal_heads[$path]:-}"
-            if [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ]; then
+            g1_volume_readout_authorized="${authorized_g1_volume_readout_heads[$path]:-}"
+            if [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ]; then
               printf 'Unapproved head blob for protected runtime path %s: %s\n' "$path" "$head_blob"
               exit 1
             fi
@@ -239,7 +244,9 @@ jobs:
             # PR #622, owner-authorized exact blobs (Dec 6 2026).
             ["engine/adaptive_step.py"]="ac7276fe64a72f6a98174a591fddcf5b3aefc7ad"
             ["engine/campaign.py"]="362f24ef06af06cf16371c6aafc86c7427355720"
-            ["engine/run_production.py"]="51b81bac901fe122de8256d519871eb92e14f12e"
+            # PR #621 (GEAR G-1), owner-authorized exact blobs (Dec 7 2026); run_production.py moves from #622's 51b81bac.
+            ["engine/run_production.py"]="39a917ab1d393771185f6d737f06dd0da49dca05"
+            ["engine/cosmology_observables.py"]="ffd6238d6999012781f345a02e58641294e566ca"
           )
           for path in "${!authorized_off_audit_heads[@]}"; do
             if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_off_audit_heads[$path]}" ]; then

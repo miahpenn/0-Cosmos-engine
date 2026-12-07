@@ -847,7 +847,7 @@ def test_native_v1_static_authorization_exact_blobs():
 
 
 def test_rate_aware_step_off_audit_authorization_is_exact_blob():
-    """PR #622 (GEAR G-8): the three campaign-path files are owner-authorized at exact blobs only."""
+    """PR #622 (GEAR G-8): the three campaign-path files are owner-authorized at exact blobs only (run_production.py at #621's)."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
         _drop_authorized_off_audit_paths,
@@ -856,10 +856,42 @@ def test_rate_aware_step_off_audit_authorization_is_exact_blob():
     expected = {
         "engine/adaptive_step.py": "ac7276fe64a72f6a98174a591fddcf5b3aefc7ad",
         "engine/campaign.py": "362f24ef06af06cf16371c6aafc86c7427355720",
-        "engine/run_production.py": "51b81bac901fe122de8256d519871eb92e14f12e",
+        # Moved to #621's blob (GEAR G-1, Dec 7 2026): #622's step limit plus the volume_reference block.
+        "engine/run_production.py": "39a917ab1d393771185f6d737f06dd0da49dca05",
     }
     for path, blob in expected.items():
         assert AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS[path] == blob
     paths = list(expected)
     assert _drop_authorized_off_audit_paths(paths, lambda path: expected[path]) == []
+    assert _drop_authorized_off_audit_paths(paths, lambda path: "f" * 40) == paths
+
+
+def test_g1_volume_readout_authorization_is_exact_blob():
+    """PR #621 (GEAR G-1): production_kernel.py on the runtime list, cosmology_observables.py and run_production.py off-audit."""
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS,
+        AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
+        AUTHORIZED_RUNTIME_PATHS,
+        SOURCE_BLOBS,
+        _drop_authorized_off_audit_paths,
+        _source_blob_matches,
+    )
+
+    assert AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS == {
+        "engine/production_kernel.py": "5f090312d8739ca77ab694a0ae23f6727f3c47f7",
+    }
+    for path, authorized_head in AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS.items():
+        assert path in AUTHORIZED_RUNTIME_PATHS
+        historical = SOURCE_BLOBS[path]
+        assert _source_blob_matches(path, historical, historical, authorized_head)
+        assert not _source_blob_matches(path, historical, historical, "f" * 40)
+
+    off_audit = {
+        "engine/cosmology_observables.py": "ffd6238d6999012781f345a02e58641294e566ca",
+        "engine/run_production.py": "39a917ab1d393771185f6d737f06dd0da49dca05",
+    }
+    for path, blob in off_audit.items():
+        assert AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS[path] == blob
+    paths = list(off_audit)
+    assert _drop_authorized_off_audit_paths(paths, lambda path: off_audit[path]) == []
     assert _drop_authorized_off_audit_paths(paths, lambda path: "f" * 40) == paths
