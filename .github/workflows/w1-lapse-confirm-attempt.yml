@@ -16,6 +16,13 @@
 # item (OpenBLAS core, NumPy targets) or a difference in check C's t = 0 numbers alone. Anything else before a time
 # step ends the chain. From the first command that can take a time step, every failure is a result and nothing
 # restarts; a job that times out or is cancelled there is void.
+#
+# W1 G4 STEPPING CHECK (Wright, 2026-12-07): DESIGN r2 (Drive 12TTpSNQZxM_sgyjuiLZPAIg9DBotmTDP) with AMENDMENT 1
+# (Drive 1piZmd4Iz11VdV7fE5UjhpbeH5Dgxmvqu). This copy names stepping-check harness commit H2 (P + research/
+# w1_stepcheck) and the H1 seven-arm dry-load record of H2 for check C; stage 1 requires the AMD EPYC 9V74 (a miss
+# lets the chain try a new runner, up to the host's max attempts; if none lands, the chain ends and nothing steps);
+# the run step calls the stepping-check driver (dry load with the saved B2n state, 10-step F piece, speed hold,
+# five arms on four lanes to t 1.6455, score). The W1 seven-arm dry load and check C before it are unchanged.
 name: W1 lapse confirm attempt
 
 on:
@@ -45,9 +52,9 @@ jobs:
       hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
       result: ${{ steps.verdict.outputs.result }}
     env:
-      HARNESS_COMMIT: ad4cb0571d59ac95f28545db563414cd4820bed6   # H (r4 s6 step 2), with the runner host record
-      CHECK_C_REF: results/research/w1_lapse_confirm_h1_dryload_ad4cb05   # r4 step 4b record of H: not made yet
-      PRERUN_FILE: results/research/w1_lapse_confirm/PRERUN.md   # P4: PRERUN r14, added by commit P (A1 to r4 s2)
+      HARNESS_COMMIT: e58e03d8ace2fed58cff77d33535dd3aff8b5da3   # H2: the stepping-check harness (on P 9425d7f)
+      CHECK_C_REF: results/research/w1_stepcheck_h1_dryload_e58e03d   # H1 seven-arm dry-load record of H2
+      PRERUN_FILE: results/research/w1_stepcheck/PRERUN.md   # the stepping check's filled PRERUN: not made yet
       OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
       UV_VERSION: "0.11.32"
       UV_SHA256: aab924fd522efd06f1c5f3b93a243864fc453132c94b2dc49f1371b528a4b967   # uv-x86_64-unknown-linux-gnu.tar.gz
@@ -88,6 +95,7 @@ jobs:
           miss=""
           [ -n "$missing" ] && miss="CPU flags missing:$missing"
           [ "$(getconf _NPROCESSORS_ONLN)" -ge 4 ] || miss="${miss:+$miss; }$(getconf _NPROCESSORS_ONLN) logical CPUs (need 4)"
+          grep -m1 '^model name' /proc/cpuinfo | grep -q 'AMD EPYC 9V74' || miss="${miss:+$miss; }CPU model is not AMD EPYC 9V74 (stepping check requires it)"
           if [ -n "$miss" ]; then
             echo "HARDWARE MISS (stage 1): $miss" | tee -a "$OUT/stage1.txt"
             echo "code=3" >> "$GITHUB_OUTPUT"
@@ -181,15 +189,15 @@ jobs:
           sha256sum "host/$PRERUN_FILE" | tee "$OUT/prerun.sha256"
 
       # ---- From here a command can take a time step: every failure is a result, and nothing restarts. ----
-      - name: Run - 10-step pieces, automatic stops, short test and speed hold, six full arms, score, verdicts
+      - name: Run - stepping-check dry load, 10-step F piece, speed hold, five arms on four lanes, score
         id: run
         if: steps.prerun.outcome == 'success' && steps.compare.outcome == 'success' && steps.compare.outputs.code == '0' && inputs.mode == 'run'
         timeout-minutes: 320   # its own limit (r4 s5), so the job's 350 always leaves time for the upload
         run: |
           echo "time_steps_possible=true" >> "$GITHUB_OUTPUT"
           set +e
-          python3 -I harness/research/w1_lapse_confirm/one_job.py --python "$PY" --root "$GITHUB_WORKSPACE" \
-            --manifest "$OUT/dryload/manifest.json" --out "$OUT" --job-start "$W1_JOB_START"
+          python3 -I harness/research/w1_stepcheck/driver.py --python "$PY" --root "$GITHUB_WORKSPACE" \
+            --out "$OUT/stepcheck" --job-start "$W1_JOB_START"
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
