@@ -18,8 +18,9 @@
 # restarts; a job that times out or is cancelled there is void.
 #
 # W1 G4 STEPPING CHECK (Wright, 2026-12-07): DESIGN r2 (Drive 12TTpSNQZxM_sgyjuiLZPAIg9DBotmTDP) with AMENDMENT 1
-# (Drive 1piZmd4Iz11VdV7fE5UjhpbeH5Dgxmvqu). This copy names stepping-check harness commit H2 (P + research/
-# w1_stepcheck) and the H1 seven-arm dry-load record of H2 for check C; stage 1 requires the AMD EPYC 9V74 (a miss
+# (Drive 1piZmd4Iz11VdV7fE5UjhpbeH5Dgxmvqu) and AMENDMENT 2 (Drive 1Jzg49ooQXHBOA1drOpeAnHqUdOjdvg3Q). This copy
+# names stepping-check harness commit H3 (P + research/w1_stepcheck) and the H1 seven-arm dry-load record of H3 for
+# check C; stage 1 requires the AMD EPYC 9V74 (a miss
 # lets the chain try a new runner, up to the host's max attempts; if none lands, the chain ends and nothing steps);
 # the run step calls the stepping-check driver (dry load with the saved B2n state, 10-step F piece, speed hold,
 # five arms on four lanes to t 1.6455, score). The W1 seven-arm dry load and check C before it are unchanged.
@@ -52,8 +53,8 @@ jobs:
       hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
       result: ${{ steps.verdict.outputs.result }}
     env:
-      HARNESS_COMMIT: e58e03d8ace2fed58cff77d33535dd3aff8b5da3   # H2: the stepping-check harness (on P 9425d7f)
-      CHECK_C_REF: results/research/w1_stepcheck_h1_dryload_e58e03d   # H1 seven-arm dry-load record of H2
+      HARNESS_COMMIT: 0511986446ccba54f6f86a537c1900c4e309e7cc   # H3: the stepping-check harness with AMENDMENT 2 (on P 9425d7f)
+      CHECK_C_REF: results/research/w1_stepcheck_h1_dryload_0511986   # H1 seven-arm dry-load record of H3
       PRERUN_FILE: results/research/w1_stepcheck/PRERUN.md   # the stepping check's filled PRERUN: not made yet
       OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
       UV_VERSION: "0.11.32"
