@@ -1,0 +1,95 @@
+{
+ "harness_commit": "fd0b41e6dee5332e7f933ae5a70d9ba2e75a26dc",
+ "harness_sha256": {
+  "research/w1_fring_a6/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "research/w1_fring_a6/gates.py": "21adf83bf8040cc0e02412b823f177939a14f2e9cdf5afd5418b2bd37f7d7ef8",
+  "research/w1_fring_a6/run.py": "978e3fa6286dc109f9cd50b874112679808c98f58bacc350f6c2a9855488bfac",
+  "research/w1_fring_smoke/areal_trace.py": "629ddf549e8f071af5ea2a1c966fb2ea37bd263f994c5e09b39a7de76cb455be",
+  "research/w1_fring_smoke/metric_balance.py": "2e634ac57364451685c6b9cbef5349f8bed0667fa05f4aa1d05a79653948cd00",
+  "research/w1_fring_smoke/origin_trace.py": "901f6a108b70fc95f426f8f86451f788054a65d603024998793653a0081ac7ed",
+  "research/w1_fring_smoke/quarter_stage_trace.py": "0b973b467fa74d94e2d02f88f3b47e69af1ee8f0c1065410ebcecf1ed2cb2694",
+  "research/w1_fring_smoke/quarter_trace.py": "e641992d50a70dd78175bbc83c1c3993a2dc47615b61008be47441a4b3ed706f",
+  "research/w1_lapse_confirm/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "research/w1_lapse_confirm/arms.py": "2e5aefe898718cd6370da5247135f4e85d51dd3301d67b6e33aa3b89c4dfbaae",
+  "research/w1_lapse_confirm/gates.py": "dc8f1e7b246a06770d31142ffd7f06015f06dad90c71c034c750573452b4966b",
+  "research/w1_lapse_confirm/h1_profile.json": "6ab91616bb9746774ea8eb063aa09414240f05176448367f38ae34876be93403",
+  "research/w1_lapse_confirm/identity.py": "39c5633c52e52e98606fdcd25c8071ec91d0b8fe5ca98d3fa92ab806ce6f1b36",
+  "research/w1_lapse_confirm/one_job.py": "c993d42a7be470de956058743430ce66e8ff67185acc985cb6ca72b980e21fc4",
+  "research/w1_lapse_confirm/run.py": "aa17c163c69a2cfeccc8c75ab5ac5b9e5538e31f0662dc2a24e01e7497deb4a0",
+  "research/w1_lapse_confirm/runner_host_record.json": "9eb5ce804cb3fb7e92a3e895f723d642cab138e6170de7c5de4c57ffcf04e889",
+  "research/w1_lapse_confirm/score.py": "51744b63406c0895c7d725494c5b9dcf3ffe6a4ab1a1bd531e264d7ab4ce0a4e"
+ },
+ "profile": {
+  "hostname": "vm",
+  "container_id": "container_01Sio5P587RqAG99TV9eChpE",
+  "boot_id": "9d08883d-3fe0-4dd5-bd5a-2a50b7066ec0",
+  "runner_name": null,
+  "runner_image": null,
+  "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cpu_flags_sha256": "9b76e86f2a3773b51aee455e8dbf49ac71574bb41c41157172c65ba777607f77",
+  "cpu_flags_stage1": [
+   "avx2",
+   "avx512bw",
+   "avx512cd",
+   "avx512dq",
+   "avx512f",
+   "avx512vl",
+   "fma"
+  ],
+  "cpu_count": 4,
+  "os": "Ubuntu 24.04.5 LTS",
+  "kernel": "6.18.44-fc-v1362",
+  "glibc": "glibc-2.39",
+  "python": "3.13.5",
+  "python_build": [
+   "main",
+   "Jul 23 2025 00:37:22"
+  ],
+  "python_executable_sha256": "0eba26d5f04a3673ee264ca406ef286d5025da098c1a24987a8118c23d69153c",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "numpy_avx512": [
+   "AVX512CD",
+   "AVX512F",
+   "AVX512_CLX",
+   "AVX512_CNL",
+   "AVX512_ICL",
+   "AVX512_SKX",
+   "AVX512_SPR"
+  ],
+  "openblas": {
+   "numpy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "ee2039cf13a45e1e89f04d0cea9585657d93ffaa425594e1935161013fdf4e12"
+   },
+   "scipy": {
+    "core": "SkylakeX",
+    "threads": 1,
+    "version": "0.3.30",
+    "sha256": "8fb864c29cac4b25f6e2c139491ea96f2724dde42d51394f84e9c4a622e34790"
+   }
+  },
+  "thread_env": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "OPENBLAS_CORETYPE": null,
+   "NPY_DISABLE_CPU_FEATURES": null
+  },
+  "pip_freeze_sha256": "d9e06c79508bccd79138f191ed8025583a5924b9e302831e09650e5dca8ff495",
+  "pip_freeze_count": 7
+ },
+ "dry_load_files": {
+  "A1n": "775448e44dbb5455371188e31df50972cb8fe9d15ead9814246997424b6eeef9",
+  "A2n": "008f5bb8449e0e6ed978a187a7ca48043ff9aa32ab2ccfe708120580f1c2e396",
+  "B1n": "8229e81c3fce314a2ad364a0562d92bcfb671bd819f20ab06faefb5f1d0a84be",
+  "B2n": "1ce99589bf1b6572650874d68034e82ac39135521d4d8df623bfbbf54a07a3ec",
+  "A1o": "8cd417a42af1ac690b3b23c684e55fa5f4f5c0886321384effae9cd6060ed31a",
+  "B1o": "d118830f6b3157819d8ef2a9ebce126486363f1e1a203ccbc350c0d5bb48584d",
+  "B2o": "836d9966026575b856f3206ba8682f7e1a6890e62035c5e7aceefd9dad5a8948"
+ },
+ "problems": [],
+ "clean": true
+}
