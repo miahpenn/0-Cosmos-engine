@@ -17,13 +17,16 @@
 # step ends the chain. From the first command that can take a time step, every failure is a result and nothing
 # restarts; a job that times out or is cancelled there is void.
 #
-# W1 G4 STEPPING CHECK (Wright, 2026-12-07): DESIGN r2 (Drive 12TTpSNQZxM_sgyjuiLZPAIg9DBotmTDP) with AMENDMENT 1
-# (Drive 1piZmd4Iz11VdV7fE5UjhpbeH5Dgxmvqu) and AMENDMENT 2 (Drive 1Jzg49ooQXHBOA1drOpeAnHqUdOjdvg3Q). This copy
-# names stepping-check harness commit H3 (P + research/w1_stepcheck) and the H1 seven-arm dry-load record of H3 for
-# check C; stage 1 requires the AMD EPYC 9V74 (a miss
-# lets the chain try a new runner, up to the host's max attempts; if none lands, the chain ends and nothing steps);
-# the run step calls the stepping-check driver (dry load with the saved B2n state, 10-step F piece, speed hold,
-# five arms on four lanes to t 1.6455, score). The W1 seven-arm dry load and check C before it are unchanged.
+# W1 RING r2 (Wright, 2026-12-08): DESIGN r2 FINAL (FROZEN), ring test of the connection term at dr 0.1 and 0.05
+# (Drive 1OiCh4pM3mT8Su9Gr327RgrehVZcxjm1l, sha256 b90a970d...). This copy names ring-r2 harness commit H (87cca534
+# + research/w1_ring2 + the dr 0.1 slice) and the H1 seven-arm dry-load record of H for check C; stage 1 requires the
+# AMD EPYC 9V74 (a miss lets the chain try a new runner, up to the host's max attempts; if none lands, the chain ends
+# and nothing steps). The run step calls the ring-r2 driver: hold 6 (scorer check), dry load on both grids (holds 2,
+# 3), hold 1 (ten A1n steps against the 9V74 A1n record, bit for bit), holds 4 and 5 (ten steps of every arm, K1
+# with no wrap), speed hold at 300 min, eight arms on four lanes to t 2.1, score. Exit 0 means every arm complete and
+# scored, whatever the run reading; 5 a hold or stop; 1 a piece failed. The G4' arms are not run. The W1 seven-arm
+# dry load and check C before it are unchanged. Earlier use of this file: the W1 G4 stepping check of 2026-12-07
+# (harness 0511986, run 47766771741).
 name: W1 lapse confirm attempt
 
 on:
@@ -53,9 +56,9 @@ jobs:
       hardware_miss: ${{ steps.verdict.outputs.hardware_miss }}
       result: ${{ steps.verdict.outputs.result }}
     env:
-      HARNESS_COMMIT: 0511986446ccba54f6f86a537c1900c4e309e7cc   # H3: the stepping-check harness with AMENDMENT 2 (on P 9425d7f)
-      CHECK_C_REF: results/research/w1_stepcheck_h1_dryload_0511986   # H1 seven-arm dry-load record of H3
-      PRERUN_FILE: results/research/w1_stepcheck/PRERUN.md   # the stepping check's filled PRERUN: not made yet
+      HARNESS_COMMIT: fd0b41e6dee5332e7f933ae5a70d9ba2e75a26dc   # H: the ring-r2 harness (DESIGN r2 FINAL), on 87cca534
+      CHECK_C_REF: results/research/w1_ring2_h1_dryload_fd0b41e   # H1 seven-arm dry-load record of H
+      PRERUN_FILE: results/research/w1_ring2/PRERUN.md   # DESIGN r2 FINAL with the commit ids
       OLD_ROWS: 2489152858d444a34a72fcb66b75821fc5b9e084
       UV_VERSION: "0.11.32"
       UV_SHA256: aab924fd522efd06f1c5f3b93a243864fc453132c94b2dc49f1371b528a4b967   # uv-x86_64-unknown-linux-gnu.tar.gz
@@ -96,7 +99,7 @@ jobs:
           miss=""
           [ -n "$missing" ] && miss="CPU flags missing:$missing"
           [ "$(getconf _NPROCESSORS_ONLN)" -ge 4 ] || miss="${miss:+$miss; }$(getconf _NPROCESSORS_ONLN) logical CPUs (need 4)"
-          grep -m1 '^model name' /proc/cpuinfo | grep -q 'AMD EPYC 9V74' || miss="${miss:+$miss; }CPU model is not AMD EPYC 9V74 (stepping check requires it)"
+          grep -m1 '^model name' /proc/cpuinfo | grep -q 'AMD EPYC 9V74' || miss="${miss:+$miss; }CPU model is not AMD EPYC 9V74 (ring r2 requires it)"
           if [ -n "$miss" ]; then
             echo "HARDWARE MISS (stage 1): $miss" | tee -a "$OUT/stage1.txt"
             echo "code=3" >> "$GITHUB_OUTPUT"
@@ -190,15 +193,15 @@ jobs:
           sha256sum "host/$PRERUN_FILE" | tee "$OUT/prerun.sha256"
 
       # ---- From here a command can take a time step: every failure is a result, and nothing restarts. ----
-      - name: Run - stepping-check dry load, 10-step F piece, speed hold, five arms on four lanes, score
+      - name: Run - ring r2 holds 6, 2, 3, 1, 4, 5, speed hold, eight arms on four lanes, score
         id: run
         if: steps.prerun.outcome == 'success' && steps.compare.outcome == 'success' && steps.compare.outputs.code == '0' && inputs.mode == 'run'
         timeout-minutes: 320   # its own limit (r4 s5), so the job's 350 always leaves time for the upload
         run: |
           echo "time_steps_possible=true" >> "$GITHUB_OUTPUT"
           set +e
-          python3 -I harness/research/w1_stepcheck/driver.py --python "$PY" --root "$GITHUB_WORKSPACE" \
-            --out "$OUT/stepcheck" --job-start "$W1_JOB_START"
+          python3 -I harness/research/w1_ring2/driver.py --python "$PY" --root "$GITHUB_WORKSPACE" \
+            --out "$OUT/ring2" --job-start "$W1_JOB_START"
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
