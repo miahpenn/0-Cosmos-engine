@@ -1,0 +1,24 @@
+#!/bin/busybox sh
+set -eu
+b=/bin/busybox
+$b mount -t devtmpfs devtmpfs /dev
+$b mount -t proc proc /proc
+$b mount -t sysfs sysfs /sys
+nonce=
+for arg in $($b cat /proc/cmdline); do
+  case "$arg" in guest_nonce=*) [ -z "$nonce" ]; nonce=${arg#guest_nonce=} ;; esac
+done
+[ "${#nonce}" -eq 32 ]
+case "$nonce" in *[!0-9a-f]*) exit 1 ;; esac
+i=0
+while [ ! -b /dev/vda ] && [ "$i" -lt 10 ]; do $b sleep 1; i=$((i+1)); done
+set -- /sys/block/vd*
+[ "$#" -eq 1 ] && [ "$1" = /sys/block/vda ] || exit 1
+[ "$($b cat /sys/block/vda/ro)" = 1 ]
+[ "$($b cat /sys/block/vda/size)" = 2048 ]
+$b dd if=/dev/vda of=/sample bs=4096 count=256
+n=$($b wc -c < /sample)
+[ "$n" -eq 1048576 ]
+digest=$($b sha256sum /sample)
+printf 'NV1K_GUEST %s %s %s\n' "$nonce" "$n" "${digest%% *}" > /dev/ttyS0
+$b poweroff -f
