@@ -35,6 +35,8 @@ jobs:
         id: cpu
         timeout-minutes: 1
         shell: bash
+        env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
@@ -45,7 +47,10 @@ jobs:
           test "$GITHUB_SHA" = "$EXPECTED_HEAD"
           [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]]
           [[ "$ATTEMPT" =~ ^([1-9]|10)$ ]]
-          verdict=$(/usr/bin/python3 -I -S -B - <<'PY'
+          evidence=$(mktemp -d "$RUNNER_TEMP/p16-evidence.XXXXXXXX")
+          verdict=$(/usr/bin/python3 -I -S -B - "$evidence" <<'PY'
+          import json
+          import os
           import re
           import sys
           from pathlib import Path
@@ -107,14 +112,35 @@ jobs:
                     file=sys.stderr)
               return "MATCH" if len(good) == len(expected) else "MISS"
 
-          if __name__ == "__main__":
-              online = Path("/sys/devices/system/cpu/online")
-              before = online_ids(online.read_text(encoding="ascii"))
-              snapshot = Path("/proc/cpuinfo").read_text(encoding="ascii")
-              after = online_ids(online.read_text(encoding="ascii"))
-              if before != after:
+          def capture(online, cpuinfo, evidence, metadata):
+              before = online.read_bytes()
+              snapshot = cpuinfo.read_bytes()
+              after = online.read_bytes()
+              if online_ids(before.decode("ascii")) != online_ids(after.decode("ascii")):
                   raise ValueError("online CPU set changed during collection")
-              print(classify(snapshot, before))
+              verdict = classify(snapshot.decode("ascii"), online_ids(before.decode("ascii")))
+              if verdict == "MATCH":
+                  (evidence / "online-before.txt").write_bytes(before)
+                  (evidence / "cpuinfo.txt").write_bytes(snapshot)
+                  (evidence / "online-after.txt").write_bytes(after)
+                  (evidence / "attempt.json").write_text(
+                      json.dumps(metadata, sort_keys=True) + "\n", encoding="ascii")
+              return verdict
+
+          if __name__ == "__main__":
+              env = os.environ
+              metadata = {key: env[var] for key, var in {
+                  "repo": "GITHUB_REPOSITORY", "ref": "GITHUB_REF", "head": "GITHUB_SHA",
+                  "run_id": "GITHUB_RUN_ID", "run_attempt": "GITHUB_RUN_ATTEMPT",
+                  "pick": "ATTEMPT", "job": "GITHUB_JOB", "runner": "RUNNER_NAME",
+                  "fixture_sha256": "REVIEWED_FIXTURE_SHA256",
+              }.items()}
+              check_run = env.get("CHECK_RUN_ID", "")
+              if check_run and not re.fullmatch(r"[1-9][0-9]*", check_run):
+                  raise ValueError("malformed provider check run ID")
+              metadata["check_run_id"] = check_run or None
+              print(capture(Path("/sys/devices/system/cpu/online"), Path("/proc/cpuinfo"),
+                            Path(sys.argv[1]), metadata))
           PY
           )
           case "$verdict" in MATCH) code=2 ;; MISS) code=1 ;; *) exit 1 ;; esac
@@ -124,14 +150,6 @@ jobs:
           printf 'verdict_code=%s\nreceipt=%s:%s:%s:%s\n' \
             "$code" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ATTEMPT" "$code" >> "$GITHUB_OUTPUT"
           if [ "$code" = 2 ]; then
-            evidence="$(mktemp -d "$RUNNER_TEMP/p16-evidence.XXXXXXXX")"
-            chmod 755 "$evidence"
-            cp /proc/cpuinfo "$evidence/cpuinfo.txt"
-            cp /sys/devices/system/cpu/online "$evidence/online-cpus.txt"
-            printf '{"repo":"%s","ref":"%s","head":"%s","run_id":"%s","run_attempt":"%s","pick":"%s","job":"%s","runner":"%s","fixture_sha256":"%s"}\n' \
-              "$GITHUB_REPOSITORY" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" \
-              "$GITHUB_RUN_ATTEMPT" "$ATTEMPT" "$GITHUB_JOB" "$RUNNER_NAME" \
-              "$REVIEWED_FIXTURE_SHA256" > "$evidence/attempt.json"
             printf 'evidence_dir=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
           fi
       - name: Record setup boundary before checkout
@@ -175,6 +193,18 @@ jobs:
           /usr/bin/sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C \
             /usr/bin/python3 -I -S -B research/nv1k_p16/manual_storage.py \
             "$started" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$ATTEMPT" "$EVIDENCE_DIR"
+      - name: Record cleanup digest before upload
+        id: freeze
+        if: ${{ steps.storage.outcome == 'success' }}
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+        run: |
+          set -euo pipefail
+          test -s "$EVIDENCE_DIR/cleanup.json"
+          cleanup_digest=$(/usr/bin/sha256sum "$EVIDENCE_DIR/cleanup.json" | cut -d ' ' -f1)
+          [[ "$cleanup_digest" =~ ^[0-9a-f]{64}$ ]]
+          printf 'cleanup_sha256=%s\n' "$cleanup_digest" >> "$GITHUB_OUTPUT"
       - name: Retain attempt evidence
         id: evidence
         if: ${{ always() && steps.cpu.outputs.evidence_dir != '' }}
@@ -186,18 +216,18 @@ jobs:
           retention-days: 14
       - name: Bind cleanup to the retained artifact
         id: acknowledge
-        if: ${{ steps.storage.outcome == 'success' && steps.evidence.outcome == 'success' }}
+        if: ${{ steps.freeze.outcome == 'success' && steps.evidence.outcome == 'success' }}
         shell: bash
         env:
           ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
           ARTIFACT_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
-          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+          CLEANUP_DIGEST: ${{ steps.freeze.outputs.cleanup_sha256 }}
         run: |
           set -euo pipefail
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
           [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
-          test -s "$EVIDENCE_DIR/cleanup.json"
-          cleanup_digest=$(/usr/bin/sha256sum "$EVIDENCE_DIR/cleanup.json" | cut -d ' ' -f1)
-          receipt="$GITHUB_REPOSITORY:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:$ATTEMPT:candidate:STORAGE_AND_CLEANUP_VERIFIED:$ARTIFACT_ID:$ARTIFACT_DIGEST:$cleanup_digest"
+          [[ "$CLEANUP_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          # Pilot acceptance requires manual readback of the downloaded ZIP and its cleanup/log digests.
+          receipt="$GITHUB_REPOSITORY:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:$ATTEMPT:candidate:STORAGE_AND_CLEANUP_VERIFIED:$ARTIFACT_ID:$ARTIFACT_DIGEST:$CLEANUP_DIGEST"
           printf '%s\n' "$receipt"
           printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
