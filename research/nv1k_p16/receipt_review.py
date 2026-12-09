@@ -1,4 +1,5 @@
 """P16 storage receipt offline integration candidate. Never launches, signs, publishes or edits."""
+from ast import literal_eval
 from dataclasses import dataclass
 from hashlib import sha1, sha256
 import re
@@ -6,8 +7,8 @@ import re
 REPO = "miahpenn/0-Cosmos-engine"
 REF = "refs/heads/main"
 PATH = "research/nv1k_p16/verity_fixture_r6.py"
-PIN = "1466d3b00a8a85a1a53e72831ba33baeb0d8c377fe72812c19e028117ae35f63"
-BLOB = "945e5a4fe8a5d666d23bf599c3184c883946e7a6"
+PIN = "7fe91d6026100faafcfffd20e867f8705538abc3fc8510e150b5fad82df1a703"
+BLOB = "c1c11d4776d1c24d142b6e92c84dc9504094dde5"
 ROOT_HASH = "160c3562e929e391bfa278869d46d740594c81f6e6e06a826e1c7ac043f6a59d"
 GOOD = "3064068284d6f2bfb4711dc2f6209652a7dfceed01ca7732e633c50aea6b57e2"
 NS = 1_000_000_000
@@ -118,7 +119,7 @@ def read_complete(stdout):
             "release order or identity")
     rule_setup = [line.split() for line in lines if line.startswith("UDEV FIXTURE RULE ")]
     rule_removed = [line.split() for line in lines if line.startswith("P16 UDEV RULE REMOVED ")]
-    trace_verify = [line for line in lines if re.fullmatch(r"P16 TRACE GOOD READ VERIFIED [0-9]+ [0-9]+", line)]
+    trace_verify = [line for line in lines if re.fullmatch(r"P16 TRACE GOOD READ VERIFIED [0-9]+ [0-9]+ [0-9]+", line)]
     bad_uuid = f"NV1K-P16-R4-{token}-bad"
     require(len(rule_setup) == len(rule_removed) == len(trace_verify) == 1 and
             len(rule_setup[0]) == len(rule_removed[0]) == 6 and
@@ -127,6 +128,7 @@ def read_complete(stdout):
             rule_removed[0][5] == rule_setup[0][5] and
             lines.index(" ".join(rule_removed[0])) > rel[-1][0] and
             lines.index(trace_verify[0]) > rel[-1][0], "missing rule or passive trace evidence")
+    verify_observations(lines, token, trace_verify[0])
     intent = [(j, line) for j, line in enumerate(lines) if line.startswith("ACQUIRE INTENT ")]
     # Validate the exact role/name prefixes without treating untrusted table
     # strings inside the diagnostic payload as separate observations.
@@ -143,6 +145,53 @@ def read_complete(stdout):
             seen[1][0] < intent[2][0] < lines.index(passes[1]) < intent[3][0] <
             seen[2][0] < intent[4][0] < lines.index(passes[2]), "acquire/read order")
     return scratch, token, expected
+
+def verify_observations(lines, token, summary):
+    def one(prefix):
+        values = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+        require(len(values) == 1, "missing or duplicate " + prefix)
+        return values[0]
+
+    trace = literal_eval(one("P16 BLOCK TRACE "))
+    stats = literal_eval(one("P16 TRACE STATS "))
+    m = re.fullmatch(r"(\[[0-9, ]+\]) (\[[0-9, ]+\])", one("P16 TRACE COVERAGE "))
+    require(m and literal_eval(m[1]) == literal_eval(m[2]), "trace online CPU set changed")
+    cpus = literal_eval(m[1])
+    require(cpus == sorted(set(cpus)) and {f"cpu{i}" for i in cpus} <= set(stats) and
+            all(re.search(r"(?m)^overrun:\s*0\s*$", stat) and
+                re.search(r"(?m)^commit overrun:\s*0\s*$", stat) and
+                re.search(r"(?m)^dropped events:\s*0\s*$", stat)
+                for stat in stats.values()), "trace lost events or CPU coverage")
+    uid = f"NV1K-P16-R4-{token}"
+    require(one("P16 UDEV PROBE SKIP ") == f"DM_UUID={uid}-bad DM_UDEV_DISABLE_DISK_RULES_FLAG=1",
+            "missing exact udev probe skip property")
+    pid, maj, minor = summary.split()[-3:]
+    rows = trace.splitlines()
+    def marker(event, started=0):
+        hits = [i for i in range(started, len(rows))
+                if rows[i].endswith(f"tracing_mark_write: P16 {token} {event}")]
+        require(hits, "missing trace marker: " + event)
+        i = hits[0]
+        require(re.search(rf"-{pid}\s+\[\d+\]", rows[i]), "trace marker PID mismatch")
+        return i + 1
+    pos = marker("trace-ready")
+    pos = marker(f"activate {uid}-good", pos)
+    pos = marker(f"mapper {uid}-good {maj},{minor}", pos)
+    good_start = marker("good-read-start", pos)
+    good_end = marker("good-read-end", good_start)
+    require(any(re.search(rf"-{pid}\s+\[\d+\]", line) and
+                re.search(rf"\bblock_bio_queue:\s+{maj},{minor}\s+R\S*\s+0 \+ 8\s", line)
+                for line in rows[good_start:good_end - 1]), "missing exact good-mapper BIO")
+    pos = marker(f"activate {uid}-bad", good_end)
+    maps = [(i+1, re.search(rf"tracing_mark_write: P16 {token} mapper {uid}-bad (\d+),(\d+)$", row))
+            for i, row in enumerate(rows) if i >= pos]
+    maps = [(i,m) for i,m in maps if m]
+    require(len(maps) == 1 and (maps[0][1][1], maps[0][1][2]) != (maj, minor), "bad mapper identity mismatch")
+    pos = marker(f"mapper {uid}-bad {maps[0][1][1]},{maps[0][1][2]}", pos)
+    for event in ("bad-status V", "bad-read-start 128", "bad-read-end 128", "bad-status V",
+                  "bad-read-start 0", "bad-read-errno 0 5", "bad-read-end 0", "bad-status C", "trace-end"):
+        pos = marker(event, pos)
+
 
 def candidate(plan, capture):
     require(type(plan) is Plan and type(capture) is Capture and plan.scope == capture.scope, "attempt identity mismatch")

@@ -294,7 +294,8 @@ class TrialObservations:
         self.rule = None
         self.rule_bytes = None
         self.rule_identity = None
-        self.directory_owned = False
+        self.reload_attempted = False
+        self.online = None
         self.active = False
         self.good = None
 
@@ -320,12 +321,14 @@ class TrialObservations:
         require(len(found) == 1, "unknown device-mapper udev rule layout")
         identity, probe, prefix = found[0]
         identity_bytes, probe_bytes = identity.read_bytes(), probe.read_bytes()
-        skip = probe_bytes.find(b"DM_UDEV_DISABLE_DISK_RULES_FLAG")
-        blkid = probe_bytes.find(b"blkid")
-        require(b"DM_UUID" in identity_bytes and 0 <= skip < blkid and
-                b"GOTO" in probe_bytes[skip:probe_bytes.index(b"\n", skip)],
-                "installed rule does not establish the disk probe skip")
+        rule_guard(identity_bytes, probe_bytes)
+        flag = b"DM_UDEV_DISABLE_DISK_RULES_FLAG"
+        for name, path in effective.items():
+            if identity.name < name < probe.name:
+                require(not any(flag in line.split(b"#", 1)[0] for line in path.read_bytes().splitlines()),
+                        "intervening disk probe flag rule")
         print("UDEV RULE SOURCES", identity, sha(identity_bytes), probe, sha(probe_bytes), flush=True)
+        self.online = cpu_set(Path("/sys/devices/system/cpu/online").read_text(encoding="ascii"))
 
         self.trace.mkdir()
         self.trace_owned = True
@@ -350,7 +353,6 @@ class TrialObservations:
         directory = Path("/run/udev/rules.d")
         try:
             directory.mkdir()
-            self.directory_owned = True
         except FileExistsError:
             require(directory.is_dir() and not directory.is_symlink(), "invalid udev rule directory")
         rule = directory / (prefix + "-nv1k-p16-" + self.token + ".rules")
@@ -362,6 +364,7 @@ class TrialObservations:
             f.write(data)
         require(rule.read_bytes() == data, "udev rule readback mismatch")
         command("/usr/bin/udevadm", "verify", rule)
+        self.reload_attempted = True
         command("/usr/bin/udevadm", "control", "--reload")
         print("UDEV FIXTURE RULE", self.bad_uuid, rule.name, sha(data), flush=True)
 
@@ -375,21 +378,22 @@ class TrialObservations:
             require(props.count("DM_UUID=" + uid) == 1 and
                     props.count("DM_UDEV_DISABLE_DISK_RULES_FLAG=1") == 1,
                     "bad mapper did not inherit the disk probe skip")
+            print("P16 UDEV PROBE SKIP", f"DM_UUID={uid}", "DM_UDEV_DISABLE_DISK_RULES_FLAG=1", flush=True)
 
-    def stop(self, command):
+    def stop(self, command, mapper_clear):
         errors = []
         try:
             if self.rule is not None:
+                require(mapper_clear, "leaving scoped rule in place; mapper ownership or removal uncertain")
                 st = self.rule.lstat()
                 require(stat.S_ISREG(st.st_mode) and st.st_uid == 0 and st.st_nlink == 1 and
                         (st.st_dev, st.st_ino) == self.rule_identity and
-                        self.rule.read_bytes() == self.rule_bytes, "udev rule ownership changed")
+                        (not self.reload_attempted or self.rule.read_bytes() == self.rule_bytes),
+                        "udev rule ownership changed")
                 self.rule.unlink()
                 command("/usr/bin/udevadm", "control", "--reload")
                 require(not os.path.lexists(self.rule), "udev rule removal unconfirmed")
                 print("P16 UDEV RULE REMOVED", self.bad_uuid, sha(self.rule_bytes), flush=True)
-            if self.directory_owned:
-                Path("/run/udev/rules.d").rmdir()
         except BaseException as exc:
             errors.append("udev rule cleanup " + repr(exc))
         if self.trace_owned:
@@ -404,8 +408,10 @@ class TrialObservations:
                         evidence = f.read(700_001)
                     require(len(evidence) <= 700_000, "trace evidence too large")
                     print("P16 BLOCK TRACE", repr(evidence), flush=True)
+                    after = cpu_set(Path("/sys/devices/system/cpu/online").read_text(encoding="ascii"))
+                    print("P16 TRACE COVERAGE", repr(sorted(self.online)), repr(sorted(after)), flush=True)
                     print("P16 TRACE STATS", repr(stats), flush=True)
-                    require(stats and all(re.search(r"(?m)^overrun:\s*0\s*$", s) and
+                    require(self.online == after and {f"cpu{i}" for i in after} <= set(stats) and all(re.search(r"(?m)^overrun:\s*0\s*$", s) and
                                           re.search(r"(?m)^commit overrun:\s*0\s*$", s) and
                                           re.search(r"(?m)^dropped events:\s*0\s*$", s)
                                           for s in stats.values()), "trace has drops or unavailable counters")
@@ -413,7 +419,7 @@ class TrialObservations:
                         maj, minor = os.major(self.good), os.minor(self.good)
                         require(good_control(evidence, self.token, os.getpid(), maj, minor),
                                 "trace did not capture the fixture's good mapper read")
-                        print("P16 TRACE GOOD READ VERIFIED", maj, minor, flush=True)
+                        print("P16 TRACE GOOD READ VERIFIED", os.getpid(), maj, minor, flush=True)
             except BaseException as exc:
                 errors.append("trace evidence " + repr(exc))
             try:
@@ -421,6 +427,39 @@ class TrialObservations:
             except BaseException as exc:
                 errors.append("trace instance cleanup " + repr(exc))
         return errors
+
+
+def rule_guard(identity, probe):
+    def lines(data):
+        return [line.split(b"#", 1)[0].strip() for line in data.splitlines()
+                if line.split(b"#", 1)[0].strip()]
+    identities = lines(identity)
+    require(any(re.search(rb'ENV\{DM_UUID\}="[?$]|IMPORT\{db\}="DM_UUID"|IMPORT\{program\}="[^"]*dmsetup info[^"]*uuid', l)
+                for l in identities), "installed identity rule has no recognized UUID source")
+    rules = lines(probe)
+    guards = [(i, re.fullmatch(rb'ENV\{DM_UDEV_DISABLE_DISK_RULES_FLAG\}(?:=="1"|!=""),\s*GOTO="(dm_end|persistent_storage_dm_end)"', l))
+              for i, l in enumerate(rules)]
+    guards = [(i, m) for i, m in guards if m]
+    probes = [i for i, l in enumerate(rules)
+              if re.search(rb'IMPORT\{(?:builtin|program)\}="(?:[^"]*/)?blkid(?:\s|")', l)]
+    require(len(guards) == 1 and probes, "installed rule has no recognized guarded blkid probe")
+    i, m = guards[0]
+    target = b'LABEL="' + m[1] + b'"'
+    require(rules.count(target) == 1 and i < min(probes) <= max(probes) < rules.index(target),
+            "installed disk skip does not jump over every blkid probe")
+
+
+def cpu_set(text):
+    result = set()
+    for part in text.strip().split(","):
+        m = re.fullmatch(r"([0-9]+)(?:-([0-9]+))?", part)
+        require(m, "malformed online CPU set")
+        lo, hi = int(m[1]), int(m[2] or m[1])
+        require(0 <= lo <= hi < 65536, "invalid online CPU range")
+        values = set(range(lo, hi + 1))
+        require(not result & values, "duplicate online CPU")
+        result.update(values)
+    return result
 
 
 def good_control(trace, token, pid, major, minor):
@@ -612,7 +651,8 @@ def run(storage_deadline):
             except BaseException as exc:
                 cleanup_errors.append("fd close " + repr(exc))
         cleanup_errors.extend(observations.stop(
-            lambda *args: cmd(cleanup_end, MAPPER_COMMAND_SECONDS, *args)))
+            lambda *args: cmd(cleanup_end, MAPPER_COMMAND_SECONDS, *args),
+            own.pending is None and not any(kind == "mapper" for kind, _ in own.owned)))
         if not cleanup_errors:
             try:
                 check_time()
