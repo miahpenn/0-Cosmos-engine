@@ -7,8 +7,8 @@ import re
 REPO = "miahpenn/0-Cosmos-engine"
 REF = "refs/heads/main"
 PATH = "research/nv1k_p16/verity_fixture_r6.py"
-PIN = "7fe91d6026100faafcfffd20e867f8705538abc3fc8510e150b5fad82df1a703"
-BLOB = "c1c11d4776d1c24d142b6e92c84dc9504094dde5"
+PIN = "503ba22ded1537a3724ef561de2c0228b8b619ad20a683eb4b132b365520693c"
+BLOB = "e43abd16996d2177027f025af5826a8df9d1037c"
 ROOT_HASH = "160c3562e929e391bfa278869d46d740594c81f6e6e06a826e1c7ac043f6a59d"
 GOOD = "3064068284d6f2bfb4711dc2f6209652a7dfceed01ca7732e633c50aea6b57e2"
 NS = 1_000_000_000

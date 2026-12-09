@@ -284,6 +284,52 @@ class Ownership:
         return []
 
 
+def check_intervening_rules(effective, identity, probe, fixture_uuid):
+    flag = b"DM_UDEV_DISABLE_DISK_RULES_FLAG"
+    intervening = sorted(name for name in effective if identity.name < name < probe.name)
+    blocked = False
+    predecessors = []
+    # Noble multipath-tools 0.9.4-5ubuntu8.2 skips from line 3 to 111
+    # for the fixture UUID. Accept only the reviewed ordered predecessor.
+    reviewed_multipath = (
+        "56-dm-mpath.rules",
+        "56ca2bc19339291d06d19e86422967066b818ec19be776b721eb6e0fa109415e",
+    )
+    for name in intervening:
+        path = effective[name]
+        data = path.read_bytes()
+        digest = sha(data)
+        # Noble lvm2 2.03.16-3ubuntu3 and -3ubuntu3.2. Line 18 jumps
+        # to line 52 for this UUID, bypassing the assignment at line 48.
+        known_lvm = (name == "56-lvm.rules" and
+                     digest == "4107716d0cb0b46a62091a21e2f10443f4347d6a71935d2f2deaf75e81826ab9")
+        applicability = "unverified"
+        if known_lvm:
+            if identity.name != "55-dm.rules":
+                applicability = "unexpected identity rule"
+            elif not fixture_uuid.startswith("NV1K-P16-R4-"):
+                applicability = "unexpected fixture UUID"
+            elif predecessors not in ([], [reviewed_multipath]):
+                applicability = "unreviewed preceding rules"
+            else:
+                applicability = "skipped by line 18 -> 52"
+            print("UDEV LVM RULE ORDER", ascii([
+                (str(effective[prior]), prior_digest)
+                for prior, prior_digest in predecessors
+            ]), "applicability", applicability, flush=True)
+        predecessors.append((name, digest))
+        for number, line in enumerate(data.splitlines(), 1):
+            if line.lstrip().startswith(b"#") or flag not in line:
+                continue
+            print("UDEV FLAG RULE", ascii(str(path)), "sha256", digest,
+                  "line", number, ascii(line), "fixture_uuid", ascii(fixture_uuid),
+                  "applicability", applicability,
+                  flush=True)
+            if applicability != "skipped by line 18 -> 52":
+                blocked = True
+    require(not blocked, "intervening disk probe flag rule; see UDEV FLAG RULE records")
+
+
 class TrialObservations:
     """Own one trace instance and one UUID-specific udev rule."""
     def __init__(self, token):
@@ -322,11 +368,7 @@ class TrialObservations:
         identity, probe, prefix = found[0]
         identity_bytes, probe_bytes = identity.read_bytes(), probe.read_bytes()
         rule_guard(identity_bytes, probe_bytes)
-        flag = b"DM_UDEV_DISABLE_DISK_RULES_FLAG"
-        for name, path in effective.items():
-            if identity.name < name < probe.name:
-                require(not any(flag in line.split(b"#", 1)[0] for line in path.read_bytes().splitlines()),
-                        "intervening disk probe flag rule")
+        check_intervening_rules(effective, identity, probe, self.bad_uuid)
         print("UDEV RULE SOURCES", identity, sha(identity_bytes), probe, sha(probe_bytes), flush=True)
         self.online = cpu_set(Path("/sys/devices/system/cpu/online").read_text(encoding="ascii"))
 
@@ -575,7 +617,7 @@ def run(storage_deadline):
             observations.mapper(rec, command)
             if label == "good":
                 require(mapper_status(rec, command) == "V", "good pre-status")
-                observations.good = rdev
+                observations.good = rec[4]
                 observations.mark("good-read-start")
                 data = b"".join(read(fd, i) for i in range(N))
                 observations.mark("good-read-end")
