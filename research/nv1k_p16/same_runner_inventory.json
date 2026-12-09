@@ -1,0 +1,22 @@
+{
+  "qemu_package_version": "1:8.2.2+ds-0ubuntu1.20",
+  "qemu_binary_sha256": "774bfda7b6e41beece5b3abff3568b08b268e0df126eb3b301c1d533a25f2510",
+  "storage_sources": {
+    "verity_fixture_r6.py": "fa92eedcc3de21342f5aa172cf2aec0c4f64677836c508ead53e4d5ee980d183",
+    "manual_storage.py": "a47e22d21fef66316655c097909d4c3c2d606c6ded894867e3e40a764c4f5090",
+    "receipt_review.py": "cf7fa70a2ff1e1d81e2ac09ae2d62fbcc6396281992ac182338eea6d25ab9641"
+  },
+  "allowed_additions": {
+    "ipxe-qemu": "1.21.1+git-20220113.fbbdc3926-0ubuntu2",
+    "libbrlapi0.8": "6.6-4ubuntu5",
+    "libpcsclite1": "2.0.3-1build1",
+    "libcacard0": "1:2.8.0-3build4",
+    "liburing2": "2.5-1build1",
+    "libusbredirparser1t64": "0.13.0-2.1build1",
+    "qemu-system-common": "1:8.2.2+ds-0ubuntu1.20",
+    "qemu-system-data": "1:8.2.2+ds-0ubuntu1.20",
+    "libfdt1": "1.7.0-2build1",
+    "seabios": "1.16.3-2",
+    "qemu-system-x86": "1:8.2.2+ds-0ubuntu1.20"
+  }
+}

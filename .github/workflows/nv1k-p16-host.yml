@@ -1,4 +1,4 @@
-name: Nv1K P16 storage-only trial
+name: Nv1K P16 storage trial
 'on':
   workflow_dispatch:
     inputs:
@@ -6,6 +6,10 @@ name: Nv1K P16 storage-only trial
         description: Full reviewed main commit SHA
         required: true
         type: string
+      combined:
+        description: Check pinned QEMU and KVM capability before the storage fixture
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -16,6 +20,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 1
   a02:
     needs: a01
@@ -23,6 +28,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 2
   a03:
     needs: a02
@@ -30,6 +36,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 3
   a04:
     needs: a03
@@ -37,6 +44,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 4
   a05:
     needs: a04
@@ -44,6 +52,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 5
   a06:
     needs: a05
@@ -51,6 +60,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 6
   a07:
     needs: a06
@@ -58,6 +68,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 7
   a08:
     needs: a07
@@ -65,6 +76,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 8
   a09:
     needs: a08
@@ -72,6 +84,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 9
   a10:
     needs: a09
@@ -79,6 +92,7 @@ jobs:
     uses: ./.github/workflows/nv1k-p16-attempt.yml
     with:
       expected_head: ${{ inputs.expected_head }}
+      combined: ${{ inputs.combined }}
       attempt: 10
   adjudicate:
     if: ${{ always() }}

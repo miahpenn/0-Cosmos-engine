@@ -8,6 +8,9 @@ name: Nv1K P16 single runner
       attempt:
         type: number
         required: true
+      combined:
+        type: boolean
+        default: false
     outputs:
       cpu_receipt:
         value: ${{ jobs.candidate.outputs.cpu_receipt }}
@@ -20,7 +23,7 @@ permissions:
 jobs:
   candidate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.combined && 25 || 20 }}
     outputs:
       cpu_receipt: ${{ steps.cpu.outputs.receipt }}
       setup_receipt: ${{ steps.setup.outputs.receipt }}
@@ -174,6 +177,20 @@ jobs:
           ref: ${{ inputs.expected_head }}
           persist-credentials: false
           fetch-depth: 1
+      - name: Capture same-runner QEMU and KVM capability
+        if: ${{ inputs.combined && steps.setup.outputs.receipt != '' }}
+        timeout-minutes: 7
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$GITHUB_SHA" = "$EXPECTED_HEAD"
+          test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = '096af4f6a1c79961bdba0db6dbcf28ae656eab7dbcc8f8f47f8b6f467f30d363'
+          test "$(sha256sum research/nv1k_p16/same_runner_inventory.json | cut -d ' ' -f1)" = '35629791ab4d668a7fd1cf81d60870a2141937a9ffa9cc1a8dfdcf770050fa8d'
+          /usr/bin/python3 -I -S -B research/nv1k_p16/same_runner_capture.py capture \
+            "$EVIDENCE_DIR" research/nv1k_p16/same_runner_inventory.json
       - name: Run the pinned R6 storage fixture once
         id: storage
         if: ${{ steps.setup.outputs.receipt != '' }}
@@ -193,6 +210,16 @@ jobs:
           /usr/bin/sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C \
             /usr/bin/python3 -I -S -B research/nv1k_p16/manual_storage.py \
             "$started" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$ATTEMPT" "$EVIDENCE_DIR"
+      - name: Capture boot ID after verified storage cleanup
+        if: ${{ inputs.combined && steps.storage.outcome == 'success' }}
+        timeout-minutes: 1
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+        run: |
+          set -euo pipefail
+          test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = '096af4f6a1c79961bdba0db6dbcf28ae656eab7dbcc8f8f47f8b6f467f30d363'
+          /usr/bin/python3 -I -S -B research/nv1k_p16/same_runner_capture.py close "$EVIDENCE_DIR"
       - name: Record cleanup digest before upload
         id: freeze
         if: ${{ steps.storage.outcome == 'success' }}
