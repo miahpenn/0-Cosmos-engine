@@ -1,0 +1,159 @@
+"""P16 R4 offline integration candidate. Never launches, signs, publishes or edits."""
+from dataclasses import dataclass
+from hashlib import sha1, sha256
+import re
+
+REPO = "miahpenn/0-Cosmos-engine"
+REF = "refs/heads/main"
+PATH = "research/nv1k_p16/verity_fixture_r4.py"
+PIN = "30c8bea593e9acade2773fbfd5782e6484d82b2af3cc224fa5ec58e530adf0cc"
+BLOB = "4ca9aa2082280cf46aa804d1e3590b2808556273"
+ROOT_HASH = "160c3562e929e391bfa278869d46d740594c81f6e6e06a826e1c7ac043f6a59d"
+GOOD = "3064068284d6f2bfb4711dc2f6209652a7dfceed01ca7732e633c50aea6b57e2"
+NS = 1_000_000_000
+
+class Rejected(ValueError):
+    pass
+
+def require(ok, reason):
+    if not ok:
+        raise Rejected(reason)
+
+@dataclass(frozen=True)
+class Scope:
+    repo: str
+    ref: str
+    head: str
+    run_id: str
+    run_attempt: int
+    pick: int
+    provider_job_id: str
+    boot_id: str
+
+def check_scope(s):
+    require(s.repo == REPO and s.ref == REF and
+            re.fullmatch(r"[0-9a-f]{40}", s.head) and
+            re.fullmatch(r"[1-9][0-9]*", s.run_id) and
+            re.fullmatch(r"[1-9][0-9]*", s.provider_job_id) and
+            re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", s.boot_id) and
+            type(s.run_attempt) is int and s.run_attempt == 1 and
+            type(s.pick) is int and 1 <= s.pick <= 10, "scope")
+
+@dataclass(frozen=True)
+class Plan:
+    scope: Scope
+    step_entered_ns: int
+    staging_checked_ns: int
+    work_deadline_ns: int
+    receipt_deadline_ns: int
+    hard_deadline_ns: int
+
+def build_plan(expected, observed, observed_path, staged_bytes, step_entered_ns, now_ns):
+    """Compare separately held scope and selected staged bytes; no execution."""
+    require(expected == observed, "attempt identity mismatch")
+    require(type(expected) is Scope and type(observed) is Scope, "scope type")
+    check_scope(expected)
+    check_scope(observed)
+    require(observed_path == PATH and type(staged_bytes) is bytes, "fixture path or bytes")
+    require(sha256(staged_bytes).hexdigest() == PIN and
+            sha1(f"blob {len(staged_bytes)}\0".encode("ascii") + staged_bytes).hexdigest() == BLOB,
+            "fixture pin mismatch")
+    require(type(step_entered_ns) is int and type(now_ns) is int and
+            0 < step_entered_ns <= now_ns < step_entered_ns + 210 * NS, "no work budget")
+    hard = step_entered_ns + 480 * NS
+    return Plan(expected, step_entered_ns, now_ns, hard - 270 * NS, hard - 30 * NS, hard)
+
+@dataclass(frozen=True)
+class Capture:
+    scope: Scope
+    # Populated only by a future trusted local launcher, not by fixture stdout.
+    invoked_ns: int
+    waited_ns: int
+    result_observed_ns: int
+    argv_fixture_args: tuple[str, ...]
+    exit_code: int | None
+    stdout: bytes | None
+    stderr: bytes | None
+
+def read_complete(stdout):
+    require(type(stdout) is bytes and 0 < len(stdout) <= 2_000_000 and
+            stdout.endswith(b"\n"), "missing, partial or oversized stdout")
+    try:
+        s = stdout.decode("ascii")
+    except UnicodeDecodeError as e:
+        raise Rejected("malformed stdout") from e
+    require(all(c == "\n" or " " <= c <= "~" for c in s), "control byte in stdout")
+    lines = s.split("\n")[:-1]
+    root = re.fullmatch(
+        r"FIXTURE ROOT (/tmp/nv1k-p16-r4-([0-9a-f]{32})-[a-z0-9_]{8}) EXPECTED ROOT HASH " + ROOT_HASH,
+        lines[0])
+    require(root, "invalid fixture root record")
+    scratch, token = root.groups()
+    terminal = ("TERMINAL complete primary None cleanup_errors [] scratch_retained " +
+                scratch + " runner_disposal_required scientific_admission=false R01-R12=OPEN no guest")
+    require(lines[-1] == terminal, "missing complete terminal/scratch record")
+    require(not any(line.startswith(("PRIMARY FAILURE", "QUARANTINE")) for line in lines),
+            "failure event contradicts complete")
+    labels = {"FIXTURE ROOT": 1, "TERMINAL": 1, "ACQUIRE INTENT": 5,
+              "OWNED LOOP": 3, "CONFIRMED RELEASE": 5, "PASS": 3}
+    for key, count in labels.items():
+        require(sum(line.startswith(key + " ") for line in lines) == count, "event count: " + key)
+    passes = ["PASS userspace format/verify", "PASS good mapped data " + GOOD,
+              "PASS same mapper: unaffected exact, V, intended direct EIO, C"]
+    require([line for line in lines if line.startswith("PASS ")] == passes, "read pass sequence")
+    seen = []
+    for j, line in enumerate(lines):
+        if line.startswith("OWNED LOOP "):
+            m = re.fullmatch(r"OWNED LOOP (/dev/loop([0-9]+)) \([0-9]+, [0-9]+, ([0-9]+)\) ([0-9]+)", line)
+            require(m and m[2] == m[4], "invalid owned loop")
+            seen.append((j, m[1], int(m[3])))
+    require(len({device for _, device, _ in seen}) == 3 and
+            [size for _, _, size in seen] == [12288, 1048576, 1048576], "loop roles invalid")
+    map_good, map_bad = ("nv1k-p16-r4-" + token + "-" + arm for arm in ("good", "bad"))
+    expected = [f"CONFIRMED RELEASE mapper {map_bad}", f"CONFIRMED RELEASE loop {seen[2][1]}",
+                f"CONFIRMED RELEASE mapper {map_good}", f"CONFIRMED RELEASE loop {seen[1][1]}",
+                f"CONFIRMED RELEASE loop {seen[0][1]}"]
+    rel = [(j, line) for j, line in enumerate(lines) if line.startswith("CONFIRMED RELEASE ")]
+    require([line for _, line in rel] == expected and rel[0][0] > lines.index(passes[-1]),
+            "release order or identity")
+    intent = [(j, line) for j, line in enumerate(lines) if line.startswith("ACQUIRE INTENT ")]
+    # Validate the exact role/name prefixes without treating untrusted table
+    # strings inside the diagnostic payload as separate observations.
+    prefixes = [
+        f"ACQUIRE INTENT ('loop', '{scratch}/tree.raw', (",
+        f"ACQUIRE INTENT ('loop', '{scratch}/good.raw', (",
+        f"ACQUIRE INTENT ('mapper', '/dev/mapper/{map_good}', 'NV1K-P16-R4-{token}-good', (",
+        f"ACQUIRE INTENT ('loop', '{scratch}/bad.raw', (",
+        f"ACQUIRE INTENT ('mapper', '/dev/mapper/{map_bad}', 'NV1K-P16-R4-{token}-bad', (",
+    ]
+    require(all(line.startswith(prefix) for (_, line), prefix in zip(intent, prefixes)),
+            "acquisition identity")
+    require(lines.index(passes[0]) < intent[0][0] < seen[0][0] < intent[1][0] <
+            seen[1][0] < intent[2][0] < lines.index(passes[1]) < intent[3][0] <
+            seen[2][0] < intent[4][0] < lines.index(passes[2]), "acquire/read order")
+    return scratch, token, expected
+
+def candidate(plan, capture):
+    require(type(plan) is Plan and type(capture) is Capture and plan.scope == capture.scope, "attempt identity mismatch")
+    check_scope(capture.scope)
+    s = plan.step_entered_ns
+    require(type(s) is int and s > 0 and plan.hard_deadline_ns == s + 480 * NS and
+            plan.receipt_deadline_ns == s + 450 * NS and plan.work_deadline_ns == s + 210 * NS,
+            "deadline mismatch")
+    times = (plan.staging_checked_ns,capture.invoked_ns,capture.waited_ns,capture.result_observed_ns)
+    require(all(type(t) is int for t in times) and
+            s <= times[0] <= times[1] < plan.work_deadline_ns and
+            times[1] <= times[2] <= times[3] < plan.receipt_deadline_ns, "late or invalid capture")
+    require(capture.argv_fixture_args == (
+        "--authorized-inert-storage-only", "--storage-deadline-monotonic-ns", str(plan.hard_deadline_ns)),
+        "invocation deadline mismatch")
+    require(type(capture.exit_code) is int and capture.exit_code == 0 and capture.stderr == b"",
+            "process failed or return unknown")
+    scratch, token, releases = read_complete(capture.stdout)
+    return {"schema": "p16-r4-OFFLINE-CONSISTENCY-ONLY", "scope": vars(plan.scope),
+            "fixture": [PATH, BLOB, PIN], "root": ROOT_HASH, "capture_times_ns": [s, *times],
+            "deadlines_ns": [plan.work_deadline_ns, plan.receipt_deadline_ns, plan.hard_deadline_ns],
+            "stdout_sha256": sha256(capture.stdout).hexdigest(), "scratch": scratch, "fixture_token": token,
+            "releases": releases, "scratch_policy_claim": "retain_until_disposable_runner_disposal",
+            "authority": False, "provenance_authenticated": False, "publication_confirmed": False,
+            "may_retry": False, "scientific_admission": False}
