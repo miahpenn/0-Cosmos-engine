@@ -188,14 +188,36 @@ def verify_observations(lines, token, summary):
                 re.search(rf"\bblock_bio_queue:\s+{maj},{minor}\s+R\S*\s+0 \+ 8\s", line)
                 for line in rows[good_start:good_end - 1]), "missing exact good-mapper BIO")
     pos = marker(f"activate {uid}-bad", good_end)
+    bad_activation = pos
     maps = [(i+1, re.search(rf"tracing_mark_write: P16 {token} mapper {uid}-bad (\d+),(\d+)$", row))
             for i, row in enumerate(rows) if i >= pos]
     maps = [(i,m) for i,m in maps if m]
     require(len(maps) == 1 and (maps[0][1][1], maps[0][1][2]) != (maj, minor), "bad mapper identity mismatch")
     pos = marker(f"mapper {uid}-bad {maps[0][1][1]},{maps[0][1][2]}", pos)
-    for event in ("bad-status V", "bad-read-start 128", "bad-read-end 128", "bad-status V",
-                  "bad-read-start 0", "bad-read-errno 0 5", "bad-read-end 0", "bad-status C", "trace-end"):
+    for event in ("bad-status V", "bad-read-start 128", "bad-read-end 128", "bad-status V"):
         pos = marker(event, pos)
+    bad_start = marker("bad-read-start 0", pos)
+    bad_errno = marker("bad-read-errno 0 5", bad_start)
+    bad_end = marker("bad-read-end 0", bad_errno)
+    bad_status = marker("bad-status C", bad_end)
+    marker("trace-end", bad_status)
+
+    bad_major, bad_minor = maps[0][1][1], maps[0][1][2]
+    bad_bio = re.compile(rf"\bblock_bio_queue:\s+{bad_major},{bad_minor}\s+R\S*\s+(\d+) \+ (\d+)\s")
+    exact_reads = 0
+    for index in range(bad_activation, bad_status):
+        row = rows[index]
+        match = bad_bio.search(row)
+        if not match:
+            continue
+        sector, count = map(int, match.groups())
+        if sector >= 8 or count == 0:
+            continue
+        require(bad_start <= index < bad_errno - 1 and sector == 0 and count == 8 and
+                re.search(rf"-{pid}\s+\[\d+\]", row),
+                "competing bad-mapper block-zero BIO")
+        exact_reads += 1
+    require(exact_reads == 1, "missing or duplicate exact bad-mapper block-zero BIO")
 
 
 def candidate(plan, capture):

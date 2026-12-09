@@ -188,7 +188,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$GITHUB_SHA" = "$EXPECTED_HEAD"
           test "$(sha256sum research/nv1k_p16/verity_fixture_r6.py | cut -d ' ' -f1)" = "$REVIEWED_FIXTURE_SHA256"
-          test "$(sha256sum research/nv1k_p16/receipt_review.py | cut -d ' ' -f1)" = '432d7243126e7f6bcc0c80ea73eaeff754aec2b78e2eee8863bd51afde5134ac'
+          test "$(sha256sum research/nv1k_p16/receipt_review.py | cut -d ' ' -f1)" = '4269ffa77bfe78ddc67e7161371301b44ca533ee24d04d324c3490ed7769613b'
           test "$(sha256sum research/nv1k_p16/manual_storage.py | cut -d ' ' -f1)" = 'a47e22d21fef66316655c097909d4c3c2d606c6ded894867e3e40a764c4f5090'
           /usr/bin/sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C \
             /usr/bin/python3 -I -S -B research/nv1k_p16/manual_storage.py \
