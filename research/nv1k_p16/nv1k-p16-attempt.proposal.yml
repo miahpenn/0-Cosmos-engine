@@ -1,0 +1,96 @@
+# PROPOSAL ONLY. Do not move into .github/workflows until independently reviewed
+# and explicitly adopted, with the host file, as one atomic commit.
+name: Nv1K P16 inert verity candidate
+on:
+  workflow_call:
+    inputs:
+      attempt:
+        required: true
+        type: number
+    outputs:
+      hardware_miss:
+        value: ${{ jobs.candidate.outputs.hardware_miss }}
+permissions: {}
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      hardware_miss: ${{ steps.cpu.outputs.hardware_miss }}
+    env:
+      LC_ALL: C
+      ATTEMPT: ${{ inputs.attempt }}
+    steps:
+      - name: Pre-effect CPU selection
+        id: cpu
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/research/nv1k-p16-verity-run-2026-12-08
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$ATTEMPT" -ge 1
+          test "$ATTEMPT" -le 10
+          printf 'P16 inert-only run=%s attempt=%s sha=%s image=%s\n' "$GITHUB_RUN_ID" "$ATTEMPT" "$GITHUB_SHA" "${ImageVersion:-unknown}"
+          uname -srmo
+          lscpu
+          if awk '
+            /^processor[[:space:]]*:/ {p++}
+            /^flags[[:space:]]*:/ {
+              n++; a=b=c=0
+              if(NF<3) malformed=1
+              for(i=1;i<=NF;i++) {
+                if($i=="avx2") a=1
+                if($i=="avx512f") b=1
+                if($i=="avx512cd") c=1
+              }
+              if(!(a && b && c)) missing=1
+            }
+            END{
+              printf "processor records=%d flag records=%d\n",p,n
+              if(!p || p!=n || malformed) exit 3
+              if(missing) exit 2
+            }' /proc/cpuinfo; then
+            echo hardware_miss=false >> "$GITHUB_OUTPUT"
+          else
+            rc=$?
+            if [[ "$rc" = 2 ]]; then
+              echo hardware_miss=true >> "$GITHUB_OUTPUT"
+              echo 'Explicit hardware miss; no setup or fixture execution.'
+            else
+              echo 'CPU evidence unavailable or malformed; hard stop.'
+              exit "$rc"
+            fi
+          fi
+      - name: Exhaustion is not success
+        if: ${{ steps.cpu.outputs.hardware_miss == 'true' && inputs.attempt == 10 }}
+        run: exit 2
+      - name: Selected runner only - pinned inert storage fixture
+        if: ${{ steps.cpu.outputs.hardware_miss == 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dev in /dev/kvm /dev/mapper/control /dev/loop-control; do
+            test -c "$dev"
+            stat -c '%n %F mode=%a owner=%U group=%G' "$dev"
+          done
+          for bin in /usr/sbin/veritysetup /usr/sbin/dmsetup /usr/sbin/losetup /usr/sbin/blockdev /usr/bin/python3; do
+            test -x "$bin"
+          done
+          sudo -n -- /usr/bin/id
+          /usr/sbin/veritysetup --version
+          sudo -n -- /usr/sbin/dmsetup version
+          # From this step onwards, any failure is terminal, never another runner.
+          # Exact fixture source and digest selected independently of the runner.
+          stage="$(mktemp -d "$RUNNER_TEMP/nv1k-p16-source.XXXXXXXX")"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 30 \
+            'https://raw.githubusercontent.com/miahpenn/0-Cosmos-engine/b0021c6d1ba05f31a4dc408d57a41fe45a308c8b/research/nv1k_p16/verity_fixture.py' \
+            --output "$stage/verity_fixture.py"
+          printf '%s  %s\n' '49993b99d575c4e812843e17461ac3fb498af97c08143c504124336a3d37db19' "$stage/verity_fixture.py" | sha256sum -c -
+          test "$(git hash-object --no-filters "$stage/verity_fixture.py")" = c6b7d0e695fa2af18f2d42b7dfb961ff3f050269
+          rootstage="$(sudo -n -- /usr/bin/mktemp -d /tmp/nv1k-p16-root.XXXXXXXX)"
+          case "$rootstage" in /tmp/nv1k-p16-root.*) ;; *) exit 2 ;; esac
+          sudo -n -- /usr/bin/install -o root -g root -m 0400 "$stage/verity_fixture.py" "$rootstage/verity_fixture.py"
+          printf '%s  %s\n' '49993b99d575c4e812843e17461ac3fb498af97c08143c504124336a3d37db19' "$rootstage/verity_fixture.py" | sudo -n -- /usr/bin/sha256sum -c -
+          sudo -n -- /usr/bin/python3 -I -S -B "$rootstage/verity_fixture.py" --authorized-inert-storage-only
+          printf 'P16 selected attempt completed; scientific_admission=false R01-R12=OPEN no guest or Native\n'
