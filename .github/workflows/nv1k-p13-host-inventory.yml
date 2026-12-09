@@ -1,0 +1,119 @@
+name: Nv1K P13 read-only hosted feasibility inventory
+
+on:
+  push:
+    branches: [research/nv1k-p13-host-inventory-2026-12-08]
+    paths: ['.github/workflows/nv1k-p13-host-inventory.yml']
+
+permissions: {}
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Read-only host inventory (no checkout, install, guest or numerical imports)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/research/nv1k-p13-host-inventory-2026-12-08
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          printf 'P13 host inventory only; scientific_admission=false; R01-R12=OPEN; Native execution=forbidden\n'
+          printf 'sha=%s run=%s attempt=%s image_os=%s image_version=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+          uname -srmo
+          cat /etc/os-release
+          lscpu
+          id
+          free -h
+          df -h /
+          findmnt -T / -o FSTYPE,OPTIONS
+          missing=()
+          cpu_ok=1
+          for feature in avx2 avx512f avx512cd; do
+            if awk -v f="$feature" '/^flags[[:space:]]*:/ {n++; seen=0; for(i=1;i<=NF;i++) if($i==f) seen=1; if(!seen) bad=1} END{exit !(n>0 && !bad)}' /proc/cpuinfo; then
+              printf 'CPU all visible processors: %s present\n' "$feature"
+            else
+              printf 'CPU all visible processors: %s absent or unverified\n' "$feature"
+              missing+=("cpu:$feature")
+              cpu_ok=0
+            fi
+          done
+          printf '\nDevice inventory (no privilege escalation or module loading)\n'
+          for dev in /dev/kvm /dev/mapper/control; do
+            if [[ -c "$dev" ]]; then
+              stat -c '%n %F mode=%a owner=%U group=%G major=%t minor=%T' "$dev"
+              if [[ -r "$dev" && -w "$dev" ]]; then
+                printf '%s: current-user read/write permission indicated\n' "$dev"
+              else
+                printf '%s: current-user read/write permission not established\n' "$dev"
+                missing+=("access:$dev")
+              fi
+            else
+              printf '%s: character device absent\n' "$dev"
+              missing+=("device:$dev")
+            fi
+          done
+          for tool in qemu-system-x86_64 veritysetup dmsetup; do
+            if command -v "$tool"; then
+              printf '%s: present on PATH (not executed)\n' "$tool"
+            else
+              printf '%s: unavailable on PATH\n' "$tool"
+              missing+=("tool:$tool")
+            fi
+          done
+          for module in kvm kvm_intel kvm_amd dm_mod dm_verity; do
+            if [[ -d "/sys/module/$module" ]]; then
+              printf '%s: visible in sysfs\n' "$module"
+            else
+              printf '%s: not visible in sysfs\n' "$module"
+            fi
+            if command -v modinfo >/dev/null; then
+              modinfo -F filename "$module" 2>/dev/null || printf '%s: no module filename reported\n' "$module"
+            fi
+          done
+          config="/boot/config-$(uname -r)"
+          if [[ -r "$config" ]]; then
+            grep -E '^(CONFIG_(KVM|KVM_INTEL|KVM_AMD|BLK_DEV_DM|DM_VERITY|DM_VERITY_VERIFY_ROOTHASH_SIG)(=|_)|# CONFIG_(KVM|KVM_INTEL|KVM_AMD|BLK_DEV_DM|DM_VERITY|DM_VERITY_VERIFY_ROOTHASH_SIG) is not set)' "$config" || true
+          elif [[ -r /proc/config.gz ]]; then
+            zcat /proc/config.gz | grep -E '^(CONFIG_(KVM|KVM_INTEL|KVM_AMD|BLK_DEV_DM|DM_VERITY|DM_VERITY_VERIFY_ROOTHASH_SIG)(=|_)|# CONFIG_(KVM|KVM_INTEL|KVM_AMD|BLK_DEV_DM|DM_VERITY|DM_VERITY_VERIFY_ROOTHASH_SIG) is not set)' || true
+          else
+            printf 'Kernel config: unavailable\n'
+          fi
+          if [[ -d /sys/module/dm_verity ]]; then
+            printf 'dm_verity module visible; verified backing not established\n'
+          elif command -v modinfo >/dev/null && modinfo -F filename dm_verity >/dev/null 2>&1; then
+            printf 'dm_verity module reported available; not loaded or exercised here\n'
+          else
+            printf 'dm_verity availability not established\n'
+            missing+=("dm_verity:unverified")
+          fi
+          if [[ "$cpu_ok" = 1 && -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            # KVM_GET_API_VERSION is a non-mutating ioctl, not KVM_CREATE_VM.
+            # Python isolated/no site/no bytecode; only standard library.
+            if python3 -I -S -B - <<'PY'
+          import os
+          import fcntl
+          fd = os.open("/dev/kvm", os.O_RDWR | os.O_CLOEXEC)
+          try:
+              version = fcntl.ioctl(fd, 0xAE00, 0)
+              print("KVM_GET_API_VERSION =", version, flush=True)
+              if version != 12:
+                  raise SystemExit(2)
+          finally:
+              os.close(fd)
+          PY
+            then
+              printf 'KVM API query succeeded; no VM created\n'
+            else
+              missing+=("kvm_api:unverified")
+            fi
+          else
+            printf 'KVM API query not attempted: CPU or device gate not met\n'
+          fi
+          printf '\nP13 immutable storage, boot trust, guest execution, full numerical runtime, and external durable authority remain UNESTABLISHED.\n'
+          if (( ${#missing[@]} )); then
+            printf 'P13 inventory BLOCKED: %s\n' "${missing[@]}"
+            exit 2
+          fi
+          printf 'P13 inventory prerequisites visible; no admission, no deployment proof, no further execution.\n'
