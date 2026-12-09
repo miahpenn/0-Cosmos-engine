@@ -2,7 +2,7 @@ name: Nv1K P15 hosted QEMU supply feasibility
 
 on:
   push:
-    branches: [research/research/nv1k-p15-qemu-supply-2026-12-08]
+    branches: [research/nv1k-p15-qemu-supply-2026-12-08]
     paths: ['.github/workflows/nv1k-p15-qemu-supply.yml']
 
 permissions: {}
@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/research/research/nv1k-p15-qemu-supply-2026-12-08
+          test "$GITHUB_REF" = refs/heads/research/nv1k-p15-qemu-supply-2026-12-08
           test "$GITHUB_RUN_ATTEMPT" = 1
           printf 'P15 capability only; scientific_admission=false; R01-R12=OPEN; no guest or Native execution\n'
           printf 'sha=%s run=%s attempt=%s image_os=%s image_version=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
@@ -103,9 +103,6 @@ jobs:
           "$qemu" --version
           # Help only: reports compiled accelerators, does not instantiate a VM.
           "$qemu" -accel help | tee "$RUNNER_TEMP/nv1k-p15-accelerators.txt"
-          grep -Eq '^[[:space:]]*kvm[[:space:]]*
-          stat -c '%n %F mode=%a owner=%U group=%G major=%t minor=%T' /dev/kvm /dev/mapper/control
-          printf 'P15 capability probe complete; no VM launched; no dm-verity map; full numeric runtime and immutable backing unestablished; external one-use authority unestablished.\n'
- "$RUNNER_TEMP/nv1k-p15-accelerators.txt"
+          grep -Eq '^[[:space:]]*kvm[[:space:]]*$' "$RUNNER_TEMP/nv1k-p15-accelerators.txt"
           stat -c '%n %F mode=%a owner=%U group=%G major=%t minor=%T' /dev/kvm /dev/mapper/control
           printf 'P15 capability probe complete; no VM launched; no dm-verity map; full numeric runtime and immutable backing unestablished; external one-use authority unestablished.\n'
