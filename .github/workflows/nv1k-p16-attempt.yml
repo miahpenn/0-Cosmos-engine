@@ -188,7 +188,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$GITHUB_SHA" = "$EXPECTED_HEAD"
           test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = '096af4f6a1c79961bdba0db6dbcf28ae656eab7dbcc8f8f47f8b6f467f30d363'
-          test "$(sha256sum research/nv1k_p16/same_runner_inventory.json | cut -d ' ' -f1)" = '35629791ab4d668a7fd1cf81d60870a2141937a9ffa9cc1a8dfdcf770050fa8d'
+          test "$(sha256sum research/nv1k_p16/same_runner_inventory.json | cut -d ' ' -f1)" = '112f44312b3dd2f00eaee96389c4a9857090ead75d0b34e2d84490857de5479a'
           /usr/bin/python3 -I -S -B research/nv1k_p16/same_runner_capture.py capture \
             "$EVIDENCE_DIR" research/nv1k_p16/same_runner_inventory.json
       - name: Run the pinned R6 storage fixture once
