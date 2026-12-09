@@ -1,13 +1,13 @@
-"""P16 R4 offline integration candidate. Never launches, signs, publishes or edits."""
+"""P16 storage receipt offline integration candidate. Never launches, signs, publishes or edits."""
 from dataclasses import dataclass
 from hashlib import sha1, sha256
 import re
 
 REPO = "miahpenn/0-Cosmos-engine"
 REF = "refs/heads/main"
-PATH = "research/nv1k_p16/verity_fixture_r4.py"
-PIN = "30c8bea593e9acade2773fbfd5782e6484d82b2af3cc224fa5ec58e530adf0cc"
-BLOB = "4ca9aa2082280cf46aa804d1e3590b2808556273"
+PATH = "research/nv1k_p16/verity_fixture_r5.py"
+PIN = "03c9758d9d7d30967279f2daeb9e99b6167ddeffaa7f2d4ce2d8e76a1d9f00e4"
+BLOB = "2294e0c2f92e162bd4f433730bbd8a2e26200faa"
 ROOT_HASH = "160c3562e929e391bfa278869d46d740594c81f6e6e06a826e1c7ac043f6a59d"
 GOOD = "3064068284d6f2bfb4711dc2f6209652a7dfceed01ca7732e633c50aea6b57e2"
 NS = 1_000_000_000

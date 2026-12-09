@@ -1,4 +1,4 @@
-"""Run the reviewed R4 fixture once on the qualifying disposable Actions runner."""
+"""Run the reviewed storage fixture once on the qualifying disposable Actions runner."""
 from hashlib import sha256
 import fcntl
 import json
@@ -43,15 +43,15 @@ def body(scope, fixture, stdout, stderr, status, started, invoked, observed):
 
 
 def run(started, head, run_id, pick, evidence):
-    require(os.geteuid() == 0, "R4 requires root on the disposable runner")
+    require(os.geteuid() == 0, "P16 requires root on the disposable runner")
     require(re.fullmatch(r"[0-9a-f]{40}", head) and re.fullmatch(r"[1-9][0-9]*", run_id) and
             re.fullmatch(r"([1-9]|10)", pick), "invalid attempt identity")
     boot_id = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
     scope = {"repository": "miahpenn/0-Cosmos-engine", "ref": "refs/heads/main",
              "head": head, "run_id": run_id, "run_attempt": 1, "pick": int(pick),
              "boot_id": boot_id}
-    fixture = Path(__file__).with_name("verity_fixture_r4.py").read_bytes()
-    require(digest(fixture) == PIN, "R4 fixture hash mismatch")
+    fixture = Path(__file__).with_name(Path(PATH).name).read_bytes()
+    require(digest(fixture) == PIN, "P16 fixture hash mismatch")
 
     os.umask(0o022)
     fd = os.memfd_create("p16-r4", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
