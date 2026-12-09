@@ -290,11 +290,21 @@ def check_intervening_rules(effective, identity, probe, fixture_uuid):
     blocked = False
     predecessors = []
     # Noble multipath-tools 0.9.4-5ubuntu8.2 skips from line 3 to 111
-    # for the fixture UUID. Accept only the reviewed ordered predecessor.
+    # for the fixture UUID.
     reviewed_multipath = (
         "56-dm-mpath.rules",
         "56ca2bc19339291d06d19e86422967066b818ec19be776b721eb6e0fa109415e",
     )
+    # The hosted layout adds sg3-utils and kpartx. The top-level dm disk
+    # takes the SCSI rule's 5 -> 22 and 32 -> 115 jumps. The fixture
+    # UUID takes the partition rule's 5 -> 39 jump.
+    reviewed_hosted = [
+        ("55-scsi-sg3_id.rules",
+         "92e699f8c8240023cbe3b992c288e26af3e784db1777dc98ac0754329aa3475e"),
+        reviewed_multipath,
+        ("56-dm-parts.rules",
+         "f10ec92c2556a8b99df202b167fdc3e7d0858b5507b5af93b7ae192326e50fcf"),
+    ]
     for name in intervening:
         path = effective[name]
         data = path.read_bytes()
@@ -309,7 +319,7 @@ def check_intervening_rules(effective, identity, probe, fixture_uuid):
                 applicability = "unexpected identity rule"
             elif not fixture_uuid.startswith("NV1K-P16-R4-"):
                 applicability = "unexpected fixture UUID"
-            elif predecessors not in ([], [reviewed_multipath]):
+            elif predecessors not in ([], [reviewed_multipath], reviewed_hosted):
                 applicability = "unreviewed preceding rules"
             else:
                 applicability = "skipped by line 18 -> 52"
