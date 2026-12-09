@@ -7,8 +7,8 @@ import re
 REPO = "miahpenn/0-Cosmos-engine"
 REF = "refs/heads/main"
 PATH = "research/nv1k_p16/verity_fixture_r6.py"
-PIN = "55e47e0624d55743549394aaa9d7053261e4bc47ab2b89a8309059786788a123"
-BLOB = "1f9f63700e8403bf4006277287538a98f304b1fd"
+PIN = "af6668b60147f169201ba3829f67d3fa05db8c8cf805ae779bc2c95d43705159"
+BLOB = "5093521c98f5f8a855b869230c84b2922e9dd40f"
 ROOT_HASH = "160c3562e929e391bfa278869d46d740594c81f6e6e06a826e1c7ac043f6a59d"
 GOOD = "3064068284d6f2bfb4711dc2f6209652a7dfceed01ca7732e633c50aea6b57e2"
 NS = 1_000_000_000
@@ -163,7 +163,12 @@ def verify_observations(lines, token, summary):
                 re.search(r"(?m)^dropped events:\s*0\s*$", stat)
                 for stat in stats.values()), "trace lost events or CPU coverage")
     uid = f"NV1K-P16-R4-{token}"
-    require(one("P16 UDEV PROBE SKIP ") == f"DM_UUID={uid}-bad DM_UDEV_DISABLE_DISK_RULES_FLAG=1",
+    bcache = one("UDEV BCACHE RULE ").rsplit(" ", 1)
+    require(len(bcache) == 2 and bcache[0].endswith("/69-bcache.rules") and
+            bcache[1] == "74a317af45465004b4f7d0abb313f85c3b3fc7bb67bae16a3c11b8718891fcd3",
+            "missing exact effective bcache rule evidence")
+    require(one("P16 UDEV PROBE SKIP ") == (f"DM_UUID={uid}-bad DM_UDEV_DISABLE_DISK_RULES_FLAG=1 "
+            "DM_UDEV_DISABLE_OTHER_RULES_FLAG=1"),
             "missing exact udev probe skip property")
     pid, maj, minor = summary.split()[-3:]
     rows = trace.splitlines()
