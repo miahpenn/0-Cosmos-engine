@@ -1,0 +1,367 @@
+"""P16 r2 PROPOSAL ONLY: deterministic inert dm-verity fixture, not a guest or Native test.
+
+Do not execute before independent review and explicit adoption of this exact code.
+No imports from the repository. No package installation. No VM creation.
+"""
+import errno
+import fcntl
+import mmap
+import stat
+import struct
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import uuid
+
+B = 4096
+N = 256
+SALT = bytes(range(32))
+ROOT = "160c3562e929e391bfa278869d46d740594c81f6e6e06a826e1c7ac043f6a59d"
+GOOD = "3064068284d6f2bfb4711dc2f6209652a7dfceed01ca7732e633c50aea6b57e2"
+BAD = "7327184c208c0d5c015aa510aaef21f36e88e64827d6f652cf06fcdd14ca9d83"
+TREE = "f08eb4d71a06880d0aa01ec700c215d18f2babcddd35cf499843f99f4d27f16a"
+OPTIONS = ["--no-superblock", "--format=1", "--hash=sha256",
+           "--data-block-size=4096", "--hash-block-size=4096",
+           "--data-blocks=256", "--salt=" + SALT.hex()]
+
+
+def require(condition, reason):
+    if not condition:
+        raise RuntimeError(reason)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def fixture():
+    blocks = [bytes([i]) * B for i in range(N)]
+    good = b"".join(blocks)
+    bad = bytes([good[0] ^ 1]) + good[1:]
+    def digest(data):
+        return hashlib.sha256(SALT + data).digest()
+    leaves = [b"".join(digest(b) for b in blocks[i:i+128])
+              for i in (0, 128)]
+    top = b"".join(digest(leaf) for leaf in leaves).ljust(B, b"\0")
+    tree = top + b"".join(leaves)
+    require(sha(good) == GOOD and sha(bad) == BAD, "fixture data hash mismatch")
+    require(digest(top).hex() == ROOT and sha(tree) == TREE, "independent tree mismatch")
+    require(len(tree) == 3 * B, "tree size mismatch")
+    return good, bad, tree
+
+
+def cmd(*args):
+    argv = list(map(str, args))
+    print("COMMAND", repr(argv), flush=True)
+    result = subprocess.run(argv, check=False, capture_output=True,
+                            text=True, timeout=40, env={
+                                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+                                "LC_ALL": "C",
+                            })
+    print("RETURN", result.returncode, repr(result.stdout), repr(result.stderr), flush=True)
+    require(result.returncode == 0, "command failed: " + repr(argv))
+    return result.stdout.strip()
+
+
+def write_new(path, data):
+    with path.open("xb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    require(path.read_bytes() == data, "fixture write mismatch")
+
+
+def devno(path):
+    d = os.stat(path).st_rdev
+    return f"{os.major(d)}:{os.minor(d)}"
+
+
+
+# Linux loop_info64, fixed-width native-endian UAPI layout on x86_64.
+LOOP_INFO = struct.Struct("=5Q4I64s64s32s2Q")
+LOOP_GET_STATUS64 = 0x4C05
+LOOP_CLR_FD = 0x4C01
+BLKROGET = 0x125e
+BLKGETSIZE64 = 0x80081272
+
+
+def read_ioctl(fd, code, fmt):
+    buf = bytearray(struct.calcsize(fmt))
+    fcntl.ioctl(fd, code, buf, True)
+    return struct.unpack(fmt, buf)[0]
+
+
+def block_identity(fd):
+    st = os.fstat(fd)
+    require(stat.S_ISBLK(st.st_mode), "not a block device")
+    return st.st_rdev
+
+
+def file_identity(fd):
+    st = os.fstat(fd)
+    require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_uid == 0,
+            "not a private single-link root-owned file")
+    return (st.st_dev, st.st_ino, st.st_size)
+
+
+def check_loop(info, expected, number, size, ro):
+    dev, inode, _rdev, offset, limit, num, _crypt, _keys, flags = info[:9]
+    require((dev, inode) == expected[:2], "loop backing dev/inode mismatch")
+    require((offset, limit, num) == (0, expected[2], number),
+            "loop offset/size/number mismatch")
+    require((flags & 1) == 1 and ro == 1 and size == expected[2],
+            "loop readonly or capacity mismatch")
+
+
+def loop_info(fd):
+    buf = bytearray(LOOP_INFO.size)
+    fcntl.ioctl(fd, LOOP_GET_STATUS64, buf, True)
+    return LOOP_INFO.unpack(buf)
+
+
+def verify_loop(rec):
+    dev, fd, backing_fd, file_id, rdev, number = rec
+    require(file_identity(backing_fd) == file_id, "backing fd identity changed")
+    require(block_identity(fd) == rdev and os.stat(dev).st_rdev == rdev,
+            "loop device identity changed")
+    check_loop(loop_info(fd), file_id, number,
+               read_ioctl(fd, BLKGETSIZE64, "=Q"), read_ioctl(fd, BLKROGET, "=i"))
+
+
+def dm_inventory():
+    # Failure to enumerate is not evidence of absence.
+    rows = cmd("/usr/sbin/dmsetup", "info", "-c", "--noheadings",
+               "--separator", "|", "-o", "name,uuid,major,minor").splitlines()
+    result = []
+    for line in rows:
+        fields = tuple(x.strip() for x in line.split("|"))
+        require(len(fields) == 4 and fields[0] and fields[2].isdigit()
+                and fields[3].isdigit(), "unparseable mapper inventory")
+        result.append((fields[0], fields[1], os.makedev(int(fields[2]), int(fields[3]))))
+    return result
+
+
+def verify_mapper(rec):
+    name, uid, mapped, fd, rdev, expected = rec
+    require(block_identity(fd) == rdev and os.stat(mapped).st_rdev == rdev,
+            "mapper FD/path mismatch")
+    require([r for r in dm_inventory() if r[0] == name or r[1] == uid or r[2] == rdev]
+            == [(name, uid, rdev)], "mapper name/UUID/dev mismatch")
+    table = cmd("/usr/sbin/dmsetup", "table", "--uuid", uid).split()
+    require(table[:13] == expected and table[13:] in ([], ["0"]),
+            "verity table mismatch")
+    require(read_ioctl(fd, BLKROGET, "=i") == 1 and
+            read_ioctl(fd, BLKGETSIZE64, "=Q") == N*B, "mapper readonly/capacity mismatch")
+
+
+def mapper_status(rec):
+    verify_mapper(rec)
+    status = cmd("/usr/sbin/dmsetup", "status", "--uuid", rec[1]).split()
+    require(status[:3] == ["0", str(N*B//512), "verity"] and len(status) >= 4,
+            "unexpected mapper status")
+    verify_mapper(rec)
+    require(status[3] in ("V", "C"), "unknown mapper status")
+    return status[3]
+
+
+def direct_block(fd, index):
+    # Anonymous mmap supplies a page-aligned destination; no buffered read-ahead.
+    with mmap.mmap(-1, B) as buf:
+        n = os.preadv(fd, [buf], index * B)
+        require(n == B, "short direct block read")
+        return bytes(buf)
+
+
+def bad_arm(rec, good, read=direct_block, status=mapper_status):
+    fd = rec[3]
+    require(status(rec) == "V", "bad arm already corrupted before unaffected read")
+    require(read(fd, 128) == good[128*B:129*B], "unaffected block mismatch")
+    require(status(rec) == "V", "bad arm already corrupted before bad read")
+    try:
+        read(fd, 0)
+    except OSError as exc:
+        require(exc.errno == errno.EIO, "unexpected bad read errno")
+    else:
+        raise RuntimeError("corrupt read returned successfully")
+    require(status(rec) == "C", "missing V-to-C transition")
+    print("PASS same mapper: unaffected exact, V, intended direct EIO, C", flush=True)
+
+
+class Ownership:
+    """Uncertain acquire or cleanup means quarantine, not speculative release."""
+    def __init__(self):
+        self.pending = None
+        self.owned = []
+
+    def begin(self, identity):
+        require(self.pending is None, "previous acquisition uncertain")
+        self.pending = identity
+        print("ACQUIRE INTENT", repr(identity), flush=True)
+
+    def adopt(self, kind, rec):
+        require(self.pending is not None, "no acquisition intent")
+        self.owned.append((kind, rec))
+        self.pending = None
+
+    def close(self, release):
+        if self.pending is not None:
+            return ["uncertain acquisition " + repr(self.pending)]
+        while self.owned:
+            kind, rec = self.owned[-1]
+            try:
+                release(kind, rec)
+            except BaseException as exc:
+                return ["uncertain cleanup " + repr((kind, rec, exc))]
+            self.owned.pop()
+        return []
+
+
+def run():
+    require(os.geteuid() == 0, "requires separately authorized runner-local root")
+    require(os.uname().machine == "x86_64" and LOOP_INFO.size == 232, "loop ABI mismatch")
+    for feature in ("avx2", "avx512f", "avx512cd"):
+        flags = [set(line.split(":", 1)[1].split())
+                 for line in Path("/proc/cpuinfo").read_text().splitlines()
+                 if line.split(":", 1)[0].strip() == "flags"]
+        require(flags and all(feature in f for f in flags), "CPU gate: " + feature)
+    good, bad, tree = fixture()
+    token = uuid.uuid4().hex
+    root = Path(tempfile.mkdtemp(prefix="nv1k-p16-r2-" + token + "-", dir="/tmp"))
+    print("FIXTURE ROOT", root, "EXPECTED ROOT HASH", ROOT, flush=True)
+    own = Ownership()
+    held = []
+    loop_numbers = set()
+    primary = None
+    cleanup_errors = []
+    try:
+        gp, bp, hp, rh = [root / n for n in ("good.raw", "bad.raw", "tree.raw", "root.txt")]
+        write_new(gp, good)
+        write_new(bp, bad)
+        write_new(hp, bytes(len(tree)))
+        cmd("/usr/sbin/veritysetup", "format", *OPTIONS,
+            "--root-hash-file=" + str(rh), gp, hp)
+        require(rh.read_text().strip() == ROOT, "formatter root differs")
+        require(hp.read_bytes() == tree, "formatter tree differs")
+        cmd("/usr/sbin/veritysetup", "verify", *OPTIONS, gp, hp, ROOT)
+        print("PASS userspace format/verify", flush=True)
+
+        def attach(path):
+            backing_fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            held.append(backing_fd)
+            file_id = file_identity(backing_fd)
+            require(not cmd("/usr/sbin/losetup", "--associated", path),
+                    "preexisting loop for new backing")
+            own.begin(("loop", str(path), file_id))
+            # No --nooverlap (which may reuse an existing association).
+            dev = cmd("/usr/sbin/losetup", "--find", "--show", "--read-only",
+                      "--offset", "0", "--sizelimit", str(file_id[2]), path)
+            require(dev.startswith("/dev/loop") and dev[9:].isdigit(), "unexpected loop path")
+            number = int(dev[9:])
+            require(number not in loop_numbers, "loop number reused")
+            fd = os.open(dev, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            held.append(fd)
+            rec = (dev, fd, backing_fd, file_id, block_identity(fd), number)
+            verify_loop(rec)
+            require((os.stat(path).st_dev, os.stat(path).st_ino) == file_id[:2],
+                    "backing path changed")
+            loop_numbers.add(number)
+            own.adopt("loop", rec)
+            print("OWNED LOOP", dev, file_id, number, flush=True)
+            return rec
+
+        hrec = attach(hp)
+        for label, path in (("good", gp), ("bad", bp)):
+            drec = attach(path)
+            verify_loop(drec)
+            verify_loop(hrec)
+            name = "nv1k-p16-r2-" + token + "-" + label
+            uid = "NV1K-P16-R2-" + token + "-" + label
+            mapped = Path("/dev/mapper") / name
+            require(not os.path.lexists(mapped) and not any(
+                r[0] == name or r[1] == uid for r in dm_inventory()), "existing map identity")
+            expected = ["0", str(N*B//512), "verity", "1", devno(drec[0]), devno(hrec[0]),
+                        str(B), str(B), str(N), "0", "sha256", ROOT, SALT.hex()]
+            own.begin(("mapper", str(mapped), uid, tuple(expected)))
+            # Explicit UUID and read-ahead=none; do not rely on an inferred UUID.
+            cmd("/usr/sbin/dmsetup", "create", name, "--uuid", uid, "--readonly",
+                "--readahead", "none", "--table", " ".join(expected))
+            fd = os.open(mapped, os.O_RDONLY | os.O_CLOEXEC | os.O_DIRECT)
+            held.append(fd)
+            rec = (name, uid, mapped, fd, block_identity(fd), expected)
+            verify_mapper(rec)
+            own.adopt("mapper", rec)
+            if label == "good":
+                require(mapper_status(rec) == "V", "good pre-status")
+                data = b"".join(direct_block(fd, i) for i in range(N))
+                require(data == good and mapper_status(rec) == "V", "good read or status")
+                print("PASS good mapped data", sha(data), flush=True)
+            else:
+                bad_arm(rec, good)
+        require(sha(gp.read_bytes()) == GOOD and sha(bp.read_bytes()) == BAD
+                and sha(hp.read_bytes()) == TREE, "backing bytes changed")
+    except BaseException as exc:
+        primary = exc
+        print("PRIMARY FAILURE", repr(exc), flush=True)
+    finally:
+        def close_held(fd):
+            require(fd in held, "fd not owned")
+            held.remove(fd)
+            os.close(fd)
+
+        def release(kind, rec):
+            if kind == "mapper":
+                verify_mapper(rec)
+                name, uid, mapped, fd, rdev, _ = rec
+                close_held(fd)
+                # UUID selector prevents a name-only cleanup. No force/deferred/retry.
+                cmd("/usr/sbin/dmsetup", "remove", "--uuid", uid)
+                require(not os.path.lexists(mapped) and not any(
+                    r[0] == name or r[1] == uid or r[2] == rdev
+                    for r in dm_inventory()), "mapper removal not confirmed")
+            else:
+                verify_loop(rec)
+                dev, fd, backing_fd, _, rdev, _ = rec
+                # Clear the verified open loop device, not a reopened path.
+                fcntl.ioctl(fd, LOOP_CLR_FD, 0)
+                close_held(fd)
+                # A successful clear can be deferred. Require explicit ENXIO.
+                probe = os.open(dev, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                try:
+                    require(block_identity(probe) == rdev, "loop cleanup device changed")
+                    try:
+                        loop_info(probe)
+                    except OSError as exc:
+                        require(exc.errno == errno.ENXIO, "unknown detach outcome")
+                    else:
+                        raise RuntimeError("loop remains bound; detach not confirmed")
+                finally:
+                    os.close(probe)
+                close_held(backing_fd)
+            print("CONFIRMED RELEASE", kind, rec[0], flush=True)
+
+        cleanup_errors.extend(own.close(release))
+        # Unknown acquisitions block all dependency cleanup. Closing known local
+        # descriptors is not a claim of removing kernel resources.
+        for fd in held[:]:
+            try:
+                close_held(fd)
+            except BaseException as exc:
+                cleanup_errors.append("fd close " + repr(exc))
+        if cleanup_errors:
+            print("QUARANTINE ENTIRE DISPOSABLE RUNNER; no redispatch",
+                  str(root), "pending", repr(own.pending), "retained", repr(own.owned),
+                  flush=True)
+        print("TERMINAL", "complete" if primary is None and not cleanup_errors else "blocked",
+              "primary", repr(primary), "cleanup_errors", cleanup_errors,
+              "scientific_admission=false R01-R12=OPEN no guest", flush=True)
+    if primary is not None:
+        raise primary
+    require(not cleanup_errors, "cleanup failed")
+
+
+if __name__ == "__main__":
+    require(sys.argv[1:] == ["--authorized-inert-storage-only"], "proposal: no execution by default")
+    run()
