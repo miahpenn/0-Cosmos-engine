@@ -617,7 +617,7 @@ def run(storage_deadline):
             observations.mapper(rec, command)
             if label == "good":
                 require(mapper_status(rec, command) == "V", "good pre-status")
-                observations.good = rdev
+                observations.good = rec[4]
                 observations.mark("good-read-start")
                 data = b"".join(read(fd, i) for i in range(N))
                 observations.mark("good-read-end")
