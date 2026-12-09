@@ -284,6 +284,24 @@ class Ownership:
         return []
 
 
+BCACHE_RULE = "69-bcache.rules"
+BCACHE_RULE_SHA256 = "74a317af45465004b4f7d0abb313f85c3b3fc7bb67bae16a3c11b8718891fcd3"
+PROBE_SKIP_PROPERTIES = (
+    "DM_UDEV_DISABLE_DISK_RULES_FLAG=1",
+    "DM_UDEV_DISABLE_OTHER_RULES_FLAG=1",
+)
+
+
+def check_bcache_rule(effective, probe):
+    # The packaged rule takes line 6 -> 30 when OTHER is set, bypassing
+    # both the probe-bcache and bcache-export-cached imports.
+    path = effective.get(BCACHE_RULE)
+    require(path is not None and probe.name < BCACHE_RULE, "missing or misordered bcache rule")
+    digest = sha(path.read_bytes())
+    print("UDEV BCACHE RULE", str(path), digest, flush=True)
+    require(digest == BCACHE_RULE_SHA256, "unreviewed effective bcache rule")
+
+
 def check_intervening_rules(effective, identity, probe, fixture_uuid):
     flag = b"DM_UDEV_DISABLE_DISK_RULES_FLAG"
     intervening = sorted(name for name in effective if identity.name < name < probe.name)
@@ -379,6 +397,7 @@ class TrialObservations:
         identity_bytes, probe_bytes = identity.read_bytes(), probe.read_bytes()
         rule_guard(identity_bytes, probe_bytes)
         check_intervening_rules(effective, identity, probe, self.bad_uuid)
+        check_bcache_rule(effective, probe)
         print("UDEV RULE SOURCES", identity, sha(identity_bytes), probe, sha(probe_bytes), flush=True)
         self.online = cpu_set(Path("/sys/devices/system/cpu/online").read_text(encoding="ascii"))
 
@@ -409,7 +428,8 @@ class TrialObservations:
             require(directory.is_dir() and not directory.is_symlink(), "invalid udev rule directory")
         rule = directory / (prefix + "-nv1k-p16-" + self.token + ".rules")
         data = (f'SUBSYSTEM=="block", KERNEL=="dm-*", ENV{{DM_UUID}}=="{self.bad_uuid}", '
-                'ENV{DM_UDEV_DISABLE_DISK_RULES_FLAG}="1"\n').encode("ascii")
+                'ENV{DM_UDEV_DISABLE_DISK_RULES_FLAG}="1", '
+                'ENV{DM_UDEV_DISABLE_OTHER_RULES_FLAG}:="1"\n').encode("ascii")
         with rule.open("xb") as f:
             self.rule, self.rule_bytes = rule, data
             self.rule_identity = file_identity(f.fileno())[:2]
@@ -427,10 +447,11 @@ class TrialObservations:
             info = command("/usr/bin/udevadm", "info", "--query=property",
                            "--path=/sys/dev/block/" + f"{os.major(rdev)}:{os.minor(rdev)}")
             props = info.splitlines()
-            require(props.count("DM_UUID=" + uid) == 1 and
-                    props.count("DM_UDEV_DISABLE_DISK_RULES_FLAG=1") == 1,
-                    "bad mapper did not inherit the disk probe skip")
-            print("P16 UDEV PROBE SKIP", f"DM_UUID={uid}", "DM_UDEV_DISABLE_DISK_RULES_FLAG=1", flush=True)
+            for expected in ("DM_UUID=" + uid, *PROBE_SKIP_PROPERTIES):
+                key = expected.partition("=")[0] + "="
+                require([value for value in props if value.startswith(key)] == [expected],
+                        "bad mapper missing exact udev property " + expected)
+            print("P16 UDEV PROBE SKIP", f"DM_UUID={uid}", *PROBE_SKIP_PROPERTIES, flush=True)
 
     def stop(self, command, mapper_clear):
         errors = []
