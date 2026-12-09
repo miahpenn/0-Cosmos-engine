@@ -1,0 +1,68 @@
+# PROPOSAL ONLY. Activate only by independent review plus owner adoption.
+name: Nv1K P16 inert verified storage feasibility
+on:
+  push:
+    branches: [research/nv1k-p16-verity-run-2026-12-08]
+    paths:
+      - '.github/workflows/nv1k-p16-host.yml'
+      - '.github/workflows/nv1k-p16-attempt.yml'
+permissions: {}
+jobs:
+  a01:
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 1
+  a02:
+    needs: a01
+    if: ${{ needs.a01.result == 'success' && needs.a01.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 2
+  a03:
+    needs: a02
+    if: ${{ needs.a02.result == 'success' && needs.a02.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 3
+  a04:
+    needs: a03
+    if: ${{ needs.a03.result == 'success' && needs.a03.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 4
+  a05:
+    needs: a04
+    if: ${{ needs.a04.result == 'success' && needs.a04.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 5
+  a06:
+    needs: a05
+    if: ${{ needs.a05.result == 'success' && needs.a05.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 6
+  a07:
+    needs: a06
+    if: ${{ needs.a06.result == 'success' && needs.a06.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 7
+  a08:
+    needs: a07
+    if: ${{ needs.a07.result == 'success' && needs.a07.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 8
+  a09:
+    needs: a08
+    if: ${{ needs.a08.result == 'success' && needs.a08.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 9
+  a10:
+    needs: a09
+    if: ${{ needs.a09.result == 'success' && needs.a09.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/nv1k-p16-attempt.yml
+    with:
+      attempt: 10
