@@ -5,6 +5,7 @@ No imports from the repository. No package installation. No VM creation.
 """
 import errno
 import fcntl
+from fnmatch import fnmatchcase
 import mmap
 import stat
 import struct
@@ -284,12 +285,54 @@ class Ownership:
         return []
 
 
+LVM_RULE_SHA256 = "4107716d0cb0b46a62091a21e2f10443f4347d6a71935d2f2deaf75e81826ab9"
 BCACHE_RULE = "69-bcache.rules"
 BCACHE_RULE_SHA256 = "74a317af45465004b4f7d0abb313f85c3b3fc7bb67bae16a3c11b8718891fcd3"
 PROBE_SKIP_PROPERTIES = (
     "DM_UDEV_DISABLE_DISK_RULES_FLAG=1",
     "DM_UDEV_DISABLE_OTHER_RULES_FLAG=1",
 )
+
+
+def effective_udev_rules():
+    effective = {}
+    for directory in ("/usr/lib/udev/rules.d", "/usr/local/lib/udev/rules.d",
+                      "/run/udev/rules.d", "/etc/udev/rules.d"):
+        effective.update({path.name: path for path in Path(directory).glob("*.rules")})
+    return effective
+
+
+def check_other_rule_writes(effective, basename, fixture_uuid):
+    key = b"DM_UDEV_DISABLE_OTHER_RULES_FLAG"
+    write = re.compile(rb"ENV\{" + key + rb"\}\s*(?:[+:\-]=|=(?!=))")
+    imports = re.compile(rb'IMPORT\{(?:db|parent)\}\s*(?:==|!=|=)\s*"([^"]+)"')
+    for name in sorted(effective):
+        if not basename < name < BCACHE_RULE:
+            continue
+        path = effective[name]
+        data = path.read_bytes()
+        digest = sha(data)
+        # Reviewed LVM bytes skip their OTHER assignments for this UUID.
+        if (name == "56-lvm.rules" and digest == LVM_RULE_SHA256 and
+                fixture_uuid.startswith("NV1K-P16-R4-")):
+            continue
+        logical_line = b""
+        for number, raw in enumerate(data.splitlines(), 1):
+            line = raw.strip()
+            if line.startswith(b"#"):
+                continue
+            if not logical_line:
+                start = number
+            if line.endswith(b"\\"):
+                logical_line += line[:-1]
+                continue
+            logical_line += line
+            if write.search(logical_line) or any(
+                    fnmatchcase(key, match) for match in imports.findall(logical_line)):
+                print("UDEV OTHER RULE WRITE", str(path), digest, start,
+                      repr(logical_line), flush=True)
+                raise RuntimeError("unreviewed OTHER write before bcache")
+            logical_line = b""
 
 
 def check_bcache_rule(effective, probe):
@@ -330,7 +373,7 @@ def check_intervening_rules(effective, identity, probe, fixture_uuid):
         # Noble lvm2 2.03.16-3ubuntu3 and -3ubuntu3.2. Line 18 jumps
         # to line 52 for this UUID, bypassing the assignment at line 48.
         known_lvm = (name == "56-lvm.rules" and
-                     digest == "4107716d0cb0b46a62091a21e2f10443f4347d6a71935d2f2deaf75e81826ab9")
+                     digest == LVM_RULE_SHA256)
         applicability = "unverified"
         if known_lvm:
             if identity.name != "55-dm.rules":
@@ -368,7 +411,6 @@ class TrialObservations:
         self.rule = None
         self.rule_bytes = None
         self.rule_identity = None
-        self.reload_attempted = False
         self.online = None
         self.active = False
         self.good = None
@@ -384,10 +426,7 @@ class TrialObservations:
     def start(self, command):
         # udev uses lexical order and higher-priority directories override
         # the same basename. Support only a known identity / probe layout.
-        effective = {}
-        for directory in ("/usr/lib/udev/rules.d", "/usr/local/lib/udev/rules.d",
-                          "/run/udev/rules.d", "/etc/udev/rules.d"):
-            effective.update({p.name: p for p in Path(directory).glob("*.rules")})
+        effective = effective_udev_rules()
         layouts = [("55-dm.rules", "60-persistent-storage-dm.rules", "56"),
                    ("10-dm.rules", "13-dm-disk.rules", "12")]
         found = [(effective[i], effective[p], n) for i, p, n in layouts
@@ -397,7 +436,6 @@ class TrialObservations:
         identity_bytes, probe_bytes = identity.read_bytes(), probe.read_bytes()
         rule_guard(identity_bytes, probe_bytes)
         check_intervening_rules(effective, identity, probe, self.bad_uuid)
-        check_bcache_rule(effective, probe)
         print("UDEV RULE SOURCES", identity, sha(identity_bytes), probe, sha(probe_bytes), flush=True)
         self.online = cpu_set(Path("/sys/devices/system/cpu/online").read_text(encoding="ascii"))
 
@@ -421,7 +459,9 @@ class TrialObservations:
         self.active = True
         self.mark("trace-ready")
 
-        directory = Path("/run/udev/rules.d")
+        self.publish_rule(command, Path("/run/udev/rules.d"), prefix, probe)
+
+    def publish_rule(self, command, directory, prefix, probe):
         try:
             directory.mkdir()
         except FileExistsError:
@@ -429,14 +469,22 @@ class TrialObservations:
         rule = directory / (prefix + "-nv1k-p16-" + self.token + ".rules")
         data = (f'SUBSYSTEM=="block", KERNEL=="dm-*", ENV{{DM_UUID}}=="{self.bad_uuid}", '
                 'ENV{DM_UDEV_DISABLE_DISK_RULES_FLAG}="1", '
-                'ENV{DM_UDEV_DISABLE_OTHER_RULES_FLAG}:="1"\n').encode("ascii")
-        with rule.open("xb") as f:
-            self.rule, self.rule_bytes = rule, data
-            self.rule_identity = file_identity(f.fileno())[:2]
-            f.write(data)
-        require(rule.read_bytes() == data, "udev rule readback mismatch")
-        command("/usr/bin/udevadm", "verify", rule)
-        self.reload_attempted = True
+                'ENV{DM_UDEV_DISABLE_OTHER_RULES_FLAG}="1"\n').encode("ascii")
+        with tempfile.TemporaryDirectory(prefix=".nv1k-p16-", dir=directory) as work:
+            staged = Path(work) / rule.name
+            with staged.open("xb") as stream:
+                identity = file_identity(stream.fileno())[:2]
+                stream.write(data)
+            command("/usr/bin/udevadm", "verify", staged)
+            require(staged.read_bytes() == data, "staged udev rule readback mismatch")
+            effective = effective_udev_rules()
+            require(rule.name not in effective, "fixture udev rule basename already exists")
+            check_bcache_rule(effective, probe)
+            check_other_rule_writes(effective, rule.name, self.bad_uuid)
+            # Hard-link the complete, verified inode without replacing a live rule.
+            os.link(staged, rule, follow_symlinks=False)
+            self.rule, self.rule_bytes, self.rule_identity = rule, data, identity
+        require(rule.read_bytes() == data, "published udev rule readback mismatch")
         command("/usr/bin/udevadm", "control", "--reload")
         print("UDEV FIXTURE RULE", self.bad_uuid, rule.name, sha(data), flush=True)
 
@@ -461,7 +509,7 @@ class TrialObservations:
                 st = self.rule.lstat()
                 require(stat.S_ISREG(st.st_mode) and st.st_uid == 0 and st.st_nlink == 1 and
                         (st.st_dev, st.st_ino) == self.rule_identity and
-                        (not self.reload_attempted or self.rule.read_bytes() == self.rule_bytes),
+                        self.rule.read_bytes() == self.rule_bytes,
                         "udev rule ownership changed")
                 self.rule.unlink()
                 command("/usr/bin/udevadm", "control", "--reload")
