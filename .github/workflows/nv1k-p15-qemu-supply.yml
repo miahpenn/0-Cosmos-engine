@@ -1,3 +1,5 @@
+# Owner-directed fresh pre-effect attempt after run 48220049346 stopped at the CPU gate.
+# No executable change, no automatic rerun, no numerical imports, no guest.
 name: Nv1K P15 hosted QEMU supply feasibility
 
 on:
