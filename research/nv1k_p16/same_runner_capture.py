@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -70,6 +71,35 @@ def installed_packages(output):
     return packages
 
 
+def query_package_db():
+    return ["/usr/bin/dpkg-query", "-W", "-f=${Package}\\t${Version}\\n"]
+
+
+def verify_installation(arguments):
+    # APT's version-one pre-install protocol supplies the real .deb paths,
+    # before calling dpkg. Abort on a different plan or any installed target.
+    expected = dict(argument.split("=", 1) for argument in arguments)
+    require(len(expected) == len(arguments) and PACKAGE in expected, "invalid hook package list")
+    actual = {}
+    for line in sys.stdin:
+        path = Path(line.rstrip("\n"))
+        require(path.is_absolute() and path.suffix == ".deb" and path.is_file(),
+                "invalid APT pre-install input")
+        fields = subprocess.check_output(
+            ["/usr/bin/dpkg-deb", "-f", path, "Package", "Version", "Architecture"],
+            text=True, timeout=10).splitlines()
+        require(len(fields) == 3 and fields[0].startswith("Package: ")
+                and fields[1].startswith("Version: ") and fields[2] in ("Architecture: amd64", "Architecture: all"),
+                "unexpected package metadata")
+        name = fields[0].removeprefix("Package: ")
+        require(name not in actual, "duplicate package in APT pre-install input")
+        actual[name] = fields[1].removeprefix("Version: ")
+    require(actual == expected, "APT actual transaction differs from pinned plan")
+    installed = installed_packages(subprocess.check_output(query_package_db(), text=True, timeout=10))
+    require(set(installed).isdisjoint(actual), "APT actual transaction would change an installed package")
+    print("P16 APT pre-install transaction verified", json.dumps(actual, sort_keys=True), flush=True)
+
+
 def scope_for(evidence):
     attempt = json.loads((evidence / "attempt.json").read_bytes())
     scope = {
@@ -119,12 +149,15 @@ def capture(evidence, selection_path):
         exact = [f"{name}={added}" for name, added in sorted(additions.items())]
         pinned = command(evidence, "apt-pinned-plan", apt + ["-s"] + install + exact)
         require(installation_plan(pinned, allowed) == additions, "pinned package plan differs")
-        query = ["/usr/bin/dpkg-query", "-W", "-f=${Package}\\t${Version}\\n"]
+        query = query_package_db()
         before = installed_packages(command(evidence, "packages-before", query))
         require(set(before).isdisjoint(additions), "planned addition already installed")
-        command(evidence, "apt-install",
-                apt + ["-y", "-o", "Acquire::Retries=0", "-o", "DPkg::Lock::Timeout=0"]
-                + install + exact, 150)
+        hook = shlex.join(["/usr/bin/python3", "-I", "-S", "-B", str(Path(__file__).resolve()),
+                           "verify-installation", *exact])
+        result = command(evidence, "apt-install",
+                         apt + ["-y", "-o", "Acquire::Retries=0", "-o", "DPkg::Lock::Timeout=0",
+                                "-o", "DPkg::Pre-Install-Pkgs::=" + hook] + install + exact, 150)
+        require("P16 APT pre-install transaction verified " in result, "missing APT hook evidence")
         after = installed_packages(command(evidence, "packages-after", query))
         require(after == (before | additions), "installed package transaction differed from plan")
     package = command(evidence, "qemu-package", ["/usr/bin/dpkg-query", "-W", "-f=${Version}\\n", PACKAGE])
@@ -162,7 +195,9 @@ def close(evidence):
 
 if __name__ == "__main__":
     action, path, *tail = sys.argv[1:]
-    if action == "capture" and len(tail) == 1:
+    if action == "verify-installation":
+        verify_installation([path, *tail])
+    elif action == "capture" and len(tail) == 1:
         capture(Path(path), Path(tail[0]))
     elif action == "close" and not tail:
         close(Path(path))

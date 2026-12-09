@@ -187,7 +187,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$GITHUB_SHA" = "$EXPECTED_HEAD"
-          test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = 'ea7345d69a24b0c4466fcf122b92bba4dd8a62be5ea4becc58746062211df175'
+          test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = '096af4f6a1c79961bdba0db6dbcf28ae656eab7dbcc8f8f47f8b6f467f30d363'
           test "$(sha256sum research/nv1k_p16/same_runner_inventory.json | cut -d ' ' -f1)" = '35629791ab4d668a7fd1cf81d60870a2141937a9ffa9cc1a8dfdcf770050fa8d'
           /usr/bin/python3 -I -S -B research/nv1k_p16/same_runner_capture.py capture \
             "$EVIDENCE_DIR" research/nv1k_p16/same_runner_inventory.json
@@ -218,7 +218,7 @@ jobs:
           EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
         run: |
           set -euo pipefail
-          test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = 'ea7345d69a24b0c4466fcf122b92bba4dd8a62be5ea4becc58746062211df175'
+          test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = '096af4f6a1c79961bdba0db6dbcf28ae656eab7dbcc8f8f47f8b6f467f30d363'
           /usr/bin/python3 -I -S -B research/nv1k_p16/same_runner_capture.py close "$EVIDENCE_DIR"
       - name: Record cleanup digest before upload
         id: freeze
