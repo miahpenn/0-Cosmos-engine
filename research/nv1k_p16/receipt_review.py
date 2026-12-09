@@ -5,9 +5,9 @@ import re
 
 REPO = "miahpenn/0-Cosmos-engine"
 REF = "refs/heads/main"
-PATH = "research/nv1k_p16/verity_fixture_r5.py"
-PIN = "03c9758d9d7d30967279f2daeb9e99b6167ddeffaa7f2d4ce2d8e76a1d9f00e4"
-BLOB = "2294e0c2f92e162bd4f433730bbd8a2e26200faa"
+PATH = "research/nv1k_p16/verity_fixture_r6.py"
+PIN = "1466d3b00a8a85a1a53e72831ba33baeb0d8c377fe72812c19e028117ae35f63"
+BLOB = "945e5a4fe8a5d666d23bf599c3184c883946e7a6"
 ROOT_HASH = "160c3562e929e391bfa278869d46d740594c81f6e6e06a826e1c7ac043f6a59d"
 GOOD = "3064068284d6f2bfb4711dc2f6209652a7dfceed01ca7732e633c50aea6b57e2"
 NS = 1_000_000_000
@@ -116,6 +116,17 @@ def read_complete(stdout):
     rel = [(j, line) for j, line in enumerate(lines) if line.startswith("CONFIRMED RELEASE ")]
     require([line for _, line in rel] == expected and rel[0][0] > lines.index(passes[-1]),
             "release order or identity")
+    rule_setup = [line.split() for line in lines if line.startswith("UDEV FIXTURE RULE ")]
+    rule_removed = [line.split() for line in lines if line.startswith("P16 UDEV RULE REMOVED ")]
+    trace_verify = [line for line in lines if re.fullmatch(r"P16 TRACE GOOD READ VERIFIED [0-9]+ [0-9]+", line)]
+    bad_uuid = f"NV1K-P16-R4-{token}-bad"
+    require(len(rule_setup) == len(rule_removed) == len(trace_verify) == 1 and
+            len(rule_setup[0]) == len(rule_removed[0]) == 6 and
+            rule_setup[0][3] == rule_removed[0][4] == bad_uuid and
+            re.fullmatch(r"[0-9a-f]{64}", rule_setup[0][5]) and
+            rule_removed[0][5] == rule_setup[0][5] and
+            lines.index(" ".join(rule_removed[0])) > rel[-1][0] and
+            lines.index(trace_verify[0]) > rel[-1][0], "missing rule or passive trace evidence")
     intent = [(j, line) for j, line in enumerate(lines) if line.startswith("ACQUIRE INTENT ")]
     # Validate the exact role/name prefixes without treating untrusted table
     # strings inside the diagnostic payload as separate observations.

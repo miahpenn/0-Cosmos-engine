@@ -29,7 +29,7 @@ jobs:
       LC_ALL: C
       EXPECTED_HEAD: ${{ inputs.expected_head }}
       ATTEMPT: ${{ inputs.attempt }}
-      REVIEWED_FIXTURE_SHA256: '03c9758d9d7d30967279f2daeb9e99b6167ddeffaa7f2d4ce2d8e76a1d9f00e4'
+      REVIEWED_FIXTURE_SHA256: '1466d3b00a8a85a1a53e72831ba33baeb0d8c377fe72812c19e028117ae35f63'
     steps:
       - name: Validate dispatch and select CPU (read only)
         id: cpu
@@ -174,7 +174,7 @@ jobs:
           ref: ${{ inputs.expected_head }}
           persist-credentials: false
           fetch-depth: 1
-      - name: Run the pinned R5 storage fixture once
+      - name: Run the pinned R6 storage fixture once
         id: storage
         if: ${{ steps.setup.outputs.receipt != '' }}
         timeout-minutes: 8
@@ -187,8 +187,8 @@ jobs:
           started=$(/usr/bin/python3 -I -S -B -c 'import time; print(time.monotonic_ns())')
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$GITHUB_SHA" = "$EXPECTED_HEAD"
-          test "$(sha256sum research/nv1k_p16/verity_fixture_r5.py | cut -d ' ' -f1)" = "$REVIEWED_FIXTURE_SHA256"
-          test "$(sha256sum research/nv1k_p16/receipt_review.py | cut -d ' ' -f1)" = '36e01e357d119b220af2e16ea0a99c41e05ed591fabf42b55a204c9c70e60b52'
+          test "$(sha256sum research/nv1k_p16/verity_fixture_r6.py | cut -d ' ' -f1)" = "$REVIEWED_FIXTURE_SHA256"
+          test "$(sha256sum research/nv1k_p16/receipt_review.py | cut -d ' ' -f1)" = '82e04fc00c78b56895b80b8b5ecde56294a708eead64e946fb2bf786ab32f4c1'
           test "$(sha256sum research/nv1k_p16/manual_storage.py | cut -d ' ' -f1)" = 'a47e22d21fef66316655c097909d4c3c2d606c6ded894867e3e40a764c4f5090'
           /usr/bin/sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C \
             /usr/bin/python3 -I -S -B research/nv1k_p16/manual_storage.py \
