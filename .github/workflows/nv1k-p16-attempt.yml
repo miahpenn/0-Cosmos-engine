@@ -29,7 +29,7 @@ jobs:
       LC_ALL: C
       EXPECTED_HEAD: ${{ inputs.expected_head }}
       ATTEMPT: ${{ inputs.attempt }}
-      REVIEWED_FIXTURE_SHA256: 'af6668b60147f169201ba3829f67d3fa05db8c8cf805ae779bc2c95d43705159'
+      REVIEWED_FIXTURE_SHA256: 'fa92eedcc3de21342f5aa172cf2aec0c4f64677836c508ead53e4d5ee980d183'
     steps:
       - name: Validate dispatch and select CPU (read only)
         id: cpu
@@ -188,7 +188,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$GITHUB_SHA" = "$EXPECTED_HEAD"
           test "$(sha256sum research/nv1k_p16/verity_fixture_r6.py | cut -d ' ' -f1)" = "$REVIEWED_FIXTURE_SHA256"
-          test "$(sha256sum research/nv1k_p16/receipt_review.py | cut -d ' ' -f1)" = '4269ffa77bfe78ddc67e7161371301b44ca533ee24d04d324c3490ed7769613b'
+          test "$(sha256sum research/nv1k_p16/receipt_review.py | cut -d ' ' -f1)" = 'cf7fa70a2ff1e1d81e2ac09ae2d62fbcc6396281992ac182338eea6d25ab9641'
           test "$(sha256sum research/nv1k_p16/manual_storage.py | cut -d ' ' -f1)" = 'a47e22d21fef66316655c097909d4c3c2d606c6ded894867e3e40a764c4f5090'
           /usr/bin/sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C \
             /usr/bin/python3 -I -S -B research/nv1k_p16/manual_storage.py \
