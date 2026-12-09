@@ -52,9 +52,10 @@ def run_vm(mapper, assets, evidence, nonce):
             # A private connected FD, never a listening test or management endpoint.
             argv+=['-qtest',f'socket,fd={child.fileno()}','-qtest-log','/dev/null']
             stderr=stack.enter_context(open(evidence/'qemu.stderr','xb'))
-            proc=subprocess.Popen(argv,pass_fds=fds+(child.fileno(),),stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,stderr=stderr,start_new_session=True,preexec_fn=deny_kvm_run)
+            proc=None
             try:
+                proc=subprocess.Popen(argv,pass_fds=fds+(child.fileno(),),stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,stderr=stderr,start_new_session=True,preexec_fn=deny_kvm_run)
                 child.close()
                 chan=stack.enter_context(parent.makefile('rwb',buffering=0))
                 def response():
@@ -130,12 +131,16 @@ def run_vm(mapper, assets, evidence, nonce):
                     held_block_fds=before,seccomp_kvm_run_denied=True,exit_code=proc.returncode,elapsed=time.monotonic()-boot)
             finally:
                 signal.setitimer(signal.ITIMER_REAL,0)
-                if proc.poll() is None:
-                    proc.kill()
-                    try:proc.wait(timeout=10)
-                    except subprocess.TimeoutExpired:
-                        print('QUARANTINE: process exit unknown, retain all backing',flush=True)
-                        os._exit(73)
+                if proc is None:
+                    os.write(2,b'QUARANTINE: launch acknowledgement lost; retain backing\n')
+                    os._exit(73)
+                try:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait(timeout=10)
+                except BaseException:
+                    os.write(2,b'QUARANTINE: exit unknown; retain backing\n')
+                    os._exit(73)
                 proc.stdin.close();proc.stdout.close()
     finally:
         signal.setitimer(signal.ITIMER_REAL,0);signal.signal(signal.SIGALRM,old)
