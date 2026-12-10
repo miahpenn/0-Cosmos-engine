@@ -167,6 +167,50 @@ preserves the signs of all eight band changes. Holding the binary64 moment
 inputs fixed also preserves all eight signs. The shell evidence and both
 controls were independently reproduced from saved records.
 
+### Saved Hermite coefficient-swap ledger
+
+The [coefficient-swap reader](n8-n16-trace-readback/hermite_coefficient_swaps.py)
+isolates the squared lapse-curvature term \(\int (4y\alpha_{yy})^2\,r^2\,dr\)
+in the two outer bands. It uses the pinned tick-zero archives, with \(y=r^2\),
+and converts each saved binary64 Hermite coefficient to an exact rational.
+A stored slope is divided by its face scale to recover \(\alpha_y\).
+
+First restrict each saved N=8 cubic to the N=16 faces by evaluating its value
+and derivative at \(y=(i/16)^2\). This preserves every coarse cubic exactly.
+Starting from that restriction, substitute three groups of saved N=16
+coefficients. V sets inserted-face values to their saved value of one, E
+replaces slopes on shared faces, and O replaces slopes on inserted faces.
+Integrate the squared curvature polynomial against \(r^2\,dr\) in each
+matched band for all eight subsets. The simultaneous swaps recover the saved
+N=16 coefficients and band integrals exactly.
+
+| Swap group | Adjacent 3/4–7/8 | Outermost 7/8–1 |
+| --- | ---: | ---: |
+| V, inserted-face values | −0.293422 | +2.324101 |
+| E, shared-face slopes | +4.798100 | −13.282744 |
+| O, inserted-face slopes | +3.549498 | −1.810771 |
+| Total change | +8.054176 | −12.769414 |
+
+The table averages marginal changes over all six swap orders, in units of
+10⁻³⁶ of squared curvature norm. E raises the adjacent-band integral and
+lowers the outermost one in every order. The signs of V in the adjacent band
+and O in the outermost band can change with the swap order. These allocations
+describe the saved Hermite profiles. The archived records lack the assembled
+CMC operands needed to attribute the slope changes to an upstream operation.
+
+The [verified ledger](n8-n16-trace-readback/hermite-coefficient-swap-ledger.json)
+records the eight cases, the six orders, their exact averages and ranges, and
+the source bindings. Both N=16 stride archives reproduce the same band ledger.
+The independent check reproduced the exact restriction, all eight cases, and
+the six-order averages.
+
+Run from this directory with the retained archive paths.
+
+```sh
+python n8-n16-trace-readback/hermite_coefficient_swaps.py \
+  N8-Native-zero-step-evidence.zip I5-N16-stride-1-restart-replay.zip
+```
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The
