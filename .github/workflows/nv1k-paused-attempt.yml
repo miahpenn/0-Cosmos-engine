@@ -11,6 +11,9 @@ name: Nv1K paused preflight candidate
       combined:
         type: boolean
         default: false
+      guest_boot:
+        type: boolean
+        default: false
     outputs:
       cpu_receipt:
         value: ${{ jobs.candidate.outputs.cpu_receipt }}
@@ -31,6 +34,9 @@ jobs:
     env:
       LC_ALL: C
       EXPECTED_HEAD: ${{ inputs.expected_head }}
+      GUEST_BOOT: ${{ inputs.guest_boot }}
+      RUN_MODE: ${{ inputs.guest_boot && 'guest' || 'paused' }}
+      RECEIPT_KIND: ${{ inputs.guest_boot && 'GUEST_AND_CLEANUP_VERIFIED' || 'PAUSED_AND_CLEANUP_VERIFIED' }}
       ATTEMPT: ${{ inputs.attempt }}
       REVIEWED_FIXTURE_SHA256: 'fa92eedcc3de21342f5aa172cf2aec0c4f64677836c508ead53e4d5ee980d183'
     steps:
@@ -195,7 +201,7 @@ jobs:
         if: ${{ steps.setup.outputs.receipt != '' }}
         shell: bash
         run: bash research/nv1k_paused/assets.sh "$RUNNER_TEMP/paused-assets" "$GITHUB_WORKSPACE/research/nv1k_paused"
-      - name: Run the paused transport check and verify cleanup
+      - name: Run the selected trial and verify cleanup
         id: storage
         if: ${{ steps.setup.outputs.receipt != '' }}
         timeout-minutes: 8
@@ -204,7 +210,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C /usr/bin/python3 -I -S -B research/nv1k_paused/paused_fixture.py "$RUNNER_TEMP/paused-assets" "$EVIDENCE_DIR"
+          args=()
+          if [[ "$GUEST_BOOT" == true ]]; then
+            args+=(--authorized-guest-boot)
+          fi
+          sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C /usr/bin/python3 -I -S -B research/nv1k_paused/paused_fixture.py "$RUNNER_TEMP/paused-assets" "$EVIDENCE_DIR" "${args[@]}"
       - name: Record cleanup digest before upload
         id: freeze
         if: ${{ steps.storage.outcome == 'success' }}
@@ -213,8 +223,8 @@ jobs:
           EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
         run: |
           set -euo pipefail
-          test -s "$EVIDENCE_DIR/paused-cleanup.json"
-          cleanup_digest=$(/usr/bin/sha256sum "$EVIDENCE_DIR/paused-cleanup.json" | cut -d ' ' -f1)
+          test -s "$EVIDENCE_DIR/$RUN_MODE-cleanup.json"
+          cleanup_digest=$(/usr/bin/sha256sum "$EVIDENCE_DIR/$RUN_MODE-cleanup.json" | cut -d ' ' -f1)
           [[ "$cleanup_digest" =~ ^[0-9a-f]{64}$ ]]
           printf 'cleanup_sha256=%s\n' "$cleanup_digest" >> "$GITHUB_OUTPUT"
       - name: Retain attempt evidence
@@ -222,7 +232,7 @@ jobs:
         if: ${{ always() && steps.cpu.outputs.evidence_dir != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: paused-${{ github.run_id }}-${{ github.run_attempt }}-pick-${{ inputs.attempt }}
+          name: ${{ env.RUN_MODE }}-${{ github.run_id }}-${{ github.run_attempt }}-pick-${{ inputs.attempt }}
           path: ${{ steps.cpu.outputs.evidence_dir }}
           if-no-files-found: error
           retention-days: 14
@@ -240,6 +250,6 @@ jobs:
           [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
           [[ "$CLEANUP_DIGEST" =~ ^[0-9a-f]{64}$ ]]
           # Pilot acceptance requires manual readback of the downloaded ZIP and its cleanup/log digests.
-          receipt="$GITHUB_REPOSITORY:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:$ATTEMPT:candidate:PAUSED_AND_CLEANUP_VERIFIED:$ARTIFACT_ID:$ARTIFACT_DIGEST:$CLEANUP_DIGEST"
+          receipt="$GITHUB_REPOSITORY:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:$ATTEMPT:candidate:$RECEIPT_KIND:$ARTIFACT_ID:$ARTIFACT_DIGEST:$CLEANUP_DIGEST"
           printf '%s\n' "$receipt"
           printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
