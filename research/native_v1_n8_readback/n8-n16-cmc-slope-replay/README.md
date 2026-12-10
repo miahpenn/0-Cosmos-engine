@@ -41,6 +41,8 @@ with maximum interval half-width \(1.505\times10^{-34}\). At \(r=7/8\), the
 centered RHS lowers the N=8 slope and raises the N=16 slope for both
 gauges. At \(r=3/4\), the N=16 change switches sign between the original and
 first-refresh gauges.
+The [N=16 sign-flip analysis](n16-r3-4-sign-flip.md) traces this
+crossing to the signed contributions of the saved RHS rows.
 
 The physical wall derivative flux decreases in all four cases. The
 numerical multiplier decreases at N=8 and increases at N=16. These are results

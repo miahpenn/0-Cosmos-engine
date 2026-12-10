@@ -1,0 +1,397 @@
+{
+  "quantity": "centered minus legacy physical lapse slope alpha_y",
+  "shift_definition": "first-refresh gauge contribution minus original gauge contribution",
+  "bundle_sha256": "7e32404b2ebc4da872892219129d495ddd20eeaad3b2b065e241b759ea33391f",
+  "source_audit_ledger_sha256": "fc33bfd5f8a751070c44bc08d64c0d155eab24d1f415f7821a747b94d51ad7f1",
+  "payload_sha256": {
+    "legacy/original": "f14c2c1579c013fd565c9d9d081f06a4a7c24779dda1977dbfdcf78c59343958",
+    "legacy/held_first": "b7dc088f05bc95a7757c284b76ad9345e906f3560a81eabc85d87c26cd9b1a6c",
+    "centered/original": "6d6619b0bc19c509146d2aa227064007cb992d4c0f0e923f07992ad0c7be9c17",
+    "centered/held_first": "a35efd3db850ebcb419eaa73e2bf8f36f0200d6d833a53b1944a3cfe9fc2601e"
+  },
+  "matrix_sha256": "2447783c534745c8c36194c1a319869d45316bdba5cec67732559701514d1a38",
+  "matrix_byte_identical_across_arms_and_gauges": true,
+  "legacy_rhs_byte_identical_across_gauges": true,
+  "resolution": 16,
+  "radius": "3/4",
+  "slope_slot_zero_based": 25,
+  "slope_slot_scale": "23/256",
+  "totals": {
+    "original_gauge": 5.222912499019842e-20,
+    "first_refresh_gauge": -8.9160189209831e-21,
+    "shift": -6.114514391118152e-20
+  },
+  "row_groups": {
+    "value_rows": {
+      "original_gauge": 3.2499437967442155e-20,
+      "first_refresh_gauge": -3.0413423173920737e-20,
+      "shift": -6.291286114136289e-20
+    },
+    "slope_rows": {
+      "original_gauge": 1.9729687022756266e-20,
+      "first_refresh_gauge": 2.1497404252937636e-20,
+      "shift": 1.7677172301813683e-21
+    },
+    "border_row": {
+      "original_gauge": 0.0,
+      "first_refresh_gauge": 0.0,
+      "shift": 0.0
+    }
+  },
+  "totals_omitting_one_shift_by_zero_based_row": {
+    "22": 2.8668664104128713e-21,
+    "20": 1.5587596387791257e-21
+  },
+  "rows": [
+    {
+      "row_zero_based": 0,
+      "radius": "0",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 2.567795291914435e-24,
+        "first_refresh_gauge": -1.0909651127893927e-23,
+        "shift": -1.3477446419808364e-23
+      }
+    },
+    {
+      "row_zero_based": 1,
+      "radius": "0",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -9.571365075875512e-29,
+        "first_refresh_gauge": -1.0941515311864713e-28,
+        "shift": -1.3701502359892005e-29
+      }
+    },
+    {
+      "row_zero_based": 2,
+      "radius": "1/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 2.8576002786303455e-22,
+        "first_refresh_gauge": 1.5557720333426313e-22,
+        "shift": -1.3018282452877144e-22
+      }
+    },
+    {
+      "row_zero_based": 3,
+      "radius": "1/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": 7.187872330807554e-28,
+        "first_refresh_gauge": 4.364960602124811e-28,
+        "shift": -2.822911728682743e-28
+      }
+    },
+    {
+      "row_zero_based": 4,
+      "radius": "1/8",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": -5.511854612412565e-21,
+        "first_refresh_gauge": -5.961017913567574e-21,
+        "shift": -4.491633011550085e-22
+      }
+    },
+    {
+      "row_zero_based": 5,
+      "radius": "1/8",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -8.155470873376267e-27,
+        "first_refresh_gauge": -9.187659577152907e-27,
+        "shift": -1.0321887037766395e-27
+      }
+    },
+    {
+      "row_zero_based": 6,
+      "radius": "3/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 3.190209801600514e-22,
+        "first_refresh_gauge": -6.6093879826232775e-22,
+        "shift": -9.799597784223791e-22
+      }
+    },
+    {
+      "row_zero_based": 7,
+      "radius": "3/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -1.4644477987219304e-26,
+        "first_refresh_gauge": -1.6828973678085902e-26,
+        "shift": -2.1844956908665983e-27
+      }
+    },
+    {
+      "row_zero_based": 8,
+      "radius": "1/4",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 2.8344076433488624e-21,
+        "first_refresh_gauge": 1.1113786339034465e-21,
+        "shift": -1.723029009445416e-21
+      }
+    },
+    {
+      "row_zero_based": 9,
+      "radius": "1/4",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -3.1424162933591252e-28,
+        "first_refresh_gauge": -3.507872199904461e-27,
+        "shift": -3.1936305705685487e-27
+      }
+    },
+    {
+      "row_zero_based": 10,
+      "radius": "5/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 2.3256564699745816e-21,
+        "first_refresh_gauge": -3.527946915803985e-22,
+        "shift": -2.67845116155498e-21
+      }
+    },
+    {
+      "row_zero_based": 11,
+      "radius": "5/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": 2.887346214704322e-27,
+        "first_refresh_gauge": 1.9953006144988145e-27,
+        "shift": -8.920456002055075e-28
+      }
+    },
+    {
+      "row_zero_based": 12,
+      "radius": "3/8",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": -8.566059178222124e-21,
+        "first_refresh_gauge": -1.2412301945510515e-20,
+        "shift": -3.846242767288391e-21
+      }
+    },
+    {
+      "row_zero_based": 13,
+      "radius": "3/8",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -2.1801885373936e-25,
+        "first_refresh_gauge": -1.9488932169037983e-25,
+        "shift": 2.312953204898015e-26
+      }
+    },
+    {
+      "row_zero_based": 14,
+      "radius": "7/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": -5.3953677990637925e-20,
+        "first_refresh_gauge": -5.917979802719317e-20,
+        "shift": -5.226120036555241e-21
+      }
+    },
+    {
+      "row_zero_based": 15,
+      "radius": "7/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -3.865680344340034e-25,
+        "first_refresh_gauge": -2.1063982561379397e-25,
+        "shift": 1.7592820882020944e-25
+      }
+    },
+    {
+      "row_zero_based": 16,
+      "radius": "1/2",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": -1.9204743925261065e-20,
+        "first_refresh_gauge": -2.602050990606699e-20,
+        "shift": -6.815765980805927e-21
+      }
+    },
+    {
+      "row_zero_based": 17,
+      "radius": "1/2",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": 6.278226014122965e-24,
+        "first_refresh_gauge": 7.358582284476553e-24,
+        "shift": 1.0803562703535877e-24
+      }
+    },
+    {
+      "row_zero_based": 18,
+      "radius": "9/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 5.814596724257697e-20,
+        "first_refresh_gauge": 4.9546492353123017e-20,
+        "shift": -8.599474889453948e-21
+      }
+    },
+    {
+      "row_zero_based": 19,
+      "radius": "9/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": 1.0822226210310687e-22,
+        "first_refresh_gauge": 1.1458357448309489e-22,
+        "shift": 6.361312379988019e-24
+      }
+    },
+    {
+      "row_zero_based": 20,
+      "radius": "5/8",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 9.90513819030212e-21,
+        "first_refresh_gauge": -5.696403694601052e-22,
+        "shift": -1.0474778559762227e-20
+      }
+    },
+    {
+      "row_zero_based": 21,
+      "radius": "5/8",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -8.366318825452196e-23,
+        "first_refresh_gauge": -4.654287726873621e-23,
+        "shift": 3.712031098578576e-23
+      }
+    },
+    {
+      "row_zero_based": 22,
+      "radius": "11/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": -9.549480807762711e-21,
+        "first_refresh_gauge": -2.1332366139158683e-20,
+        "shift": -1.1782885331395972e-20
+      }
+    },
+    {
+      "row_zero_based": 23,
+      "radius": "11/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": 4.3147548932962365e-21,
+        "first_refresh_gauge": 4.530973243888663e-21,
+        "shift": 2.162183505924267e-22
+      }
+    },
+    {
+      "row_zero_based": 24,
+      "radius": "3/4",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 4.770860230942709e-20,
+        "first_refresh_gauge": 3.938114913020991e-20,
+        "shift": -8.327453179217174e-21
+      }
+    },
+    {
+      "row_zero_based": 25,
+      "radius": "3/4",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": 1.234742080848111e-20,
+        "first_refresh_gauge": 1.3606526652144365e-20,
+        "shift": 1.2591058436632534e-21
+      }
+    },
+    {
+      "row_zero_based": 26,
+      "radius": "13/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 7.125315994498175e-21,
+        "first_refresh_gauge": 5.589244486516769e-21,
+        "shift": -1.5360715079814058e-21
+      }
+    },
+    {
+      "row_zero_based": 27,
+      "radius": "13/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": 3.4751256603628505e-21,
+        "first_refresh_gauge": 3.691365465631067e-21,
+        "shift": 2.162398052682161e-22
+      }
+    },
+    {
+      "row_zero_based": 28,
+      "radius": "7/8",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 7.33720049571514e-22,
+        "first_refresh_gauge": 4.533479945563651e-22,
+        "shift": -2.8037205501514887e-22
+      }
+    },
+    {
+      "row_zero_based": 29,
+      "radius": "7/8",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -2.464363498119233e-22,
+        "first_refresh_gauge": -2.0929223928277423e-22,
+        "shift": 3.714411052914907e-23
+      }
+    },
+    {
+      "row_zero_based": 30,
+      "radius": "15/16",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": -1.0090222127575778e-22,
+        "first_refresh_gauge": -1.5033553363685266e-22,
+        "shift": -4.943331236109488e-23
+      }
+    },
+    {
+      "row_zero_based": 31,
+      "radius": "15/16",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -4.6383190250455435e-23,
+        "first_refresh_gauge": -3.9825073944380043e-23,
+        "shift": 6.55811630607539e-24
+      }
+    },
+    {
+      "row_zero_based": 32,
+      "radius": "1",
+      "test": "value",
+      "slope_contributions": {
+        "original_gauge": 0.0,
+        "first_refresh_gauge": 0.0,
+        "shift": 0.0
+      }
+    },
+    {
+      "row_zero_based": 33,
+      "radius": "1",
+      "test": "slope",
+      "slope_contributions": {
+        "original_gauge": -1.4500790852539428e-22,
+        "first_refresh_gauge": -1.573103437269025e-22,
+        "shift": -1.2302435201508199e-23
+      }
+    },
+    {
+      "row_zero_based": 34,
+      "radius": null,
+      "test": "border",
+      "slope_contributions": {
+        "original_gauge": 0.0,
+        "first_refresh_gauge": 0.0,
+        "shift": 0.0
+      }
+    }
+  ]
+}
