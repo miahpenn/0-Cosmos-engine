@@ -1,0 +1,183 @@
+{
+  "classification": "offline reconstructions of the homogeneous Native initial slice in coordinate time",
+  "historical_strong_trace_norm_retained": false,
+  "strong_trace_norm_definition": "unnormalized geometry-quadrature norm of projected Kdot minus local Kdot",
+  "N16_tick_zero_records_byte_identical_across_strides": true,
+  "reader_sha256": "1ca4524f854f2fc92114913f832bf8d902113e973484daa937ff44314c16a691",
+  "profiles": {
+    "SkylakeX": {
+      "reconstructions": {
+        "N8-Native-zero-step-evidence.zip": {
+          "archive_sha256": "ff61382d94e75b53678b7a88db0366bd0d6746f15fc7d12e74c02de4f6dfc7cf",
+          "stage_member": "live-retry/guarded/initial.json",
+          "stage_record_sha256": "dd816eef77b99987287d0aa0063c941fc7b09fb42c45b655ab26ed4e8e3e256a",
+          "resolution": 8,
+          "stride": 1,
+          "historical_source_base": "86615700e88e63fa5d8e3857759b4b42d82b0a03",
+          "historical_source_tree": null,
+          "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+          "readback": "offline reconstruction, coordinate time",
+          "reconstruction_runtime": {
+            "python": "3.12.16",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "environment": {
+              "OPENBLAS_CORETYPE": "SkylakeX",
+              "OPENBLAS_NUM_THREADS": "1",
+              "OMP_NUM_THREADS": "1"
+            }
+          },
+          "projected_Kdot": 0.008000184008845397,
+          "local_Kdot_at_r0": 0.008000184008845421,
+          "projected_minus_local_at_r0": -2.42861286636753e-17,
+          "negative_lapse_laplacian_at_r0": 2.5279836048844598e-17,
+          "strong_trace_norm": 8.410755571134602e-18,
+          "strong_geometry_nodes": 576
+        },
+        "I5-N16-stride-1-restart-replay.zip": {
+          "archive_sha256": "fee46773ecf744e00f051219f8013bcb0fe94ce48f5b2f7a4ad7f0c0a6dfc2b5",
+          "stage_member": "fresh/segment/step-00-to-01/start/start.json",
+          "stage_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+          "resolution": 16,
+          "stride": 1,
+          "historical_source_base": "b79f7c414174f40a2d187bb29ce11e9220de41fb",
+          "historical_source_tree": "b1c46b17fad839397c38feec3c627935dad96274",
+          "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+          "readback": "offline reconstruction, coordinate time",
+          "reconstruction_runtime": {
+            "python": "3.12.16",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "environment": {
+              "OPENBLAS_CORETYPE": "SkylakeX",
+              "OPENBLAS_NUM_THREADS": "1",
+              "OMP_NUM_THREADS": "1"
+            }
+          },
+          "projected_Kdot": 0.008000184008845397,
+          "local_Kdot_at_r0": 0.008000184008845421,
+          "projected_minus_local_at_r0": -2.42861286636753e-17,
+          "negative_lapse_laplacian_at_r0": 2.5278468681135912e-17,
+          "strong_trace_norm": 4.557567349087621e-18,
+          "strong_geometry_nodes": 1152
+        },
+        "I5-N16-stride-2-restart-replay.zip": {
+          "archive_sha256": "c96135138b6bfb6aef9495732c8495932acf10613a09ab27a6025973ea8cc313",
+          "stage_member": "fresh/segment/step-00-to-02/start/start.json",
+          "stage_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+          "resolution": 16,
+          "stride": 2,
+          "historical_source_base": "b79f7c414174f40a2d187bb29ce11e9220de41fb",
+          "historical_source_tree": "b1c46b17fad839397c38feec3c627935dad96274",
+          "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+          "readback": "offline reconstruction, coordinate time",
+          "reconstruction_runtime": {
+            "python": "3.12.16",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "environment": {
+              "OPENBLAS_CORETYPE": "SkylakeX",
+              "OPENBLAS_NUM_THREADS": "1",
+              "OMP_NUM_THREADS": "1"
+            }
+          },
+          "projected_Kdot": 0.008000184008845397,
+          "local_Kdot_at_r0": 0.008000184008845421,
+          "projected_minus_local_at_r0": -2.42861286636753e-17,
+          "negative_lapse_laplacian_at_r0": 2.5278468681135912e-17,
+          "strong_trace_norm": 4.557567349087621e-18,
+          "strong_geometry_nodes": 1152
+        }
+      },
+      "N16_over_N8_strong_trace_norm": 0.5418737128361001,
+      "N16_minus_N8_local_Kdot_at_r0": 0.0
+    },
+    "Haswell": {
+      "reconstructions": {
+        "N8-Native-zero-step-evidence.zip": {
+          "archive_sha256": "ff61382d94e75b53678b7a88db0366bd0d6746f15fc7d12e74c02de4f6dfc7cf",
+          "stage_member": "live-retry/guarded/initial.json",
+          "stage_record_sha256": "dd816eef77b99987287d0aa0063c941fc7b09fb42c45b655ab26ed4e8e3e256a",
+          "resolution": 8,
+          "stride": 1,
+          "historical_source_base": "86615700e88e63fa5d8e3857759b4b42d82b0a03",
+          "historical_source_tree": null,
+          "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+          "readback": "offline reconstruction, coordinate time",
+          "reconstruction_runtime": {
+            "python": "3.12.16",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "environment": {
+              "OPENBLAS_CORETYPE": "Haswell",
+              "OPENBLAS_NUM_THREADS": "1",
+              "OMP_NUM_THREADS": "1"
+            }
+          },
+          "projected_Kdot": 0.008000184008845397,
+          "local_Kdot_at_r0": 0.008000184008845423,
+          "projected_minus_local_at_r0": -2.6020852139652106e-17,
+          "negative_lapse_laplacian_at_r0": 2.5279836048844598e-17,
+          "strong_trace_norm": 3.7893391101163586e-18,
+          "strong_geometry_nodes": 576
+        },
+        "I5-N16-stride-1-restart-replay.zip": {
+          "archive_sha256": "fee46773ecf744e00f051219f8013bcb0fe94ce48f5b2f7a4ad7f0c0a6dfc2b5",
+          "stage_member": "fresh/segment/step-00-to-01/start/start.json",
+          "stage_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+          "resolution": 16,
+          "stride": 1,
+          "historical_source_base": "b79f7c414174f40a2d187bb29ce11e9220de41fb",
+          "historical_source_tree": "b1c46b17fad839397c38feec3c627935dad96274",
+          "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+          "readback": "offline reconstruction, coordinate time",
+          "reconstruction_runtime": {
+            "python": "3.12.16",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "environment": {
+              "OPENBLAS_CORETYPE": "Haswell",
+              "OPENBLAS_NUM_THREADS": "1",
+              "OMP_NUM_THREADS": "1"
+            }
+          },
+          "projected_Kdot": 0.008000184008845397,
+          "local_Kdot_at_r0": 0.008000184008845423,
+          "projected_minus_local_at_r0": -2.6020852139652106e-17,
+          "negative_lapse_laplacian_at_r0": 2.5278468681135912e-17,
+          "strong_trace_norm": 4.666526226261338e-18,
+          "strong_geometry_nodes": 1152
+        },
+        "I5-N16-stride-2-restart-replay.zip": {
+          "archive_sha256": "c96135138b6bfb6aef9495732c8495932acf10613a09ab27a6025973ea8cc313",
+          "stage_member": "fresh/segment/step-00-to-02/start/start.json",
+          "stage_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+          "resolution": 16,
+          "stride": 2,
+          "historical_source_base": "b79f7c414174f40a2d187bb29ce11e9220de41fb",
+          "historical_source_tree": "b1c46b17fad839397c38feec3c627935dad96274",
+          "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+          "readback": "offline reconstruction, coordinate time",
+          "reconstruction_runtime": {
+            "python": "3.12.16",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "environment": {
+              "OPENBLAS_CORETYPE": "Haswell",
+              "OPENBLAS_NUM_THREADS": "1",
+              "OMP_NUM_THREADS": "1"
+            }
+          },
+          "projected_Kdot": 0.008000184008845397,
+          "local_Kdot_at_r0": 0.008000184008845423,
+          "projected_minus_local_at_r0": -2.6020852139652106e-17,
+          "negative_lapse_laplacian_at_r0": 2.5278468681135912e-17,
+          "strong_trace_norm": 4.666526226261338e-18,
+          "strong_geometry_nodes": 1152
+        }
+      },
+      "N16_over_N8_strong_trace_norm": 1.2314881541752656,
+      "N16_minus_N8_local_Kdot_at_r0": 0.0
+    }
+  }
+}

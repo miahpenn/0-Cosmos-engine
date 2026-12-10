@@ -71,6 +71,24 @@ OPENBLAS_CORETYPE=SkylakeX OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
 
 For the Haswell reconstruction, set `OPENBLAS_CORETYPE=Haswell`. The reader uses saved data and standalone arithmetic.
 
+### N=8 and N=16 comparison from saved records
+
+The [updated reader](n8-n16-trace-readback/native_trace_readback.py) also accepts both retained N=16 I5 restart archives. It reads only the tick-zero `start` in each archive. The two N=16 records are byte-identical across strides 1 and 2. Their guarded bindings match the record digest, and the Native source pins and homogeneous reference agree with the N=8 record. The [I5 replay notes](../../docs/native-v1-I5-research-runner.md) list the N=16 archive digests.
+
+| OpenBLAS core | Local K̇ at r = 0, both resolutions | Projected minus local K̇ at r = 0, both resolutions | N=8 strong trace norm | N=16 strong trace norm |
+| --- | ---: | ---: | ---: | ---: |
+| SkylakeX | +0.008000184008845421 | −2.42861286636753e−17 | 8.410755571134602e−18 | 4.557567349087621e−18 |
+| Haswell | +0.008000184008845423 | −2.6020852139652106e−17 | 3.7893391101163586e−18 | 4.666526226261338e−18 |
+
+Both profiles are offline reconstructions in coordinate time. The unnormalized strong trace norm uses 576 geometry nodes at N=8 and 1,152 at N=16. The signed centre rate and residual agree within each profile across resolutions. The norm drops on SkylakeX and rises on Haswell. These roundoff-scale reconstructions establish no profile-independent convergence trend.
+
+The [comparison JSON](n8-n16-trace-readback/native_trace_N8_N16_reconstructions.json) records all six readbacks with their archive and stage-record digests, runtime settings, and the updated reader hash. To reproduce either profile on supported hardware, use the NumPy and SciPy versions above and select the core type explicitly.
+
+```sh
+OPENBLAS_CORETYPE=SkylakeX OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python n8-n16-trace-readback/native_trace_readback.py I5-N16-stride-1-restart-replay.zip
+```
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The
