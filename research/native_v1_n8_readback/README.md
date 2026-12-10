@@ -269,6 +269,9 @@ solve unresolved as upstream causes of the shared-face slopes.
 The [centered RHS review](n8-centered-cmc/README.md) records the exact
 candidate source identity, independently verified manufactured N=8
 zero-step result, and offline comparison with the historical load.
+The [manufactured N=16 result and paired load comparison](n16-centered-cmc/README.md)
+extend the independently verified zero-step readback to N=16 and compare
+the centered and historical load formulas on both saved systems.
 The archived diagnostics above use the historical CMC pin.
 
 ## Repository integration

@@ -1,0 +1,73 @@
+{
+  "review_commit": "b32dfa0ff9788898d309e192be869cd1fcac3bc5",
+  "review_cmc_blob": "fddff4445a5d6d590f44ea343f179b82228a221d",
+  "historical_review_base": "1d515dd6ff961b1feef84a0637982056f3199e70",
+  "gate_archive_sha256": "e4eac61540186d18533228fa85502e1e38d2bf64cd04fdf4650bb1254cf63dcf",
+  "source_preflight_archive_sha256": "1f9628622710009b68f211ae954ebc5f5f742c897d55f5d0269973a8edca46c8",
+  "frozen_source_archive_sha256": "dfa36da69b39b997920cf1e8eaad1385bcccfad727c43b34f7ad3a34ededad4b",
+  "patch_sha256": "51059e65bce22e1a94188dc8a8fbe73a89dd0ece296e0b795e9dcb2d95709b07",
+  "source_selection_sha256": "a9b9054c08b1229eb98d02855b6d79ff1c0e5bc89f916a6e5f1be00bc8b37a8f",
+  "source_sha256": {
+    "engine/native_v1/A8_certificate.json": "a3a967b162af5a8ca72b8abd817e4240ef955fd94caf5ea657373cda30ff5de8",
+    "engine/native_v1/__init__.py": "3b36cc2f7d71c379f7127f645b48b87314a32958210970f6006c7dee7b63c6ff",
+    "engine/native_v1/assembly.py": "60a1d7026296b22edfc611b86d9d46c2c07e8b1be237b44c65848e5515413a18",
+    "engine/native_v1/basis.json": "eda15db0a55b6f1768228ab00f00b5ccd4c0dc98f1f44b78ff76834ee224c961",
+    "engine/native_v1/candidate.py": "ea81ec297c1f021d3f8ae5a7d8e358a94eb85f7802ada460abdcabe68fadca6b",
+    "engine/native_v1/common.py": "fb173a292a2d202f33152926eddec1cce256c10835cf0631e05536e21e7978d3",
+    "engine/native_v1/composed.py": "a1c96b9cd9e224243f1a06356a304f099d6e51e14ffe27c9ab79706b2ff7179a",
+    "engine/native_v1/geometry_core.py": "2c9b99bbc575a23927e3a65ae161577ad0ed105f9a4a2da62475dcfedb3523c7",
+    "engine/native_v1/guards.py": "4265ea3fb3f23f42b981acd23e6e85eb2731d4e06827cafe3f6b7d9f6d715d43",
+    "engine/native_v1/matter_source.py": "d27e482050303dd4ca837cbdb85d9bc7323bfcc37269f10b3d3280cc35edd9b1",
+    "engine/native_v1/moments.json": "c143b2010d76c2e8552fa0834aef52df97d37f6195c9b35f0da75abf06c0f6eb",
+    "engine/native_v1/moments.py": "cdf1756fe5a52097f7328adba535db65bdd8611fc2e5991fa884180278538612",
+    "engine/native_v1/native_cmc.py": "536c69debea2c2a4be137ab5c76024476e9c395cf89f9c0241f1052b26023fdf",
+    "engine/native_v1/rate.py": "1c414deea0bde8696e8267051b38089c7671d200306d6474a1c753d1f69441c9",
+    "engine/native_v1/scalar.py": "2cde5e2877316c76f2d279a92ca8f77e563abd40c9d2b77f45a65d33b8321c9b",
+    "engine/native_v1/shared.py": "4ce86988e93e571737e3d51d730a0a3966a92eaafa95342a5ba103570b3599d6",
+    "engine/native_v1/transport.py": "58a6bcffa64f368cc69068ba6802f29fe0e389d555e92ed7891a29fa62fa0705",
+    "engine/native_v1/witness.py": "4aeff29fc9160020e22b55e8d2ee8c52b90870aeaa7d0d537de3e514d29a3224",
+    "engine/native_v1_contract.py": "8b38a442f71b950756a97456e75ca6c02988c16840cb602f731a4564084ddade"
+  },
+  "fixture_sha256": "e8182560dbe75c85d06b33c713e0676c9d45eb4265fd3ff4478471e2a2a0b889",
+  "scorer_sha256": "c869c2549a7b86d6511306cd63f3b9f55cd7cad47e749d85b5b3fdf5f1fb510a",
+  "launch_script_sha256": "6557fd649b048282560fd50d42a07ba40b1a6c5580aecf30d04f75ba770d0440",
+  "case": {
+    "n": 16,
+    "R": 1,
+    "order_per_half_cell": 36,
+    "epsilon": "1/32",
+    "incoming_flux_hex": "0x1.8d5e15f4ef6bfp-14"
+  },
+  "classification": "manufactured Native N=16 zero-step result",
+  "launch_review_archive_sha256": "9b1acfd91061b4616f816b54a37ebf3b9881f43ad70f8b207dd5c4c344be3747",
+  "saved_result_archive_sha256": "3c1e8ce389a17c5ad386a626600e77d13664472e10d20aca18ae85260befab62",
+  "saved_comparison_archive_sha256": "f212864dfd6a9fcb3c98f0f7d0b566526140b584793125a8fac6c9c9eb7349b3",
+  "runtime": {
+    "python": "3.12.16",
+    "python_executable_sha256": "23bc148d2b48964b621c5561ff2b81c1d9c7b717967a7491efbf12f4304882b5",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "isolated": true,
+    "bytecode_disabled": true,
+    "openblas": {
+      "numpy": {
+        "version": "0.3.30",
+        "architecture": "SkylakeX",
+        "num_threads": 1,
+        "sha256": "ee2039cf13a45e1e89f04d0cea9585657d93ffaa425594e1935161013fdf4e12"
+      },
+      "scipy": {
+        "version": "0.3.30",
+        "architecture": "SkylakeX",
+        "num_threads": 1,
+        "sha256": "8fb864c29cac4b25f6e2c139491ea96f2724dde42d51394f84e9c4a622e34790"
+      }
+    }
+  },
+  "calls": {
+    "elliptic_system": 1,
+    "scaled_solve": 1,
+    "evidence_sha256": "1ee16374472a2acc22f45e329e458bc6bdfcf87c673645857d817c8aee121a9d",
+    "time_steps": 0
+  }
+}
