@@ -49,6 +49,28 @@ discrepancy is concentrated in the L2 lapse Laplacian term at about
 `+9.0002e-14`. The exact first-cell volume map needed for the Native centre
 and domain Hamiltonian readouts is absent from the retained capture.
 
+## Native centre trace readback
+
+The [offline reader](n8-trace-readback/native_n8_trace_readback.py) checks the archive digest and the valid Native retry's guarded record. It uses the saved state, projected trace rate and solved Hermite lapse to reconstruct the signed local trace rate at the origin and the unnormalized CMC strong trace norm on the 576-node geometry quadrature. All rates use the stage's coordinate time.
+
+| Diagnostic | SkylakeX reconstruction | Haswell reconstruction |
+| --- | ---: | ---: |
+| Local K̇ at r = 0 | +0.008000184008845421 | +0.008000184008845423 |
+| Projected minus local K̇ at r = 0 | −2.42861286636753e−17 | −2.6020852139652106e−17 |
+| Negative lapse Laplacian at r = 0 | +2.5279836048844598e−17 | +2.5279836048844598e−17 |
+| Strong trace norm | 8.410755571134602e−18 | 3.7893391101163586e−18 |
+
+Both columns are offline reconstructions. The historical record contains the projected rate and signed CMC integral. It lacks the strong-grid operand bytes and the strong trace norm. The norm is sensitive to floating-point reconstruction at this scale. Finch independently matched the archive, solved-lapse vector, signed origin terms, and SkylakeX reconstruction.
+
+The [recorded JSON](n8-trace-readback/trace-reconstructions.json) includes both results, the source and archive identities, and the reconstruction environment. To reproduce on hardware supporting the selected OpenBLAS core, use NumPy 2.3.5 and SciPy 1.17.0 with one thread. Run once for each supported core and pass the path to the retained Native ZIP.
+
+```sh
+OPENBLAS_CORETYPE=SkylakeX OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python n8-trace-readback/native_n8_trace_readback.py N8-Native-zero-step-evidence.zip
+```
+
+For the Haswell reconstruction, set `OPENBLAS_CORETYPE=Haswell`. The reader uses saved data and standalone arithmetic.
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The
