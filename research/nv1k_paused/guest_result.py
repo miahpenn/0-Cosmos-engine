@@ -20,3 +20,22 @@ def verify_guest_result(serial, nonce, shutdowns, exit_code):
     if data.get('guest') is not True or data.get('reason') != 'guest-shutdown':
         raise ValueError('shutdown did not originate in the guest')
     return expected.decode('ascii')
+
+
+class GuestEvents:
+    """Track QMP events across the resume reply and shutdown drain."""
+
+    def __init__(self):
+        self.released = False
+        self.events = []
+        self.shutdowns = []
+
+    def observe(self, event):
+        name = event['event']
+        if name in ('RESUME', 'SHUTDOWN') and not self.released:
+            raise ValueError('guest lifecycle event before release')
+        if name == 'RESUME' and 'RESUME' in self.events:
+            raise ValueError('duplicate guest resume')
+        self.events.append(name)
+        if name == 'SHUTDOWN':
+            self.shutdowns.append(event)
