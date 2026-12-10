@@ -89,6 +89,50 @@ OPENBLAS_CORETYPE=SkylakeX OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   python n8-n16-trace-readback/native_trace_readback.py I5-N16-stride-1-restart-replay.zip
 ```
 
+### High-precision reference for the saved N=8 and N=16 slices
+
+The [reference reader](n8-n16-trace-readback/high_precision_trace_reference.py)
+uses the saved raw moments, solved Hermite lapse and projected K̇ at tick zero.
+It treats the stored binary64 inputs and the reader's binary64 source
+constants as exact. The exact-integral reference computes the
+\(r^2\,dr\)-weighted radial moments as rational polynomial integrals. It solves
+the \(4\times4\) face systems at high precision and applies the same Hermite
+interpolation and fourth-degree bubble correction to recover the shell
+moments. The sensitivity control instead holds the reader's common binary64
+moment matrices, normalized raw moments and shell means fixed, then performs
+the remaining arithmetic at high precision.
+
+Both references hold the same binary64 geometry nodes \(y\) and original
+weights \(w_h\) as the two BLAS reconstructions. They form \(2w_h/y\) at high
+precision and compute the unnormalized coordinate-time norm of
+\(\tau=K̇_\mathrm{projected}-K̇_\mathrm{local}\). The local rate uses the saved
+lapse and the reconstructed rest-frame sources. The reader checks that 65-
+and 100-digit working precision yield the same 25-digit outputs. An independent
+check used exact rational face elimination and checked that every corrected
+polynomial reproduced its target moment.
+
+| Offline reference | N=8 strong trace norm | N=16 strong trace norm | Change |
+| --- | ---: | ---: | ---: |
+| Exact radial integrals | 4.9097723270e−18 | 4.5877647710e−18 | −6.56% |
+| Fixed binary64 moment inputs | 4.9532476078e−18 | 4.5875642620e−18 | −7.38% |
+
+With exact radial integrals, projected minus local K̇ at the origin is
+−2.4525123456e−17 at N=8 and −2.4523756088e−17 at N=16. The
+[reference JSON](n8-n16-trace-readback/high-precision-trace-reference.json)
+records both signed origin values, grid and archive digests, and precision
+settings. The references characterize these archived inputs. The historical
+stage did not retain a norm, and the two roundoff-scale slices establish no
+convergence rate.
+
+Run from this directory with the retained archives on the command line.
+The reference uses mpmath 1.3.0 in addition to the NumPy and SciPy versions above.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
+  python n8-n16-trace-readback/high_precision_trace_reference.py \
+  N8-Native-zero-step-evidence.zip I5-N16-stride-1-restart-replay.zip
+```
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The

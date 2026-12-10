@@ -1,0 +1,65 @@
+{
+  "classification": "high-precision offline references from saved records in coordinate time",
+  "precision_digits_checked": [
+    65,
+    100
+  ],
+  "output_significant_digits": 25,
+  "historical_strong_trace_norm_retained": false,
+  "runtime": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "mpmath": "1.3.0"
+  },
+  "N8": {
+    "archive_sha256": "ff61382d94e75b53678b7a88db0366bd0d6746f15fc7d12e74c02de4f6dfc7cf",
+    "stage_member": "live-retry/guarded/initial.json",
+    "stage_record_sha256": "dd816eef77b99987287d0aa0063c941fc7b09fb42c45b655ab26ed4e8e3e256a",
+    "resolution": 8,
+    "stride": 1,
+    "historical_source_base": "86615700e88e63fa5d8e3857759b4b42d82b0a03",
+    "historical_source_tree": null,
+    "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+    "strong_geometry_nodes": 576,
+    "geometry_y_sha256": "91ff710bcac23639b066d3e1acebe757bc1506b821434d31abd580109e4678db",
+    "geometry_wh_sha256": "0dabd165505cd55927811b1c6f9325edc53ffc00868614a4cca621d8f571801e",
+    "reference": {
+      "exact_radial_integrals": {
+        "strong_trace_norm": "4.909772326997635557057948e-18",
+        "local_Kdot_at_r0": "0.008000184008845421624064732",
+        "projected_minus_local_at_r0": "-2.45251234557773762121249e-17"
+      },
+      "fixed_binary64_moments": {
+        "strong_trace_norm": "4.953247607752554374005819e-18",
+        "local_Kdot_at_r0": "0.008000184008845419943785684",
+        "projected_minus_local_at_r0": "-2.284484440731698365443161e-17"
+      }
+    }
+  },
+  "N16": {
+    "archive_sha256": "fee46773ecf744e00f051219f8013bcb0fe94ce48f5b2f7a4ad7f0c0a6dfc2b5",
+    "stage_member": "fresh/segment/step-00-to-01/start/start.json",
+    "stage_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+    "resolution": 16,
+    "stride": 1,
+    "historical_source_base": "b79f7c414174f40a2d187bb29ce11e9220de41fb",
+    "historical_source_tree": "b1c46b17fad839397c38feec3c627935dad96274",
+    "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c",
+    "strong_geometry_nodes": 1152,
+    "geometry_y_sha256": "bad75f24c95ed1935c30d779e9d383eccd6793ca68fbe76848bb041478562b33",
+    "geometry_wh_sha256": "86643670f165f91998e10239db6a44107ac2698a99dacd457c893dc7b9e4b43f",
+    "reference": {
+      "exact_radial_integrals": {
+        "strong_trace_norm": "4.587764771009220665363233e-18",
+        "local_Kdot_at_r0": "0.008000184008845421622697365",
+        "projected_minus_local_at_r0": "-2.452375608806869026665521e-17"
+      },
+      "fixed_binary64_moments": {
+        "strong_trace_norm": "4.587564262033391202657619e-18",
+        "local_Kdot_at_r0": "0.008000184008845419942418316",
+        "projected_minus_local_at_r0": "-2.284347703960829770896192e-17"
+      }
+    }
+  }
+}
