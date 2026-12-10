@@ -40,8 +40,9 @@ reference proper-time clock at \(r=1/16\). The comparison accounts for the
 Native shell mean and production cell-centre sample separately.
 
 The instantaneous ledger certifies the six Native scalar rates and reports
-the production field-rate bounds. The production momentum-like scalar rates
-`PS`, `PD`, and `Π̇` still need full bounds. The production centre's K-rate
+the production field-rate bounds. The [production scalar momentum follow-up](n8-production-momenta/)
+encloses all saved `PS`, `PD`, and `Π̇` rates under the documented numerical
+conditions. The production centre's K-rate
 discrepancy is concentrated in the L2 lapse Laplacian term at about
 `+9.0002e-14`. The exact first-cell volume map needed for the Native centre
 and domain Hamiltonian readouts is absent from the retained capture.
