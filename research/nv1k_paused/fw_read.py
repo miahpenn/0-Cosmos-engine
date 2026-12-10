@@ -7,6 +7,7 @@ def loader_entries(channel, kernel_length, initrd_length, cmdline_length):
     desc, buf = 0x2000000, 0x2100000
     def request(s):
         channel.write(s.encode('ascii')+b'\n')
+        channel.flush()
         line = channel.readline(500000)
         if not line.endswith(b'\n') or not (line == b'OK\n' or line.startswith(b'OK ')):
             raise ValueError('incomplete firmware readback')
