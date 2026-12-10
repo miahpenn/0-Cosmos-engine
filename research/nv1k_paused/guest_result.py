@@ -30,10 +30,13 @@ class GuestEvents:
         self.events = []
         self.shutdowns = []
 
-    def observe(self, event):
+    def observe(self, event, *, paused_quit=False):
         name = event['event']
         if name in ('RESUME', 'SHUTDOWN') and not self.released:
-            raise ValueError('guest lifecycle event before release')
+            data = event.get('data', {})
+            if not (paused_quit and name == 'SHUTDOWN' and not self.shutdowns
+                    and data.get('guest') is False and data.get('reason') == 'host-qmp-quit'):
+                raise ValueError('guest lifecycle event before release')
         if name == 'RESUME' and 'RESUME' in self.events:
             raise ValueError('duplicate guest resume')
         self.events.append(name)

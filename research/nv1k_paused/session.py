@@ -89,7 +89,7 @@ def run_vm(mapper, assets, evidence, nonce, *, guest_boot=False):
                     while True:
                         r=response()
                         if 'event' in r:
-                            lifecycle.observe(r)
+                            lifecycle.observe(r, paused_quit=not guest_boot and name == 'quit')
                         else:
                             transcript.append([name,r])
                             require('return' in r,'QMP failure '+str(r));return r['return']
