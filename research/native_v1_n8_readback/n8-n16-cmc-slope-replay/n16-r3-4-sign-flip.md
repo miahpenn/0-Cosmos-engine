@@ -55,5 +55,6 @@ the private saved matrix and RHS payloads by SHA-256.
 Finch independently reproduced the matrix and RHS equality checks, the exact
 adjoint projection, the grouped totals, and the largest row contributions.
 The analysis attributes the crossing to the assembled RHS in the saved row
-basis. The upstream arithmetic that formed those load entries remains
-unresolved by these arrays. The analysis used saved evidence only.
+basis. The [RHS operation trace](n16-rhs-operation-trace.md) uses the
+captured assembly operands to identify the operations behind the two
+largest row shifts. Both analyses used saved evidence only.
