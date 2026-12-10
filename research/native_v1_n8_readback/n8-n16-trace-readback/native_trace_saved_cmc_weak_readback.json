@@ -1,0 +1,403 @@
+{
+  "reference_commit": "e50b5dd1a592093c5bcbfed22d458ad3226b1792",
+  "classification": "offline weak-test reconstruction of saved records; no CMC solve",
+  "precision_digits_checked": [
+    65,
+    100
+  ],
+  "slope_basis": "archived source's scaled y-derivative degree of freedom",
+  "constant_test_sign": "integral(Q*alpha-Kdot) r^2 dr minus saved numerical flux",
+  "cases": {
+    "N8-Native-zero-step-evidence.zip": {
+      "evidence": {
+        "archive_sha256": "ff61382d94e75b53678b7a88db0366bd0d6746f15fc7d12e74c02de4f6dfc7cf",
+        "stage_member": "live-retry/guarded/initial.json",
+        "stage_record_sha256": "dd816eef77b99987287d0aa0063c941fc7b09fb42c45b655ab26ed4e8e3e256a",
+        "resolution": 8,
+        "stride": 1,
+        "historical_source_base": "86615700e88e63fa5d8e3857759b4b42d82b0a03",
+        "historical_source_tree": null,
+        "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c"
+      },
+      "fixed_state_second_refresh_max": 2.389705298258253e-19,
+      "archived_cmc": {
+        "strong_integral": 5.495769591849867e-19,
+        "physical_flux": 6.345938366331997e-19,
+        "numerical_flux": 3.7559181366277587e-19,
+        "jumps": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ibp": -4.81482486096809e-34,
+        "weak_constant": 6.257212736227854e-23,
+        "closure": 2.906375083419256e-19,
+        "alpha_min": 1.0
+      },
+      "reference": {
+        "exact_radial_integrals": {
+          "constant_test": {
+            "projected_rate_saved": "0.00800018400884539709894128",
+            "unlapsed_reconstructed_mean_Q_minus_saved_rate": "-3.81596092360536969548768e-19",
+            "Q_minus_saved_rate_volume_integral": "-1.27198697453512323182923e-19",
+            "Q_times_saved_delta_alpha_volume_integral": "-4.72631714397073717579002e-24",
+            "constant_test_numerical_flux_reconstructed": "-1.27203423770656293920098e-19",
+            "numerical_flux_saved": "3.75591813662775869931447e-19",
+            "constant_test_defect_reconstructed": "-5.02795237433432163851546e-19",
+            "weak_constant_archived": "6.25721273622785412610791e-23",
+            "physical_face_flux_from_saved_slope": "6.34593836633199491192637e-19",
+            "fixed_state_feedback_rate_reference": "-1.12678961993975952200587e-18",
+            "last_centre_delta_alpha_from_saved_coefficients": "-4.23576788586087408240302e-21"
+          },
+          "shared_slope_test_rows": {
+            "3/4": {
+              "gradient_from_saved_slopes": "8.9294643121891638308074e-21",
+              "source_shape_load_in_defect": "-1.28470119985323250543972e-22",
+              "constant_projection_offset_load_in_defect": "-1.1418332424449455864779e-21",
+              "lapse_correction_load_in_defect": "-4.1996412212909362013061e-26",
+              "weak_slope_row_defect_reconstructed": "7.65911895334668208442352e-21"
+            },
+            "7/8": {
+              "gradient_from_saved_slopes": "3.88619831640892060956977e-20",
+              "source_shape_load_in_defect": "1.49636831309877179484037e-21",
+              "constant_projection_offset_load_in_defect": "-1.3139754442888650602156e-21",
+              "lapse_correction_load_in_defect": "-4.6517231192936204022145e-26",
+              "weak_slope_row_defect_reconstructed": "3.90443295156679198941185e-20"
+            },
+            "1": {
+              "gradient_from_saved_slopes": "6.87228789945399757029106e-20",
+              "source_shape_load_in_defect": "-1.7255231823189001240407e-21",
+              "constant_projection_offset_load_in_defect": "3.5463479173142454489104e-21",
+              "lapse_correction_load_in_defect": "4.02908301633834851724165e-25",
+              "weak_slope_row_defect_reconstructed": "7.0544106637836954862632e-20"
+            }
+          }
+        },
+        "fixed_binary64_moments": {
+          "constant_test": {
+            "projected_rate_saved": "0.00800018400884539709894128",
+            "unlapsed_reconstructed_mean_Q_minus_saved_rate": "-2.35954282794317119493165e-19",
+            "Q_minus_saved_rate_volume_integral": "-7.86514275981057064977216e-20",
+            "Q_times_saved_delta_alpha_volume_integral": "-4.72631714397073722995158e-24",
+            "constant_test_numerical_flux_reconstructed": "-7.86561539152496772349516e-20",
+            "numerical_flux_saved": "3.75591813662775869931447e-19",
+            "constant_test_defect_reconstructed": "-4.54247967578025547166399e-19",
+            "weak_constant_archived": "6.25721273622785412610791e-23",
+            "physical_face_flux_from_saved_slope": "6.34593836633199491192637e-19",
+            "fixed_state_feedback_rate_reference": "-1.12678961993975952200603e-18",
+            "last_centre_delta_alpha_from_saved_coefficients": "-4.23576788586087408240302e-21"
+          },
+          "shared_slope_test_rows": {
+            "3/4": {
+              "gradient_from_saved_slopes": "8.9294643121891638308074e-21",
+              "source_shape_load_in_defect": "1.83598128884257447426027e-21",
+              "constant_projection_offset_load_in_defect": "-7.0603564655283419429072e-22",
+              "lapse_correction_load_in_defect": "-4.19964122129093660518748e-26",
+              "weak_slope_row_defect_reconstructed": "1.00593679580666912014109e-20"
+            },
+            "7/8": {
+              "gradient_from_saved_slopes": "3.88619831640892060956977e-20",
+              "source_shape_load_in_defect": "1.07234997753971694097082e-21",
+              "constant_projection_offset_load_in_defect": "-8.12477223361069614759955e-22",
+              "lapse_correction_load_in_defect": "-4.65172311929361970296741e-26",
+              "weak_slope_row_defect_reconstructed": "3.91218094010366604857116e-20"
+            },
+            "1": {
+              "gradient_from_saved_slopes": "6.87228789945399757029106e-20",
+              "source_shape_load_in_defect": "-1.12665664341294354539435e-21",
+              "constant_projection_offset_load_in_defect": "2.19283162516875604376476e-21",
+              "lapse_correction_load_in_defect": "4.0290830163383485149966e-25",
+              "weak_slope_row_defect_reconstructed": "6.97894568845974220361325e-20"
+            }
+          }
+        }
+      },
+      "shared_face_d_alpha_d_y_saved": {
+        "3/4": {
+          "guarded_rate_and_first_refresh": 6.338928924573983e-20,
+          "fixed_state_second_refresh": 3.4342338122664826e-19
+        },
+        "7/8": {
+          "guarded_rate_and_first_refresh": 1.5675353524786287e-19,
+          "fixed_state_second_refresh": 4.173073358490205e-19
+        },
+        "1": {
+          "guarded_rate_and_first_refresh": 3.1729691831659976e-19,
+          "fixed_state_second_refresh": 5.711280431176545e-19
+        }
+      },
+      "first_refresh_and_rate_output_gauge_equal": true,
+      "second_refresh_output_gauge_equal_to_first": false
+    },
+    "I5-N16-stride-1-restart-replay.zip": {
+      "evidence": {
+        "archive_sha256": "fee46773ecf744e00f051219f8013bcb0fe94ce48f5b2f7a4ad7f0c0a6dfc2b5",
+        "stage_member": "fresh/segment/step-00-to-01/start/start.json",
+        "stage_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+        "resolution": 16,
+        "stride": 1,
+        "historical_source_base": "b79f7c414174f40a2d187bb29ce11e9220de41fb",
+        "historical_source_tree": "b1c46b17fad839397c38feec3c627935dad96274",
+        "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c"
+      },
+      "fixed_state_second_refresh_max": 0.0,
+      "archived_cmc": {
+        "strong_integral": -3.9511917781147404e-20,
+        "physical_flux": 4.703454659692283e-20,
+        "numerical_flux": -1.2238853809116539e-19,
+        "jumps": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ibp": 3.2500067811534605e-34,
+        "weak_constant": -6.091439545477473e-23,
+        "closure": -2.0899591686469074e-19,
+        "alpha_min": 1.0
+      },
+      "reference": {
+        "exact_radial_integrals": {
+          "constant_test": {
+            "projected_rate_saved": "0.00800018400884539709894128",
+            "unlapsed_reconstructed_mean_Q_minus_saved_rate": "-3.18723748361606442037142e-19",
+            "Q_minus_saved_rate_volume_integral": "-1.06241249453868814012381e-19",
+            "Q_times_saved_delta_alpha_volume_integral": "-2.5204917033680631206334e-25",
+            "constant_test_numerical_flux_reconstructed": "-1.06241501503039150818693e-19",
+            "numerical_flux_saved": "-1.2238853809116538640969e-19",
+            "constant_test_defect_reconstructed": "1.6147036588126235590997e-20",
+            "weak_constant_archived": "-6.09143954547747274305698e-23",
+            "physical_face_flux_from_saved_slope": "4.70345465969228318111188e-20",
+            "fixed_state_feedback_rate_reference": "3.67164858125985148810133e-19",
+            "last_centre_delta_alpha_from_saved_coefficients": "-1.44960010917114801052684e-21"
+          },
+          "shared_slope_test_rows": {
+            "3/4": {
+              "gradient_from_saved_slopes": "-9.41852126978493536915557e-21",
+              "source_shape_load_in_defect": "-3.04540410900702272044758e-22",
+              "constant_projection_offset_load_in_defect": "-2.27527719328961834310265e-22",
+              "lapse_correction_load_in_defect": "-1.01799277679460887543084e-27",
+              "weak_slope_row_defect_reconstructed": "-9.95059041800737627011947e-21"
+            },
+            "7/8": {
+              "gradient_from_saved_slopes": "-4.05813840032051070673951e-20",
+              "source_shape_load_in_defect": "-5.5040747288912726072492e-22",
+              "constant_projection_offset_load_in_defect": "-2.63755915674495639928637e-22",
+              "lapse_correction_load_in_defect": "-4.89116923526150415986804e-26",
+              "weak_slope_row_defect_reconstructed": "-4.13955963034610825830903e-20"
+            },
+            "1": {
+              "gradient_from_saved_slopes": "1.03367489224125036994067e-20",
+              "source_shape_load_in_defect": "-4.89378356436568922284162e-22",
+              "constant_projection_offset_load_in_defect": "1.5685857240367317495879e-21",
+              "lapse_correction_load_in_defect": "4.1869171847712325550035e-26",
+              "weak_slope_row_defect_reconstructed": "1.1415998159184514239036e-20"
+            }
+          }
+        },
+        "fixed_binary64_moments": {
+          "constant_test": {
+            "projected_rate_saved": "0.00800018400884539709894128",
+            "unlapsed_reconstructed_mean_Q_minus_saved_rate": "-1.23866836400629117134894e-19",
+            "Q_minus_saved_rate_volume_integral": "-4.12889454668763723782981e-20",
+            "Q_times_saved_delta_alpha_volume_integral": "-2.52049170336806331411193e-25",
+            "constant_test_numerical_flux_reconstructed": "-4.12891975160467091846296e-20",
+            "numerical_flux_saved": "-1.2238853809116538640969e-19",
+            "constant_test_defect_reconstructed": "8.10993405751186772250601e-20",
+            "weak_constant_archived": "-6.09143954547747274305698e-23",
+            "physical_face_flux_from_saved_slope": "4.70345465969228318111188e-20",
+            "fixed_state_feedback_rate_reference": "3.67164858125985148810075e-19",
+            "last_centre_delta_alpha_from_saved_coefficients": "-1.44960010917114801052684e-21"
+          },
+          "shared_slope_test_rows": {
+            "3/4": {
+              "gradient_from_saved_slopes": "-9.41852126978493536915557e-21",
+              "source_shape_load_in_defect": "-9.38014300375517955968459e-22",
+              "constant_projection_offset_load_in_defect": "-8.84249728224008431580927e-23",
+              "lapse_correction_load_in_defect": "-1.01799277679460952902922e-27",
+              "weak_slope_row_defect_reconstructed": "-1.04449615609756309628916e-20"
+            },
+            "7/8": {
+              "gradient_from_saved_slopes": "-4.05813840032051070673951e-20",
+              "source_shape_load_in_defect": "2.67067768615370484895742e-21",
+              "constant_projection_offset_load_in_defect": "-1.02504476131739645401807e-22",
+              "lapse_correction_load_in_defect": "-4.89116923526150439939863e-26",
+              "weak_slope_row_defect_reconstructed": "-3.80132597048754944788835e-20"
+            },
+            "1": {
+              "gradient_from_saved_slopes": "1.03367489224125036994067e-20",
+              "source_shape_load_in_defect": "3.22723611037946486767044e-22",
+              "constant_projection_offset_load_in_defect": "6.09605504009017068983745e-22",
+              "lapse_correction_load_in_defect": "4.18691718477123265963696e-26",
+              "weak_slope_row_defect_reconstructed": "1.12691199066313149674841e-20"
+            }
+          }
+        }
+      },
+      "shared_face_d_alpha_d_y_saved": {
+        "3/4": {
+          "guarded_rate_and_first_refresh": -5.899675984967558e-20,
+          "fixed_state_second_refresh": -5.899675984967558e-20
+        },
+        "7/8": {
+          "guarded_rate_and_first_refresh": -1.3431625469924359e-19,
+          "fixed_state_second_refresh": -1.3431625469924359e-19
+        },
+        "1": {
+          "guarded_rate_and_first_refresh": 2.3517273298461415e-20,
+          "fixed_state_second_refresh": 2.3517273298461415e-20
+        }
+      },
+      "first_refresh_and_rate_output_gauge_equal": true,
+      "second_refresh_output_gauge_equal_to_first": true
+    },
+    "I5-N16-stride-2-restart-replay.zip": {
+      "evidence": {
+        "archive_sha256": "c96135138b6bfb6aef9495732c8495932acf10613a09ab27a6025973ea8cc313",
+        "stage_member": "fresh/segment/step-00-to-02/start/start.json",
+        "stage_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+        "resolution": 16,
+        "stride": 2,
+        "historical_source_base": "b79f7c414174f40a2d187bb29ce11e9220de41fb",
+        "historical_source_tree": "b1c46b17fad839397c38feec3c627935dad96274",
+        "native_cmc_sha256": "7c00b6ec480a26a14f6d73d36cc828d0a7dde560bc83e51886c131870d34827c"
+      },
+      "fixed_state_second_refresh_max": 0.0,
+      "archived_cmc": {
+        "strong_integral": -3.9511917781147404e-20,
+        "physical_flux": 4.703454659692283e-20,
+        "numerical_flux": -1.2238853809116539e-19,
+        "jumps": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "ibp": 3.2500067811534605e-34,
+        "weak_constant": -6.091439545477473e-23,
+        "closure": -2.0899591686469074e-19,
+        "alpha_min": 1.0
+      },
+      "reference": {
+        "exact_radial_integrals": {
+          "constant_test": {
+            "projected_rate_saved": "0.00800018400884539709894128",
+            "unlapsed_reconstructed_mean_Q_minus_saved_rate": "-3.18723748361606442037142e-19",
+            "Q_minus_saved_rate_volume_integral": "-1.06241249453868814012381e-19",
+            "Q_times_saved_delta_alpha_volume_integral": "-2.5204917033680631206334e-25",
+            "constant_test_numerical_flux_reconstructed": "-1.06241501503039150818693e-19",
+            "numerical_flux_saved": "-1.2238853809116538640969e-19",
+            "constant_test_defect_reconstructed": "1.6147036588126235590997e-20",
+            "weak_constant_archived": "-6.09143954547747274305698e-23",
+            "physical_face_flux_from_saved_slope": "4.70345465969228318111188e-20",
+            "fixed_state_feedback_rate_reference": "3.67164858125985148810133e-19",
+            "last_centre_delta_alpha_from_saved_coefficients": "-1.44960010917114801052684e-21"
+          },
+          "shared_slope_test_rows": {
+            "3/4": {
+              "gradient_from_saved_slopes": "-9.41852126978493536915557e-21",
+              "source_shape_load_in_defect": "-3.04540410900702272044758e-22",
+              "constant_projection_offset_load_in_defect": "-2.27527719328961834310265e-22",
+              "lapse_correction_load_in_defect": "-1.01799277679460887543084e-27",
+              "weak_slope_row_defect_reconstructed": "-9.95059041800737627011947e-21"
+            },
+            "7/8": {
+              "gradient_from_saved_slopes": "-4.05813840032051070673951e-20",
+              "source_shape_load_in_defect": "-5.5040747288912726072492e-22",
+              "constant_projection_offset_load_in_defect": "-2.63755915674495639928637e-22",
+              "lapse_correction_load_in_defect": "-4.89116923526150415986804e-26",
+              "weak_slope_row_defect_reconstructed": "-4.13955963034610825830903e-20"
+            },
+            "1": {
+              "gradient_from_saved_slopes": "1.03367489224125036994067e-20",
+              "source_shape_load_in_defect": "-4.89378356436568922284162e-22",
+              "constant_projection_offset_load_in_defect": "1.5685857240367317495879e-21",
+              "lapse_correction_load_in_defect": "4.1869171847712325550035e-26",
+              "weak_slope_row_defect_reconstructed": "1.1415998159184514239036e-20"
+            }
+          }
+        },
+        "fixed_binary64_moments": {
+          "constant_test": {
+            "projected_rate_saved": "0.00800018400884539709894128",
+            "unlapsed_reconstructed_mean_Q_minus_saved_rate": "-1.23866836400629117134894e-19",
+            "Q_minus_saved_rate_volume_integral": "-4.12889454668763723782981e-20",
+            "Q_times_saved_delta_alpha_volume_integral": "-2.52049170336806331411193e-25",
+            "constant_test_numerical_flux_reconstructed": "-4.12891975160467091846296e-20",
+            "numerical_flux_saved": "-1.2238853809116538640969e-19",
+            "constant_test_defect_reconstructed": "8.10993405751186772250601e-20",
+            "weak_constant_archived": "-6.09143954547747274305698e-23",
+            "physical_face_flux_from_saved_slope": "4.70345465969228318111188e-20",
+            "fixed_state_feedback_rate_reference": "3.67164858125985148810075e-19",
+            "last_centre_delta_alpha_from_saved_coefficients": "-1.44960010917114801052684e-21"
+          },
+          "shared_slope_test_rows": {
+            "3/4": {
+              "gradient_from_saved_slopes": "-9.41852126978493536915557e-21",
+              "source_shape_load_in_defect": "-9.38014300375517955968459e-22",
+              "constant_projection_offset_load_in_defect": "-8.84249728224008431580927e-23",
+              "lapse_correction_load_in_defect": "-1.01799277679460952902922e-27",
+              "weak_slope_row_defect_reconstructed": "-1.04449615609756309628916e-20"
+            },
+            "7/8": {
+              "gradient_from_saved_slopes": "-4.05813840032051070673951e-20",
+              "source_shape_load_in_defect": "2.67067768615370484895742e-21",
+              "constant_projection_offset_load_in_defect": "-1.02504476131739645401807e-22",
+              "lapse_correction_load_in_defect": "-4.89116923526150439939863e-26",
+              "weak_slope_row_defect_reconstructed": "-3.80132597048754944788835e-20"
+            },
+            "1": {
+              "gradient_from_saved_slopes": "1.03367489224125036994067e-20",
+              "source_shape_load_in_defect": "3.22723611037946486767044e-22",
+              "constant_projection_offset_load_in_defect": "6.09605504009017068983745e-22",
+              "lapse_correction_load_in_defect": "4.18691718477123265963696e-26",
+              "weak_slope_row_defect_reconstructed": "1.12691199066313149674841e-20"
+            }
+          }
+        }
+      },
+      "shared_face_d_alpha_d_y_saved": {
+        "3/4": {
+          "guarded_rate_and_first_refresh": -5.899675984967558e-20,
+          "fixed_state_second_refresh": -5.899675984967558e-20
+        },
+        "7/8": {
+          "guarded_rate_and_first_refresh": -1.3431625469924359e-19,
+          "fixed_state_second_refresh": -1.3431625469924359e-19
+        },
+        "1": {
+          "guarded_rate_and_first_refresh": 2.3517273298461415e-20,
+          "fixed_state_second_refresh": 2.3517273298461415e-20
+        }
+      },
+      "first_refresh_and_rate_output_gauge_equal": true,
+      "second_refresh_output_gauge_equal_to_first": true
+    }
+  }
+}

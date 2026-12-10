@@ -211,6 +211,59 @@ python n8-n16-trace-readback/hermite_coefficient_swaps.py \
   N8-Native-zero-step-evidence.zip I5-N16-stride-1-restart-replay.zip
 ```
 
+### Saved CMC readback and shared-face slopes
+
+Both records have an incoming unit lapse, zero incoming slopes and zero
+incoming numerical flux. The projected K̇ is the same binary64 value,
+0.008000184008845397. The guard's first refresh and the guarded rate return
+byte-identical gauges for each resolution. The rate call uses the original
+incoming gauge. The separately recorded second refresh uses the first
+refresh's outgoing gauge and holds the physical state fixed.
+
+At the shared face \(r=7/8\), the archived N=8 first-to-second refresh moves
+\(\alpha_y\) from \(+1.56753535\times10^{-19}\) to
+\(+4.17307336\times10^{-19}\). Both N=16 stride archives give the same
+first-refresh value \(-1.34316255\times10^{-19}\), and their second refresh
+returns the same packed gauge byte for byte. This establishes sensitivity
+to the changed incoming gauge on the recorded N=8 fixed-state check.
+[Guarded call sequence](../../engine/native_v1/guards.py#L89-L101)
+
+With a unit incoming lapse and zero incoming flux, the pinned CMC assembly
+uses \(\dot K m-\mathrm{pot}\) as its bulk load. The constant weak test of
+the outgoing lapse eliminates the gradient term. On this flat slice, its
+offline form implies the numerical flux
+\(\int_0^1 (Q\alpha-\dot K)\,r^2\,dr\). The readback holds the saved
+outgoing Hermite lapse and projected K̇ fixed and evaluates this integral
+at high precision. It uses the same two source references above, one from
+exact radial moment integrals and one holding the binary64 moment inputs
+fixed. Values below are in units of \(10^{-19}\).
+
+| Outer flux | N=8 | N=16 |
+| --- | ---: | ---: |
+| Archived numerical multiplier | +3.755918 | −1.223885 |
+| Archived physical derivative flux | +6.345938 | +0.470345 |
+| Constant-test numerical flux, exact radial moments | −1.272034 | −1.062415 |
+| Constant-test numerical flux, fixed binary64 moments | −0.786562 | −0.412892 |
+
+The constant test is dominated by the difference between the reconstructed
+mean \(Q\) and the saved projected rate. The saved lapse correction to the
+source integral is only \(-4.7263\times10^{-24}\) at N=8 and
+\(-2.5205\times10^{-25}\) at N=16 in the exact-moment reference. The
+difference between each implied flux and its archived multiplier is a
+defect of that reconstruction. The archived weak-constant scalar is a
+separate diagnostic from the historical composed return.
+[Historical weak test](../../engine/native_v1/composed.py#L95-L104)
+
+The [verified JSON](n8-n16-trace-readback/native_trace_saved_cmc_weak_readback.json)
+records both N=16 stride cases, the shared-face slopes, and the held-input
+constant and slope-row readbacks. The slope tests use the scaled Hermite
+derivative basis at each shared face. The archives retain the packed
+lapse, rate, fluxes and scalar diagnostics. They lack the historical
+same-call CMC source samples, assembled matrix and RHS, scaled solve inputs,
+and unshifted solution vector. The constant row contains no gradient
+information, so the records leave source arithmetic, assembly and the
+solve unresolved as upstream causes of the shared-face slopes.
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The
