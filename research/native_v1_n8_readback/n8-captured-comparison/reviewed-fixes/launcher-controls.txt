@@ -1,0 +1,14 @@
+test_attempt_name_cannot_be_acquired_twice (__main__.OfflineLauncherControls.test_attempt_name_cannot_be_acquired_twice) ... ok
+test_authorization_binds_attempt_and_launch_selection (__main__.OfflineLauncherControls.test_authorization_binds_attempt_and_launch_selection) ... ok
+test_missing_selected_engine_module_has_no_fallback (__main__.OfflineLauncherControls.test_missing_selected_engine_module_has_no_fallback) ... ok
+test_post_return_rejection_preserves_capture_and_spends_name (__main__.OfflineLauncherControls.test_post_return_rejection_preserves_capture_and_spends_name) ... ok
+test_receipt_publication_and_no_overwrite (__main__.OfflineLauncherControls.test_receipt_publication_and_no_overwrite) ... ok
+test_second_packet_copy_rejects_same_selection (__main__.OfflineLauncherControls.test_second_packet_copy_rejects_same_selection) ... ok
+test_source_loader_reads_verified_bytes (__main__.OfflineLauncherControls.test_source_loader_reads_verified_bytes) ... ok
+test_source_loader_rejects_changed_disk (__main__.OfflineLauncherControls.test_source_loader_rejects_changed_disk) ... ok
+test_terminal_success_is_separate_from_capture_complete (__main__.OfflineLauncherControls.test_terminal_success_is_separate_from_capture_complete) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.005s
+
+OK

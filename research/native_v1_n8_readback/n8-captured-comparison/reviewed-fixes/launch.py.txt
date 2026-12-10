@@ -1,0 +1,363 @@
+"""Single-use launch for the reviewed production N=8 frozen-input sidecar."""
+import argparse
+import ctypes
+from hashlib import sha256
+import importlib.abc
+import importlib.util
+import json
+import os
+from pathlib import Path, PurePosixPath
+import platform
+import struct
+import sys
+
+ROOT = Path(__file__).resolve().parent
+TREE = ROOT / "tree"
+SITE = ROOT.parent / "i5-py313/lib/python3.13/site-packages"
+VENDOR = "vendor/bb-palatini-unified-r0"
+R3 = "216c08d8bf3c307c659ce78cf8f6c9834e5f669e8d0122b11807c2fa0511f319"
+INPUT = "367f3c1e65e91ae6fa2a4efca273e2ca77db34075be2501515cf4fd679ae68ed"
+ATTEMPT = "n8-production-r3-2026-12-10-01"
+ENVIRONMENT = {
+    "PATH": "/usr/bin:/bin", "LC_ALL": "C",
+    "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1",
+    "NPY_DISABLE_CPU_FEATURES": "AVX512_SPR,AVX512_ICL,AVX512_CLX,AVX512_CNL,AVX512_SKX",
+}
+SOURCE_FILES = {
+    "engine.production_kernel": "engine/production_kernel.py",
+    "engine.scalar_system": "engine/scalar_system.py",
+    "engine.model_constants": "engine/model_constants.py",
+    "engine.v55_matter": "engine/v55_matter.py",
+    "engine.matter_system": "engine/matter_system.py",
+    "r0_operators": VENDOR + "/r0_operators.py",
+    "vacuum_bssn": VENDOR + "/vacuum_bssn.py",
+    "moving_puncture_pirk": VENDOR + "/moving_puncture_pirk.py",
+    "_n8_stage0_capture": "_n8_stage0_capture.py",
+    "_n8_stage0_call": "_n8_stage0_call.py",
+}
+
+
+def require(condition, detail):
+    if not condition:
+        raise ValueError(detail)
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def json_bytes(value):
+    return (json.dumps(value, indent=2) + "\n").encode()
+
+
+def unique(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, "duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def parse(raw):
+    return json.loads(raw, object_pairs_hook=unique)
+
+
+def load_selection(expected):
+    raw = (ROOT / "launch-selection.json").read_bytes()
+    require(digest(raw) == expected, "held launch selection digest differs")
+    selection = parse(raw)
+    require(selection["launch_root"] == str(ROOT), "selection belongs to a different launch root")
+    require(selection["attempt"] == ATTEMPT and selection["r3_selection"] == R3
+            and selection["input_sha256"] == INPUT and selection["temporal_steps"] == 0
+            and selection["max_rhs_calls"] == 1, "unexpected selected scope")
+    frozen = {}
+    for rel, checked in selection["files"].items():
+        path = PurePosixPath(rel)
+        require(not path.is_absolute() and ".." not in path.parts and path.as_posix() == rel,
+                f"invalid selected path: {rel}")
+        file = ROOT / path
+        require(file.is_file() and file.resolve() == file, f"noncanonical selected file: {rel}")
+        data = file.read_bytes()
+        require(digest(data) == checked, f"selected bytes changed: {rel}")
+        frozen[rel] = data
+    require(frozen["launch.py"] == Path(__file__).read_bytes(), "launcher identity mismatch")
+    require(digest(frozen["r3/selection.json"]) == R3 and digest(frozen["r3/base/inputs.json"]) == INPUT,
+            "reviewed packet or historical stage input changed")
+    for folder in ("tree", "r3"):
+        entries = (ROOT/folder).rglob("*")
+        observed = {path.relative_to(ROOT).as_posix() for path in entries if not path.is_dir() or path.is_symlink()}
+        require(observed == {key for key in frozen if key.startswith(folder+"/")},
+                f"extra or missing executable-input tree member: {folder}")
+    return selection, frozen
+
+
+def assert_startup():
+    require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode,
+            "invoke the selected Python with -I -S -B")
+    require(dict(os.environ) == ENVIRONMENT, "launch environment differs from the exact selected environment")
+    require(platform.machine() == "x86_64" and platform.libc_ver()[0] == "glibc",
+            "unsupported floating-point environment ABI")
+    require(Path(sys.executable).absolute() == ROOT.parent / "i5-py313/bin/python",
+            "unexpected interpreter entry point")
+    require(SITE.resolve() == SITE and SITE.is_dir(), "unexpected numerical package root")
+
+
+def mapped_files():
+    result = {}
+    for line in Path("/proc/self/maps").read_text().splitlines():
+        fields = line.split(maxsplit=5)
+        if len(fields) == 6 and fields[5].startswith("/"):
+            path = fields[5]
+            require(not path.endswith(" (deleted)"), f"deleted mapped image: {path}")
+            result[path] = (fields[3], int(fields[4]))
+    return result
+
+
+def file_identity(path, mappings=None):
+    path = Path(path).resolve(strict=True)
+    stat = path.stat()
+    if mappings is not None:
+        device = f"{os.major(stat.st_dev):02x}:{os.minor(stat.st_dev):02x}"
+        mapped_device, mapped_inode = mappings[str(path)]
+        require(tuple(int(x,16) for x in mapped_device.split(":")) ==
+                tuple(int(x,16) for x in device.split(":")) and mapped_inode == stat.st_ino,
+                f"mapped inode differs from file: {path}")
+    return {"path": str(path), "sha256": digest(path.read_bytes())}
+
+
+def floating_point():
+    lib = ctypes.CDLL(None)
+    lib.fegetround.argtypes = []
+    lib.fegetround.restype = ctypes.c_int
+    lib.fegetenv.argtypes = [ctypes.c_void_p]
+    lib.fegetenv.restype = ctypes.c_int
+    buf = ctypes.create_string_buffer(32)
+    require(lib.fegetenv(buf) == 0 and lib.fegetround() == 0, "not round-to-nearest")
+    control = struct.unpack_from("<H", buf.raw, 0)[0]
+    mxcsr = struct.unpack_from("<I", buf.raw, 28)[0] & ~0x3f
+    require(not (control & 0x0c00) and not (mxcsr & 0xe040),
+            "x87/SSE rounding, FTZ or DAZ settings differ")
+    return {"round_to_nearest": True, "x87_control_word": hex(control), "mxcsr_control": hex(mxcsr)}
+
+
+def static_exec(name, source, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    exec(compile(source, str(path), "exec"), module.__dict__)
+    return module
+
+
+def runtime_report(preflight, historical):
+    # Import/runtime inspection only. This function has no engine or vendor imports.
+    require(not any(name == "engine" or name.startswith("engine.") for name in sys.modules),
+            "engine was imported before the runtime and cold-capture boundaries")
+    sys.path.append(str(SITE))
+    checker = static_exec("_n8_runtime_preflight", preflight,
+                          TREE / "tools/native_v1_runtime_preflight.py")
+    report = parse(json_bytes(checker.inspect_runtime("historical")))
+    require(report["status"] == "profile-matched", f"historical runtime rejected: {report['issues']}")
+    expected = parse(historical)
+    for key in ("cpu_model", "python", "python_build", "numpy", "scipy",
+                "numpy_avx2", "numpy_avx512", "environment"):
+        require(report[key] == expected[key], f"archived runtime differs: {key}")
+    for pkg in ("numpy", "scipy"):
+        for key in ("sha256", "core", "config", "threads", "version"):
+            require(report["openblas"][pkg][key] == expected["openblas"][pkg][key],
+                    f"archived BLAS differs: {pkg}/{key}")
+
+    import math
+    import numpy as np
+    import numpy._core._multiarray_umath as umath
+    import numpy.linalg._umath_linalg as linalg_ext
+    import numpy.linalg._linalg as linalg_py
+    mappings = mapped_files()
+    libm_paths = sorted(p for p in mappings if Path(p).name == "libm.so.6")
+    require(len(libm_paths) == 1, "ambiguous mapped libm")
+    require(np.linalg.solve is linalg_py.solve and isinstance(np.exp, np.ufunc)
+            and isinstance(np.sqrt, np.ufunc), "unexpected selected numerical callables")
+    modules = {
+        "numpy_ufunc_extension": umath.__file__,
+        "numpy_linalg_extension": linalg_ext.__file__,
+        "math_image": getattr(math, "__file__", "/proc/self/exe"),
+        "libm": libm_paths[0],
+        "numpy_openblas": report["openblas"]["numpy"]["path"],
+        "scipy_openblas": report["openblas"]["scipy"]["path"],
+        "interpreter": "/proc/self/exe",
+    }
+    for option in (umath, linalg_ext, linalg_py):
+        require(Path(option.__file__).resolve().is_relative_to(SITE), "numerical module outside selected site")
+    images = {name: file_identity(path, mappings) for name, path in modules.items()}
+    images["numpy_linalg_python"] = file_identity(linalg_py.__file__)
+    return {
+        "preflight": report, "images": images, "floating_point": floating_point(),
+        "python_entry": sys.executable, "site_packages": str(SITE), "sys_path": sys.path.copy(),
+        "callables": {"exp": np.exp.__name__, "sqrt": np.sqrt.__name__,
+                      "solve": np.linalg.solve.__module__ + "." + np.linalg.solve.__name__,
+                      "math_exp": math.exp.__module__ + "." + math.exp.__name__,
+                      "math_origin": math.__spec__.origin},
+    }
+
+
+class SelectedSources(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    def __init__(self, files):
+        self.files = files
+        self.loaded = {}
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "engine" or fullname.startswith("engine."):
+            prefix = fullname.replace(".", "/")
+            package = prefix + "/__init__.py"
+            name = package if "tree/"+package in self.files else prefix + ".py"
+        elif fullname in SOURCE_FILES:
+            name = SOURCE_FILES[fullname]
+        elif "tree/"+VENDOR+"/"+fullname+".py" in self.files:
+            name = VENDOR+"/"+fullname+".py"
+        else:
+            return None
+        require("tree/"+name in self.files, f"selected import missing: {fullname}")
+        return importlib.util.spec_from_file_location(fullname, TREE/name, loader=self,
+                   submodule_search_locations=[str((TREE/name).parent)] if name.endswith("/__init__.py") else None)
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        path = Path(module.__spec__.origin)
+        key = path.relative_to(ROOT).as_posix()
+        data = self.files[key]
+        require(path.read_bytes() == data, f"staged module changed: {key}")
+        exec(compile(data, str(path), "exec"), module.__dict__)
+        self.loaded[module.__name__] = {"path": str(path), "sha256": digest(data)}
+        if module.__name__ == "engine.production_kernel":
+            self.check_function(module.V55ProductionKernel._rhs, "engine.production_kernel")
+            self.check_function(module.scalar_rhs_arrays, "engine.scalar_system")
+            self.check_function(module.dm_density, "engine.v55_matter")
+        elif module.__name__ == "r0_operators":
+            self.check_function(module.SphericalCellGrid._cell_derivative_fourth, "r0_operators")
+
+    def check_function(self, function, owner):
+        require(function.__module__ == owner and function.__code__.co_filename == str(TREE/SOURCE_FILES[owner]),
+                f"unexpected callable source: {owner}")
+
+
+def fsync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def publish(directory, name, value):
+    data = json_bytes(value)
+    tmp = directory / ("." + name + ".pending")
+    with tmp.open("xb") as file:
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+    final = directory / name
+    os.link(tmp, final)
+    tmp.unlink()
+    fsync_directory(directory)
+    require(final.read_bytes() == data, f"published readback mismatch: {name}")
+    return digest(data)
+
+
+def claim_attempt():
+    attempts = ROOT / "attempts"
+    attempts.mkdir(mode=0o700, exist_ok=True)
+    require(attempts.resolve() == attempts and attempts.stat().st_mode & 0o777 == 0o700,
+            "attempt parent is not private")
+    destination = attempts / ATTEMPT
+    destination.mkdir(mode=0o700)
+    fsync_directory(attempts)
+    return destination
+
+
+def verify_authorization(path, expected, selection_digest):
+    raw = path.read_bytes()
+    require(digest(raw) == expected, "held one-attempt authorization digest differs")
+    auth = parse(raw)
+    require(auth == {"attempt": ATTEMPT, "launch_selection_sha256": selection_digest,
+                    "r3_selection_sha256": R3, "authorized_rhs_calls": 1, "temporal_steps": 0},
+            "authorization has a different exact scope")
+
+
+def verify_runtime_files(runtime, mapped=False):
+    maps = mapped_files() if mapped else None
+    for name, image in runtime["images"].items():
+        identity = file_identity(image["path"], maps if name != "numpy_linalg_python" else None)
+        require(identity == image, f"held runtime image differs: {name}")
+
+
+def publish_terminal(destination, result, capture_digest, origins_digest, runtime, loaded):
+    terminal = {
+        "attempt": ATTEMPT, "capture_phase": result["phase"], "capture_sha256": capture_digest,
+        "loaded_sources_sha256": origins_digest, "temporal_steps": 0,
+    }
+    try:
+        require(floating_point() == runtime["floating_point"], "floating-point environment drifted")
+        verify_runtime_files(runtime, mapped=True)
+        if result["phase"] == "complete":
+            require(set(SOURCE_FILES) <= loaded.keys(), "complete receipt lacks a selected module origin")
+    except Exception as error:
+        terminal.update({"post_return_checks_pass": False, "status": "post_return_rejected",
+                         "error": str(error)})
+        publish(destination, "terminal.json", terminal)
+        raise
+    terminal.update({"post_return_checks_pass": True,
+                     "status": "ready_for_offline_verification" if result["phase"] == "complete" else "capture_failed"})
+    return terminal, publish(destination, "terminal.json", terminal)
+
+
+def launch(args):
+    selection, bytes_by_path = load_selection(args.selection_sha256)
+    verify_authorization(args.authorization, args.authorization_sha256, args.selection_sha256)
+    expected_runtime = parse(bytes_by_path["runtime.json"])
+    verify_runtime_files(expected_runtime)
+    runtime = runtime_report(bytes_by_path["tree/tools/native_v1_runtime_preflight.py"],
+                             bytes_by_path["r3/base/runtime.json"])
+    require(runtime == expected_runtime, "runtime drift from held review selection")
+    require(all(name not in sys.modules for name in SOURCE_FILES), "premature selected import")
+
+    destination = claim_attempt()
+    publish(destination, "invocation.json", {
+        "attempt": ATTEMPT, "launch_selection_sha256": args.selection_sha256,
+        "authorization_sha256": args.authorization_sha256, "r3_selection_sha256": R3,
+        "engine": selection["engine"], "vendor": selection["vendor"],
+        "input_sha256": INPUT, "max_rhs_calls": 1, "temporal_steps": 0,
+    })
+    publish(destination, "runtime.json", runtime)
+
+    finder = SelectedSources(bytes_by_path)
+    sys.meta_path.insert(0, finder)
+    from _n8_stage0_call import collect_stage0
+
+    result = collect_stage0(ATTEMPT, R3, bytes_by_path["r3/base/inputs.json"])
+    capture_digest = publish(destination, "capture.json", result)
+    origins_digest = publish(destination, "loaded-sources.json", finder.loaded)
+    terminal, terminal_digest = publish_terminal(destination, result, capture_digest, origins_digest,
+                                                  runtime, finder.loaded)
+    print(json.dumps({**terminal, "terminal_sha256": terminal_digest}))
+    return 0 if terminal["status"] == "ready_for_offline_verification" else 3
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subs = parser.add_subparsers(dest="mode", required=True)
+    subs.add_parser("probe-runtime")
+    runner = subs.add_parser("capture")
+    runner.add_argument("--selection-sha256", required=True)
+    runner.add_argument("--authorization", type=Path, required=True)
+    runner.add_argument("--authorization-sha256", required=True)
+    args = parser.parse_args()
+    assert_startup()
+    if args.mode == "probe-runtime":
+        print(json_bytes(runtime_report((TREE/"tools/native_v1_runtime_preflight.py").read_bytes(),
+                                        (ROOT/"r3/base/runtime.json").read_bytes())).decode(), end="")
+        return 0
+    return launch(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,115 @@
+"""Inert tests of local launch, import and receipt boundaries."""
+from hashlib import sha256
+import importlib
+import importlib.util
+from pathlib import Path
+import json
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import launch
+
+
+class OfflineLauncherControls(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.tree = self.root/"tree"
+        self.tree.mkdir()
+
+    def test_attempt_name_cannot_be_acquired_twice(self):
+        with patch.object(launch, "ROOT", self.root):
+            claimed = launch.claim_attempt()
+            self.assertEqual(claimed.name, launch.ATTEMPT)
+            with self.assertRaises(FileExistsError):
+                launch.claim_attempt()
+
+    def test_second_packet_copy_rejects_same_selection(self):
+        a, b = self.root/"a", self.root/"b"
+        a.mkdir()
+        b.mkdir()
+        data = launch.json_bytes({"launch_root":str(a)})
+        (a/"launch-selection.json").write_bytes(data)
+        (b/"launch-selection.json").write_bytes(data)
+        with patch.object(launch,"ROOT",b):
+            with self.assertRaisesRegex(ValueError,"different launch root"):
+                launch.load_selection(sha256(data).hexdigest())
+        self.assertFalse((b/"attempts").exists())
+
+    def test_post_return_rejection_preserves_capture_and_spends_name(self):
+        with patch.object(launch,"ROOT",self.root):
+            claimed = launch.claim_attempt()
+            saved = {"phase":"complete"}
+            digest = launch.publish(claimed,"capture.json",saved)
+            with patch.object(launch,"floating_point",return_value={"changed":True}):
+                with self.assertRaisesRegex(ValueError,"environment drifted"):
+                    launch.publish_terminal(claimed,saved,digest,"a"*64,{"floating_point":{}},{})
+            terminal = json.loads((claimed/"terminal.json").read_bytes())
+            self.assertEqual(terminal["status"],"post_return_rejected")
+            self.assertFalse(terminal["post_return_checks_pass"])
+            self.assertEqual((claimed/"capture.json").read_bytes(),launch.json_bytes(saved))
+            with self.assertRaises(FileExistsError):
+                launch.claim_attempt()
+
+    def test_terminal_success_is_separate_from_capture_complete(self):
+        saved = {"phase":"complete"}
+        digest = launch.publish(self.root,"capture.json",saved)
+        with patch.object(launch,"floating_point",return_value={}), patch.object(launch,"verify_runtime_files"):
+            terminal,term_hash = launch.publish_terminal(self.root,saved,digest,"b"*64,
+                                                         {"floating_point":{}}, launch.SOURCE_FILES)
+        self.assertEqual(terminal["status"],"ready_for_offline_verification")
+        self.assertEqual(term_hash,sha256((self.root/"terminal.json").read_bytes()).hexdigest())
+
+    def test_receipt_publication_and_no_overwrite(self):
+        first = launch.publish(self.root, "sample.json", {"status":"kept"})
+        immutable = (self.root/"sample.json").read_bytes()
+        self.assertEqual(first, sha256(immutable).hexdigest())
+        with self.assertRaises(FileExistsError):
+            launch.publish(self.root, "sample.json", {"status":"changed"})
+        self.assertEqual((self.root/"sample.json").read_bytes(), immutable)
+
+    def test_authorization_binds_attempt_and_launch_selection(self):
+        auth = {"attempt":launch.ATTEMPT, "launch_selection_sha256":"b"*64,
+                "r3_selection_sha256":launch.R3,"authorized_rhs_calls":1,"temporal_steps":0}
+        raw = launch.json_bytes(auth)
+        path = self.root/"auth.json"
+        path.write_bytes(raw)
+        launch.verify_authorization(path, sha256(raw).hexdigest(), "b"*64)
+        with self.assertRaisesRegex(ValueError, "different exact scope"):
+            launch.verify_authorization(path, sha256(raw).hexdigest(), "a"*64)
+        with self.assertRaisesRegex(ValueError, "digest differs"):
+            launch.verify_authorization(path, "c"*64, "b"*64)
+
+    def fake_loader(self, data):
+        selected = self.tree / "_n8_stage0_capture.py"
+        selected.write_bytes(data)
+        finder = launch.SelectedSources({"tree/_n8_stage0_capture.py":data})
+        spec = finder.find_spec("_n8_stage0_capture")
+        return finder, importlib.util.module_from_spec(spec), selected
+
+    def test_source_loader_reads_verified_bytes(self):
+        with patch.object(launch,"ROOT",self.root), patch.object(launch,"TREE",self.tree):
+            finder,module,path = self.fake_loader(b"synthetic = 5\n")
+            finder.exec_module(module)
+            self.assertEqual(module.synthetic,5)
+            self.assertEqual(finder.loaded[module.__name__]["path"],str(path))
+
+    def test_source_loader_rejects_changed_disk(self):
+        with patch.object(launch,"ROOT",self.root), patch.object(launch,"TREE",self.tree):
+            finder,module,path = self.fake_loader(b"synthetic = 5\n")
+            path.write_bytes(b'raise RuntimeError("must not execute")\n')
+            with self.assertRaisesRegex(ValueError,"staged module changed"):
+                finder.exec_module(module)
+
+    def test_missing_selected_engine_module_has_no_fallback(self):
+        with self.assertRaisesRegex(ValueError,"selected import missing"):
+            launch.SelectedSources({}).find_spec("engine.missing")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

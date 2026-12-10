@@ -139,11 +139,16 @@ def validate(inputs, rates, input_bytes):
           "unexpected dust operands")
 
 
-def build_bounds(inputs, weights):
+def build_bounds(inputs, weights, *, captured_derivatives=None):
     geometry = inputs["stage_geometry"]
     alpha = list(map(Q, geometry["alpha"]))
-    alpha_d1 = derivative_intervals(alpha, weights, 1)
-    metric_d1 = derivative_intervals([Q(1)]*8, weights, 1)
+    if captured_derivatives is None:
+        alpha_d1 = derivative_intervals(alpha, weights, 1)
+        metric_d1 = derivative_intervals([Q(1)]*8, weights, 1)
+        ap, bp, xp = (metric_d1,)*3
+    else:
+        ap, bp, xp, alpha_d1 = (captured_derivatives[field + ".d1"]
+                                for field in ("a", "b", "X", "alpha"))
     gradients, coupling = source_intervals(inputs)
     dust = inputs["matter"]["dark_matter"]["rest"]
     anchor = alpha[0]
@@ -151,15 +156,18 @@ def build_bounds(inputs, weights):
     result = {}
     for channel, (field, _, _) in FIELDS.items():
         values = list(map(Q, inputs["scalars"][field]))
-        d1 = derivative_intervals(values, weights, 1)
-        d2 = derivative_intervals(values, weights, 2)
+        if captured_derivatives is None:
+            d1 = derivative_intervals(values, weights, 1)
+            d2 = derivative_intervals(values, weights, 2)
+        else:
+            d1, d2 = (captured_derivatives[field + f".f.d{order}"] for order in (1, 2))
         rows = []
         for i, r_value in enumerate(inputs["radius"]):
             r = Q(r_value)
             a = point(alpha[i])
             # invr=1 exactly. Keep the separate rounded metric-gradient
             # operations and addition order from scalar_system.one.
-            metric_gradient = point(Q(1, 2))*metric_d1[i] - metric_d1[i] + metric_d1[i]
+            metric_gradient = point(Q(1, 2))*ap[i] - bp[i] + xp[i]
             radial_factor = metric_gradient - point(2) / point(r)
             lap = a * (d2[i] - d1[i] * radial_factor)
             lapse_gradient = alpha_d1[i] * d1[i]

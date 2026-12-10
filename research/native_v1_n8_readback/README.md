@@ -2,7 +2,7 @@
 
 This directory records the two collector corrections and the offline comparison
 of the Native V1 and production V5.5 readbacks for the same homogeneous rest
-slice. Both readbacks use source commit
+slice. Both original readbacks use source commit
 `86615700e88e63fa5d8e3857759b4b42d82b0a03` and vendor commit
 `d6052d605673ce9d82cdc99b0df79855fa2ea215`. Both stop before time stepping.
 
@@ -40,9 +40,11 @@ reference proper-time clock at \(r=1/16\). The comparison accounts for the
 Native shell mean and production cell-centre sample separately.
 
 The instantaneous ledger certifies the six Native scalar rates and reports
-the production field-rate bounds. The [production scalar momentum follow-up](n8-production-momenta/)
-encloses all saved `PS`, `PD`, and `Π̇` rates under the documented numerical
-conditions. The production centre's K-rate
+the production field-rate bounds. The [capture-backed momentum comparison](n8-captured-comparison/)
+uses the verified production stencil operands from the one instrumented
+frozen-input call. All 24 rows and three domain means fit the tightened
+same-clock bounds. The [historical momentum comparison](n8-production-momenta/)
+retains its original conditional result. The production centre's K-rate
 discrepancy is concentrated in the L2 lapse Laplacian term at about
 `+9.0002e-14`. The exact first-cell volume map needed for the Native centre
 and domain Hamiltonian readouts is absent from the retained capture.

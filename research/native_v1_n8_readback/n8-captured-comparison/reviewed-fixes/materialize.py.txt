@@ -1,0 +1,106 @@
+"""Build the isolated capture tree from both frozen Git objects and R3."""
+from hashlib import sha256
+import io
+import json
+from pathlib import Path, PurePosixPath
+import subprocess
+import tarfile
+from zipfile import ZipFile
+
+HERE = Path(__file__).resolve().parent
+WORK = HERE.parent
+ENGINE = "86615700e88e63fa5d8e3857759b4b42d82b0a03"
+VENDOR = "d6052d605673ce9d82cdc99b0df79855fa2ea215"
+SELECTION = "216c08d8bf3c307c659ce78cf8f6c9834e5f669e8d0122b11807c2fa0511f319"
+ZIP_PIN = "15b9dfb49cb6b182cf7e29921c0e84faf08caa86e2e28d34377f41445d7b5758"
+VENDOR_DIR = "vendor/bb-palatini-unified-r0"
+OVERLAYS = {
+    "model_constants.py": "engine/model_constants.py",
+    "production_kernel.py": "engine/production_kernel.py",
+    "scalar_system.py": "engine/scalar_system.py",
+    "r0_operators.py": VENDOR_DIR + "/r0_operators.py",
+}
+HELPERS = ("_n8_stage0_capture.py", "_n8_stage0_call.py")
+
+
+def require(condition, detail):
+    if not condition:
+        raise ValueError(detail)
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args])
+
+
+def write_new(root, name, data):
+    rel = PurePosixPath(name)
+    require(rel.as_posix() == name and not rel.is_absolute() and ".." not in rel.parts,
+            f"invalid staged path: {name}")
+    output = root / name
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("xb") as target:
+        target.write(data)
+
+
+def extract_git(repo, root, commit, paths=()):
+    require(git(repo, "rev-parse", "HEAD").decode().strip() == commit, "wrong source checkout")
+    require(not git(repo, "status", "--porcelain=v1"), "source checkout is dirty")
+    payload = git(repo, "archive", "--format=tar", commit, *paths)
+    with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as archive:
+        for member in archive:
+            if member.isdir():
+                continue
+            require(member.isfile() and not member.name.endswith((".pyc", ".pyo")),
+                    f"unsupported Git member: {member.name}")
+            write_new(root, member.name, archive.extractfile(member).read())
+
+
+def materialize():
+    source = WORK / "i5-pinned-source"
+    review = WORK / "N8-production-stencil-capture-review-r3.zip"
+    require(digest(review.read_bytes()) == ZIP_PIN, "wrong R3 archive")
+    tree = HERE / "tree"
+    bundle = HERE / "r3"
+    with ZipFile(review) as z:
+        raw = z.read("selection.json")
+        require(digest(raw) == SELECTION and z.testzip() is None, "wrong R3 selection")
+        manifest = json.loads(raw)
+        require(manifest["production_commit"] == ENGINE and manifest["vendor_commit"] == VENDOR
+                and manifest["temporal_steps"] == 0 and manifest["max_future_rhs_calls"] == 1,
+                "unexpected R3 scope")
+        require(len(z.namelist()) == len(manifest["files"])+1
+                and set(z.namelist()) == set(manifest["files"]) | {"selection.json"},
+                "wrong R3 membership")
+        bundle.mkdir()
+        for name, expected in manifest["files"].items():
+            data = z.read(name)
+            require(digest(data) == expected, f"R3 member differs: {name}")
+            write_new(bundle, name, data)
+        write_new(bundle, "selection.json", raw)
+
+    gitlink = git(source, "ls-tree", ENGINE, VENDOR_DIR).decode().split()
+    require(gitlink[:3] == ["160000", "commit", VENDOR], "wrong historical submodule pin")
+    tree.mkdir()
+    extract_git(source, tree, ENGINE, ("engine", "tools/native_v1_runtime_preflight.py"))
+    extract_git(source / VENDOR_DIR, tree / VENDOR_DIR, VENDOR)
+    changes = {}
+    for filename, name in OVERLAYS.items():
+        base = (bundle / "base" / (filename + ".txt")).read_bytes()
+        revised = (bundle / "variant" / (filename + ".txt")).read_bytes()
+        path = tree / name
+        require(path.read_bytes() == base, f"base source differs: {name}")
+        path.write_bytes(revised)
+        changes[name] = {"base_sha256": digest(base), "variant_sha256": digest(revised)}
+    for name in HELPERS:
+        data = (bundle / "variant" / (name + ".txt")).read_bytes()
+        write_new(tree, name, data)
+        changes[name] = {"variant_sha256": digest(data)}
+    print(json.dumps(changes, indent=2))
+
+
+if __name__ == "__main__":
+    materialize()
