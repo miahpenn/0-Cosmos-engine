@@ -1,0 +1,178 @@
+name: Nv1K minimal guest storage trial
+'on':
+  workflow_dispatch:
+    inputs:
+      expected_head:
+        description: Full reviewed main commit SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: nv1k-p16-main-storage
+  cancel-in-progress: false
+jobs:
+  a01:
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 1
+  a02:
+    needs: a01
+    if: ${{ needs.a01.result == 'success' && needs.a01.outputs.setup_receipt == '' && needs.a01.outputs.storage_receipt == '' && needs.a01.outputs.cpu_receipt == format('{0}:1:1:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 2
+  a03:
+    needs: a02
+    if: ${{ needs.a02.result == 'success' && needs.a02.outputs.setup_receipt == '' && needs.a02.outputs.storage_receipt == '' && needs.a02.outputs.cpu_receipt == format('{0}:1:2:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 3
+  a04:
+    needs: a03
+    if: ${{ needs.a03.result == 'success' && needs.a03.outputs.setup_receipt == '' && needs.a03.outputs.storage_receipt == '' && needs.a03.outputs.cpu_receipt == format('{0}:1:3:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 4
+  a05:
+    needs: a04
+    if: ${{ needs.a04.result == 'success' && needs.a04.outputs.setup_receipt == '' && needs.a04.outputs.storage_receipt == '' && needs.a04.outputs.cpu_receipt == format('{0}:1:4:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 5
+  a06:
+    needs: a05
+    if: ${{ needs.a05.result == 'success' && needs.a05.outputs.setup_receipt == '' && needs.a05.outputs.storage_receipt == '' && needs.a05.outputs.cpu_receipt == format('{0}:1:5:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 6
+  a07:
+    needs: a06
+    if: ${{ needs.a06.result == 'success' && needs.a06.outputs.setup_receipt == '' && needs.a06.outputs.storage_receipt == '' && needs.a06.outputs.cpu_receipt == format('{0}:1:6:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 7
+  a08:
+    needs: a07
+    if: ${{ needs.a07.result == 'success' && needs.a07.outputs.setup_receipt == '' && needs.a07.outputs.storage_receipt == '' && needs.a07.outputs.cpu_receipt == format('{0}:1:7:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 8
+  a09:
+    needs: a08
+    if: ${{ needs.a08.result == 'success' && needs.a08.outputs.setup_receipt == '' && needs.a08.outputs.storage_receipt == '' && needs.a08.outputs.cpu_receipt == format('{0}:1:8:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 9
+  a10:
+    needs: a09
+    if: ${{ needs.a09.result == 'success' && needs.a09.outputs.setup_receipt == '' && needs.a09.outputs.storage_receipt == '' && needs.a09.outputs.cpu_receipt == format('{0}:1:9:1', github.run_id) && github.run_attempt == 1 }}
+    uses: ./.github/workflows/nv1k-paused-attempt.yml
+    with:
+      expected_head: ${{ inputs.expected_head }}
+      combined: true
+      guest_boot: true
+      attempt: 10
+  adjudicate:
+    if: ${{ always() }}
+    needs: [a01, a02, a03, a04, a05, a06, a07, a08, a09, a10]
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require one complete same-run storage result
+        shell: bash
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          EXPECTED_HEAD: ${{ inputs.expected_head }}
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I -S -B - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+
+          def adjudicate(needs, repo, run, attempt, head, selected_head, ref, event):
+              if (repo != "miahpenn/0-Cosmos-engine" or
+                  not re.fullmatch(r"[1-9][0-9]*", run) or attempt != "1" or
+                  not re.fullmatch(r"[0-9a-f]{40}", head) or head != selected_head or
+                  ref != "refs/heads/main" or event != "workflow_dispatch"):
+                  return "INVALID_RUN_IDENTITY", None
+              ids = [f"a{i:02}" for i in range(1, 11)]
+              if not isinstance(needs, dict) or set(needs) != set(ids):
+                  return "MISSING_OR_EXTRA_JOB", None
+              picked = None
+              for i, jobid in enumerate(ids, 1):
+                  job = needs[jobid]
+                  if not isinstance(job, dict) or not isinstance(job.get("outputs"), dict):
+                      return "MALFORMED_JOB", i
+                  result, outputs = job.get("result"), job["outputs"]
+                  cpu = outputs.get("cpu_receipt", "")
+                  setup = outputs.get("setup_receipt", "")
+                  storage = outputs.get("storage_receipt", "")
+                  if any(not isinstance(v, str) for v in (cpu, setup, storage)):
+                      return "MALFORMED_RECEIPT", i
+                  # The provider scopes needs to this run. Every producer also
+                  # checks the exact repo/ref/head before it emits this token.
+                  cpu_base = f"{run}:{attempt}:{i}:"
+                  base = f"{repo}:{run}:{attempt}:{head}:{i}:candidate:"
+                  if picked is not None:
+                      if result != "skipped" or cpu or setup or storage:
+                          return "NONEMPTY_OR_UNSKIPPED_TAIL", i
+                  elif result in ("failure", "cancelled"):
+                      # A missing step output does not prove that setup never began.
+                      return "INCOMPLETE_CHECK_LOGS_STATE_UNKNOWN", i
+                  elif result != "success":
+                      return "MISSING_OR_UNEXPECTED_PICK", i
+                  elif cpu == cpu_base + "1":
+                      if setup or storage:
+                          return "UNEXPECTED_ACTIVITY_ON_MISS", i
+                  elif cpu == cpu_base + "2":
+                      if setup != base + "SETUP_BEGIN" or not re.fullmatch(
+                          re.escape(base + "GUEST_AND_CLEANUP_VERIFIED:") + r"[1-9][0-9]*:(?:sha256:)?[0-9a-f]{64}:[0-9a-f]{64}", storage):
+                          return "MISSING_STORAGE_OR_CLEANUP_PROOF", i
+                      picked = i
+                  else:
+                      return "INVALID_OR_MISSING_CPU_RECEIPT", i
+              return ("GUEST_STORAGE_PASS", picked) if picked else ("TEN_CONFIRMED_MISSES", None)
+
+          if __name__ == "__main__":
+              try:
+                  status, pick = adjudicate(
+                      json.loads(os.environ["NEEDS_JSON"]), os.environ["GITHUB_REPOSITORY"],
+                      os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"],
+                      os.environ["GITHUB_SHA"], os.environ["EXPECTED_HEAD"],
+                      os.environ["GITHUB_REF"], os.environ["GITHUB_EVENT_NAME"])
+              except (KeyError, ValueError, TypeError):
+                  status, pick = "MALFORMED_PROVIDER_EVIDENCE", None
+              print(f"Guest adjudication: {status}; pick={pick}")
+              sys.exit(status != "GUEST_STORAGE_PASS")
+          PY

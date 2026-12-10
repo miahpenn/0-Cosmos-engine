@@ -5,6 +5,7 @@ import fcntl
 import hashlib
 import json
 import os
+import resource
 import signal
 import socket
 import stat
@@ -13,6 +14,7 @@ import tempfile
 import time
 from contextlib import ExitStack
 from pathlib import Path
+from guest_result import GuestEvents, MAX_SERIAL_BYTES, verify_guest_result
 from no_guest import deny_kvm_run
 from fw_read import loader_entries
 from loader_check import check_loader
@@ -35,9 +37,15 @@ def capability_control():
                     not compare(os.getpid(), f.fileno(),reopened.fileno()),'KCMP controls')
         finally: os.close(dup)
 
-def run_vm(mapper, assets, evidence, nonce):
+def limit_guest_output():
+    _, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    limit = MAX_SERIAL_BYTES if hard == resource.RLIM_INFINITY else min(hard, MAX_SERIAL_BYTES)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+
+
+def run_vm(mapper, assets, evidence, nonce, *, guest_boot=False):
     boot=time.monotonic()
-    def timeout(*_): raise TimeoutError('paused QEMU exceeded 90s')
+    def timeout(*_): raise TimeoutError('QEMU exceeded 90s')
     old=signal.signal(signal.SIGALRM,timeout)
     signal.setitimer(signal.ITIMER_REAL,90)
     try:
@@ -50,12 +58,16 @@ def run_vm(mapper, assets, evidence, nonce):
             parent,child=socket.socketpair()
             stack.callback(parent.close); stack.callback(child.close)
             # A private connected FD, never a listening test or management endpoint.
-            argv+=['-chardev',f'socket,id=pausedtest,fd={child.fileno()}', '-qtest','chardev:pausedtest','-qtest-log','/dev/null']
+            argv+=['-chardev',f'socket,id=pausedtest,fd={child.fileno()}', '-qtest','chardev:pausedtest','-qtest-log','none' if guest_boot else '/dev/null']
+            if guest_boot:
+                serial = stack.enter_context(tempfile.TemporaryFile())
+                argv[argv.index('-serial') + 1] = f'file:/proc/self/fd/{serial.fileno()}'
+                fds += (serial.fileno(),)
             stderr=stack.enter_context(open(evidence/'qemu.stderr','xb'))
             proc=None
             try:
                 proc=subprocess.Popen(argv,pass_fds=fds+(child.fileno(),),stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,stderr=stderr,start_new_session=True,preexec_fn=deny_kvm_run)
+                    stdout=subprocess.PIPE,stderr=stderr,start_new_session=True,preexec_fn=limit_guest_output if guest_boot else deny_kvm_run)
                 child.close()
                 chan=stack.enter_context(parent.makefile('rwb'))
                 def response():
@@ -63,18 +75,21 @@ def run_vm(mapper, assets, evidence, nonce):
                     require(line.endswith(b'\n'),'missing QMP response')
                     return json.loads(line)
                 require('QMP' in response(),'QMP greeting')
-                events=[]
+                lifecycle=GuestEvents()
                 transcript=[]
-                def query(name,args=None):
-                    require(name in {'qmp_capabilities','query-status','query-kvm','query-fdsets',
-                         'query-block','query-named-block-nodes','remove-fd','quit'},'unapproved command')
+                allowed = {'qmp_capabilities', 'query-status', 'query-kvm', 'query-fdsets',
+                           'query-block', 'query-named-block-nodes', 'quit'}
+                if guest_boot:
+                    allowed.add('cont')
+                def query(name, args=None):
+                    require(name in allowed, 'unapproved command')
                     msg={'execute':name}
                     if args is not None: msg['arguments']=args
                     proc.stdin.write(json.dumps(msg).encode()+b'\n');proc.stdin.flush()
                     while True:
                         r=response()
                         if 'event' in r:
-                            events.append(r['event']);require(r['event']!='RESUME','unexpected resume')
+                            lifecycle.observe(r, paused_quit=not guest_boot and name == 'quit')
                         else:
                             transcript.append([name,r])
                             require('return' in r,'QMP failure '+str(r));return r['return']
@@ -122,13 +137,34 @@ def run_vm(mapper, assets, evidence, nonce):
                     (evidence/('fw-'+name+'.bin')).write_bytes(entries[name])
                 require(descriptors()==before,'block FD set changed')
                 paused()
-                query('quit');require(proc.wait(timeout=5)==0,'unclean QEMU quit')
+                guest = None
+                if guest_boot:
+                    # The firmware test transport is closed before enabling the guest CPU.
+                    chan.close()
+                    parent.close()
+                    lifecycle.released = True
+                    query('cont')
+                    allowed.remove('cont')
+                    for raw in iter(lambda: proc.stdout.readline(256 * 1024), b''):
+                        require(raw.endswith(b'\n'), 'partial guest QMP event')
+                        event = json.loads(raw)
+                        require('event' in event, 'unexpected guest QMP response')
+                        lifecycle.observe(event)
+                    exit_code = proc.wait(timeout=5)
+                    serial.seek(0)
+                    data = serial.read(MAX_SERIAL_BYTES + 1)
+                    (evidence / 'guest-serial.log').write_bytes(data)
+                    guest = dict(result=verify_guest_result(data, nonce, lifecycle.shutdowns, exit_code),
+                                 shutdowns=lifecycle.shutdowns, serial_sha256=hashlib.sha256(data).hexdigest())
+                else:
+                    query('quit')
+                    require(proc.wait(timeout=5) == 0, 'unclean QEMU quit')
                 return dict(registered_fd=registered,backend_fd=backend,mapper_rdev=expected_dev,
                     kcmp_file=0,kernel_sha256=KERNEL,initramfs_sha256=INITRAMFS,
                     firmware={n:hashlib.sha256(v).hexdigest() for n,v in entries.items() if isinstance(v,bytes)},
-                    qmp_events=events,qmp_transcript=transcript,command_line=line,
+                    qmp_events=lifecycle.events,qmp_transcript=transcript,command_line=line,
                     firmware_addresses={n:v for n,v in entries.items() if type(v) is int},
-                    held_block_fds=before,seccomp_kvm_run_denied=True,exit_code=proc.returncode,elapsed=time.monotonic()-boot)
+                    held_block_fds=before,guest=guest,seccomp_kvm_run_denied=not guest_boot,exit_code=proc.returncode,elapsed=time.monotonic()-boot)
             finally:
                 signal.setitimer(signal.ITIMER_REAL,0)
                 if proc is None:

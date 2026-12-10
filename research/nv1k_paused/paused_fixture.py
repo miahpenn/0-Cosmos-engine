@@ -20,14 +20,15 @@ spec=importlib.util.spec_from_file_location('p16',path)
 p=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(p)
 
-def main(assets,evidence):
+def main(assets,evidence, *, guest_boot=False):
+    receipt = evidence / ('guest-cleanup.json' if guest_boot else 'paused-cleanup.json')
     scope=json.loads((evidence/'opening.json').read_text())
     boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     p.require(scope['boot_id']==boot and scope['cpu_verdict']=='MATCH','scope mismatch')
     try:
         capability_control()
     except OSError as exc:
-        (evidence/'paused-cleanup.json').write_text(json.dumps(dict(
+        receipt.write_text(json.dumps(dict(
             scope=scope['scope'],boot_id=boot,stage='descriptor-capability',
             errno=exc.errno,resources_acquired=[],qemu_started=False))+'\n')
         raise
@@ -42,7 +43,7 @@ def main(assets,evidence):
     command('/usr/sbin/veritysetup','verify',*p.OPTIONS,gp,hp,p.ROOT)
     owner=p.Ownership()
     releases=[]
-    record={'scope':scope['scope'],'boot_id':boot,'token':token,'root':p.ROOT,'guest_cpu_execution_authorized':False}
+    record={'scope':scope['scope'],'boot_id':boot,'token':token,'root':p.ROOT,'guest_cpu_execution_authorized':guest_boot}
     def attach(file):
         backing=os.open(file,os.O_RDONLY|os.O_NOFOLLOW)
         identity=p.file_identity(backing)
@@ -69,7 +70,7 @@ def main(assets,evidence):
         p.require(p.mapper_status(rec,command)=='V' and b''.join(p.direct_block(fd,n) for n in range(256))==good,'healthy mapper')
         p.require(time.monotonic()+240<=outer,'insufficient launch reserve')
         record['mapper_uuid']=uid
-        record['qemu']=run_vm(fd,assets,evidence,token)
+        record['qemu']=run_vm(fd,assets,evidence,token,guest_boot=guest_boot)
         p.require(p.mapper_status(rec,lambda *a:p.cmd(outer-140,10,*a))=='V','post-read status')
         record['post_status']='V'
     finally:
@@ -89,9 +90,15 @@ def main(assets,evidence):
             gp.unlink();hp.unlink();root.rmdir()
         record.update(releases=releases,cleanup_errors=failures,temporary_rule_created=False,
                       scratch_absent=not root.exists(),closing_boot=Path('/proc/sys/kernel/random/boot_id').read_text().strip())
-        (evidence/'paused-cleanup.json').write_text(json.dumps(record,sort_keys=True)+'\n')
+        receipt.write_text(json.dumps(record,sort_keys=True)+'\n')
         p.require(not failures and time.monotonic()<deadline,'cleanup incomplete')
     p.require(record['closing_boot']==boot and [r[0] for r in releases]==['mapper','loop','loop'],'cleanup scope mismatch')
 
 if __name__=='__main__':
-    main(Path(sys.argv[1]),Path(sys.argv[2]))
+    args = sys.argv[1:]
+    if len(args) == 2:
+        main(Path(args[0]), Path(args[1]))
+    elif len(args) == 3 and args[2] == '--authorized-guest-boot':
+        main(Path(args[0]), Path(args[1]), guest_boot=True)
+    else:
+        raise SystemExit('expected assets, evidence, and optional guest authorization')
