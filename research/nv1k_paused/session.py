@@ -51,7 +51,7 @@ def run_vm(mapper, assets, evidence, nonce, *, guest_boot=False):
             parent,child=socket.socketpair()
             stack.callback(parent.close); stack.callback(child.close)
             # A private connected FD, never a listening test or management endpoint.
-            argv+=['-chardev',f'socket,id=pausedtest,fd={child.fileno()}', '-qtest','chardev:pausedtest','-qtest-log','/dev/null']
+            argv+=['-chardev',f'socket,id=pausedtest,fd={child.fileno()}', '-qtest','chardev:pausedtest','-qtest-log','none' if guest_boot else '/dev/null']
             if guest_boot:
                 serial = stack.enter_context(tempfile.TemporaryFile())
                 argv[argv.index('-serial') + 1] = f'file:/proc/self/fd/{serial.fileno()}'
