@@ -264,6 +264,13 @@ and unshifted solution vector. The constant row contains no gradient
 information, so the records leave source arithmetic, assembly and the
 solve unresolved as upstream causes of the shared-face slopes.
 
+## Centered Native CMC load
+
+The [centered RHS review](n8-centered-cmc/README.md) records the exact
+candidate source identity, independently verified manufactured N=8
+zero-step result, and offline comparison with the historical load.
+The archived diagnostics above use the historical CMC pin.
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The

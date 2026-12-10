@@ -1,0 +1,15 @@
+{
+  "rate": 1.0,
+  "source_error_inf": 1.655206213445254e-16,
+  "model_defect_inf": 2.0624176556930793e-17,
+  "solve_residual_inf": 4.452411983171764e-18,
+  "backward_error_max": 1.544863437321504e-16,
+  "inverse_defect_inf": 1.3704109007894307e-13,
+  "forward_bound_inf": 1.587484648556574e-14,
+  "predeclared_forward_ceiling_inf": 2.8939632946918754e-11,
+  "coefficient_and_multiplier_error_inf": 3.4786496839423547e-17,
+  "last_centre_lapse_error": -1.2930933799632562e-19,
+  "numerical_outgoing_flux": -2.801384576998042e-17,
+  "physical_outgoing_flux": 1.5735079826873975e-17,
+  "physical_flux_bound": 1.3546535667682764e-13
+}

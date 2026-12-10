@@ -62,9 +62,13 @@ class NativeAssembly(Assembly):
         elif len(incoming)==B.dim+1:ic=incoming[:-1];fi=incoming[-1]
         else:raise ValueError('incoming representation not identified')
         rate_matrix=(B.one@(mat@(ic-B.one)+pot-B.e*fi))/volume
-        # constant test has exact zero derivative; evaluate equivalent rate separately as a check
-        rate=(mu@(Q*(V@ic))-fi)/volume
-        Lmat=np.zeros((B.dim+1,B.dim+1),dtype=np.result_type(mat,rate));Lmat[:-1,:-1]=mat;Lmat[:-1,-1]=-B.e;Lmat[-1,:-1]=B.b;rhs=np.r_[rate*m-pot,0.]
+        # Keep the small part of the projected rate separate when forming the load.
+        q_anchor=Q[0]
+        q_offset=Q-q_anchor
+        incoming_delta=V@(ic-B.one)
+        rate_offset=(mu@(q_offset+Q*incoming_delta)-fi)/volume
+        rate=q_anchor+rate_offset
+        Lmat=np.zeros((B.dim+1,B.dim+1),dtype=np.result_type(mat,rate));Lmat[:-1,:-1]=mat;Lmat[:-1,-1]=-B.e;Lmat[-1,:-1]=B.b;rhs=np.r_[V.T@(mu*(rate_offset-q_offset)),0.]
         return Lmat,rhs,rate,dict(mat=mat,mass=mass,m=m,volume=volume,mu=mu,Q=Q,s2=s2,flux_factor=flux_factor,ic=ic,fi=fi,rate_direct=rate_matrix,pot=pot)
     @staticmethod
     def scaled_solve(L,rhs):

@@ -1,0 +1,53 @@
+{
+  "classification": "load-only reconstruction from one saved Native N=8 manufactured case",
+  "quadrature_nodes_and_centered_rate_and_rhs_byte_match": true,
+  "projected_rate_old": 1.0,
+  "projected_rate_without_evaluating_the_unit_basis": 1.0,
+  "projected_rate_centered": 1.0,
+  "rate_error_exact_reference_old": 2.1648825944451824e-17,
+  "rate_error_exact_reference_centered": 2.1648825944451824e-17,
+  "rate_shift_if_exactly_summing_stored_unit_basis": 7.264362019857431e-18,
+  "centered_rate_offset_from_Q_at_first_node": -0.44342197846914505,
+  "rows": {
+    "legacy_two_loads": {
+      "rhs_error_inf_against_exact_dyadic_reference": 2.509244673713109e-17,
+      "worst_rhs_slot": 14,
+      "difference_from_saved_rhs_inf": 3.209238430557093e-17,
+      "saved_solution_residual_inf_with_this_rhs": 3.43470363432257e-17
+    },
+    "legacy_two_loads_with_centered_reported_rate": {
+      "rhs_error_inf_against_exact_dyadic_reference": 2.509244673713109e-17,
+      "worst_rhs_slot": 14,
+      "difference_from_saved_rhs_inf": 3.209238430557093e-17,
+      "saved_solution_residual_inf_with_this_rhs": 3.43470363432257e-17
+    },
+    "single_load_with_centered_reported_rate": {
+      "rhs_error_inf_against_exact_dyadic_reference": 2.5338968803037967e-18,
+      "worst_rhs_slot": 16,
+      "difference_from_saved_rhs_inf": 5.204170427930421e-18,
+      "saved_solution_residual_inf_with_this_rhs": 7.458822465585188e-18
+    },
+    "centered_small_rate": {
+      "rhs_error_inf_against_exact_dyadic_reference": 6.999937568439842e-18,
+      "worst_rhs_slot": 14,
+      "difference_from_saved_rhs_inf": 0.0,
+      "saved_solution_residual_inf_with_this_rhs": 4.452411983171764e-18
+    }
+  },
+  "bound_on_exact_solution_shift_with_frozen_matrix": 5.754131406785757e-17,
+  "sub_ulp_flux_control": {
+    "classification": "arithmetic-only control on the reconstructed grid",
+    "Q": 1.0,
+    "incoming_flux_hex": "0x1.0000000000000p-65",
+    "reported_rate_old": 1.0,
+    "reported_rate_centered": 1.0,
+    "internal_centered_offset": -8.131516293641281e-20,
+    "exact_rhs_inf": 7.819155451751824e-21,
+    "legacy_rhs_inf": 0.0,
+    "single_load_using_reported_rate_inf": 0.0,
+    "centered_rhs_inf": 7.819155451751821e-21,
+    "centered_rhs_error_inf": 2.358796864693022e-36
+  },
+  "evidence_sha256": "bb2ac4aded91507176e5d1388c397467fd129274233b507a131b8493c388ffe4",
+  "result_archive_sha256": "55abc3d838e03b51351722680d9c469b49059784a19d20d5e6ccd651640881e7"
+}
