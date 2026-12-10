@@ -63,9 +63,10 @@ gauges.
 
 The nodal products, reductions, and rate offsets are reconstructions from
 the captured operands and pinned formulas. The comparison resolves the
-effect at the assembly-formula level. It leaves the individual BLAS
-accumulation steps and the historical origin of the incoming multiplier
-unresolved.
+effect at the assembly-formula level. The individual BLAS accumulation
+steps remain unresolved. The [first-refresh flux trace](n16-first-refresh-flux.md)
+joins the incoming multiplier to the historical gauge and accounts for
+the multiplier in the saved first-refresh load balance.
 
 ## Evidence
 
