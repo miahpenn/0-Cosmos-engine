@@ -133,6 +133,40 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   N8-Native-zero-step-evidence.zip I5-N16-stride-1-restart-replay.zip
 ```
 
+### Matched radial shells in the high-precision reference
+
+The shell analysis partitions the exact-radial-integral reference's squared
+strong trace norm by summing `(2*wh/y)*tau²` over the held geometry nodes in
+each shell. Here `tau` is projected minus local K̇. The physical bands use
+edges `r=i/8`, so each row pairs one N=8 shell with the two N=16 shells that
+cover the same radii. Contributions add before taking the square root.
+All entries below are in units of 10⁻³⁶ of squared norm.
+
+| Radial band | N=8 | N=16 | N=16 minus N=8 |
+| --- | ---: | ---: | ---: |
+| 0–1/8 | 0.118375 | 0.020863 | -0.097512 |
+| 1/8–1/4 | 0.048453 | 0.064762 | +0.016309 |
+| 1/4–3/8 | 0.015766 | 0.110182 | +0.094416 |
+| 3/8–1/2 | 0.510710 | 1.450547 | +0.939838 |
+| 1/2–5/8 | 0.421542 | 2.215022 | +1.793480 |
+| 5/8–3/4 | 0.253539 | 0.307001 | +0.053462 |
+| 3/4–7/8 | 2.772296 | 10.531090 | +7.758794 |
+| 7/8–1 | 19.965184 | 6.348119 | -13.617065 |
+| Total | 24.105864 | 21.047586 | -3.058279 |
+
+The outermost band loses 13.617065 in squared-norm units. The rest of the
+domain gains 10.558787, led by the 7.758794 increase in the adjacent band.
+The matched centre band accounts for 3.19% of the net squared decrease.
+The signed origin residual stays nearly constant, from −2.45251235e−17 to
+−2.45237561e−17. The global norm decreases by 6.56% on these archived slices.
+
+The [shell contribution JSON](n8-n16-trace-readback/native_trace_shell_contributions.json)
+includes each native shell, the matched bands, and both controls. Direct
+integration of the squared cellwise residual polynomials against `r² dr`
+preserves the signs of all eight band changes. Holding the binary64 moment
+inputs fixed also preserves all eight signs. The shell evidence and both
+controls were independently reproduced from saved records.
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The
