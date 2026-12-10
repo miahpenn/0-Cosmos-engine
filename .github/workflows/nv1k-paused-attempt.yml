@@ -1,0 +1,245 @@
+name: Nv1K paused preflight candidate
+'on':
+  workflow_call:
+    inputs:
+      expected_head:
+        type: string
+        required: true
+      attempt:
+        type: number
+        required: true
+      combined:
+        type: boolean
+        default: false
+    outputs:
+      cpu_receipt:
+        value: ${{ jobs.candidate.outputs.cpu_receipt }}
+      setup_receipt:
+        value: ${{ jobs.candidate.outputs.setup_receipt }}
+      storage_receipt:
+        value: ${{ jobs.candidate.outputs.storage_receipt }}
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.combined && 25 || 20 }}
+    outputs:
+      cpu_receipt: ${{ steps.cpu.outputs.receipt }}
+      setup_receipt: ${{ steps.setup.outputs.receipt }}
+      storage_receipt: ${{ steps.acknowledge.outputs.receipt }}
+    env:
+      LC_ALL: C
+      EXPECTED_HEAD: ${{ inputs.expected_head }}
+      ATTEMPT: ${{ inputs.attempt }}
+      REVIEWED_FIXTURE_SHA256: 'fa92eedcc3de21342f5aa172cf2aec0c4f64677836c508ead53e4d5ee980d183'
+    steps:
+      - name: Validate dispatch and select CPU (read only)
+        id: cpu
+        timeout-minutes: 1
+        shell: bash
+        env:
+          CHECK_RUN_ID: ${{ job.check_run_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_HEAD"
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$ATTEMPT" =~ ^([1-9]|10)$ ]]
+          evidence=$(mktemp -d "$RUNNER_TEMP/p16-evidence.XXXXXXXX")
+          verdict=$(/usr/bin/python3 -I -S -B - "$evidence" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          def online_ids(s):
+              ids = set()
+              for token in s.strip().split(","):
+                  match = re.fullmatch(r"([0-9]+)(?:-([0-9]+))?", token)
+                  if not match:
+                      raise ValueError("malformed online CPU list")
+                  lo = int(match[1])
+                  hi = int(match[2] or match[1])
+                  if not 0 <= lo <= hi < 65536:
+                      raise ValueError("invalid online CPU range")
+                  for cpu in range(lo, hi + 1):
+                      if cpu in ids:
+                          raise ValueError("duplicate online CPU")
+                      ids.add(cpu)
+              return ids
+
+          def classify(text, expected):
+              records = {}
+              for block in re.split(r"\n[ \t]*\n", text.strip(" \t\n")):
+                  fields = {}
+                  for line in block.split("\n"):
+                      # Other x86 fields are allowed, including an empty "power management:".
+                      # Reject a malformed line anywhere; do not downgrade it into MISS.
+                      match = re.fullmatch(r"[ \t]*([A-Za-z_][A-Za-z0-9_ ]*?)[ \t]*:[ \t]*([ -~\t]*)", line)
+                      if not match:
+                          raise ValueError("malformed CPU record line")
+                      key, value = match[1], match[2].strip(" \t")
+                      if key in fields:
+                          raise ValueError("duplicate CPU field: " + key)
+                      fields[key] = value
+                  required = ("processor", "vendor_id", "flags")
+                  if not all(fields.get(key) for key in required):
+                      raise ValueError("incomplete CPU record")
+                  if not re.fullmatch(r"[0-9]+", fields["processor"]):
+                      raise ValueError("malformed processor ID")
+                  cpu = int(fields["processor"])
+                  if cpu in records:
+                      raise ValueError("duplicate processor ID")
+                  vendor = fields["vendor_id"]
+                  flags = fields["flags"].split()
+                  if vendor not in {"AuthenticAMD", "GenuineIntel"}:
+                      raise ValueError("unknown or malformed x86 vendor ID")
+                  if len(flags) != len(set(flags)) or any(not re.fullmatch(r"[a-z0-9_]+", f) for f in flags):
+                      raise ValueError("malformed CPU flag")
+                  records[cpu] = (vendor, set(flags))
+              if not records or set(records) != expected:
+                  raise ValueError("CPU records do not match the online IDs")
+              vendors = {vendor for vendor, _ in records.values()}
+              if len(vendors) != 1:
+                  raise ValueError("inconsistent vendor evidence")
+              needed = {"avx2", "avx512f", "avx512cd"}
+              good = sorted(cpu for cpu, (vendor, flags) in records.items()
+                            if vendor == "AuthenticAMD" and needed <= flags)
+              print(f"vendor={next(iter(vendors))} online={sorted(expected)} qualified={good}",
+                    file=sys.stderr)
+              return "MATCH" if len(good) == len(expected) else "MISS"
+
+          def capture(online, cpuinfo, evidence, metadata):
+              before = online.read_bytes()
+              snapshot = cpuinfo.read_bytes()
+              after = online.read_bytes()
+              if online_ids(before.decode("ascii")) != online_ids(after.decode("ascii")):
+                  raise ValueError("online CPU set changed during collection")
+              verdict = classify(snapshot.decode("ascii"), online_ids(before.decode("ascii")))
+              if verdict == "MATCH":
+                  (evidence / "online-before.txt").write_bytes(before)
+                  (evidence / "cpuinfo.txt").write_bytes(snapshot)
+                  (evidence / "online-after.txt").write_bytes(after)
+                  (evidence / "attempt.json").write_text(
+                      json.dumps(metadata, sort_keys=True) + "\n", encoding="ascii")
+              return verdict
+
+          if __name__ == "__main__":
+              env = os.environ
+              metadata = {key: env[var] for key, var in {
+                  "repo": "GITHUB_REPOSITORY", "ref": "GITHUB_REF", "head": "GITHUB_SHA",
+                  "run_id": "GITHUB_RUN_ID", "run_attempt": "GITHUB_RUN_ATTEMPT",
+                  "pick": "ATTEMPT", "job": "GITHUB_JOB", "runner": "RUNNER_NAME",
+                  "fixture_sha256": "REVIEWED_FIXTURE_SHA256",
+              }.items()}
+              check_run = env.get("CHECK_RUN_ID", "")
+              if check_run and not re.fullmatch(r"[1-9][0-9]*", check_run):
+                  raise ValueError("malformed provider check run ID")
+              metadata["check_run_id"] = check_run or None
+              print(capture(Path("/sys/devices/system/cpu/online"), Path("/proc/cpuinfo"),
+                            Path(sys.argv[1]), metadata))
+          PY
+          )
+          case "$verdict" in MATCH) code=2 ;; MISS) code=1 ;; *) exit 1 ;; esac
+          printf 'P16 run=%s pick=%s commit=%s cpu=%s\n' \
+            "$GITHUB_RUN_ID" "$ATTEMPT" "$GITHUB_SHA" "$verdict"
+          # Decimal fields and colons only: Actions string comparison ignores case.
+          printf 'verdict_code=%s\nreceipt=%s:%s:%s:%s\n' \
+            "$code" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ATTEMPT" "$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = 2 ]; then
+            printf 'evidence_dir=%s\n' "$evidence" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Record setup boundary before checkout
+        id: setup
+        if: ${{ steps.cpu.outputs.verdict_code == '2' }}
+        timeout-minutes: 1
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEWED_FIXTURE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          receipt="$GITHUB_REPOSITORY:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:$ATTEMPT:candidate:SETUP_BEGIN"
+          printf '%s\n' "$receipt"
+          printf '%s\n' "$receipt" > "$EVIDENCE_DIR/setup-receipt.txt"
+          printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
+      - name: Check out the exact reviewed main commit
+        if: ${{ steps.setup.outputs.receipt != '' }}
+        timeout-minutes: 2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.expected_head }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Capture same-runner QEMU and KVM capability
+        if: ${{ inputs.combined && steps.setup.outputs.receipt != '' }}
+        timeout-minutes: 7
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$GITHUB_SHA" = "$EXPECTED_HEAD"
+          test "$(sha256sum research/nv1k_p16/same_runner_capture.py | cut -d ' ' -f1)" = '096af4f6a1c79961bdba0db6dbcf28ae656eab7dbcc8f8f47f8b6f467f30d363'
+          test "$(sha256sum research/nv1k_p16/same_runner_inventory.json | cut -d ' ' -f1)" = '112f44312b3dd2f00eaee96389c4a9857090ead75d0b34e2d84490857de5479a'
+          /usr/bin/python3 -I -S -B research/nv1k_p16/same_runner_capture.py capture \
+            "$EVIDENCE_DIR" research/nv1k_p16/same_runner_inventory.json
+      - name: Stage reviewed boot assets
+        if: ${{ steps.setup.outputs.receipt != '' }}
+        shell: bash
+        run: bash research/nv1k_paused/assets.sh "$RUNNER_TEMP/paused-assets" "$GITHUB_WORKSPACE/research/nv1k_paused"
+      - name: Run the paused transport check and verify cleanup
+        id: storage
+        if: ${{ steps.setup.outputs.receipt != '' }}
+        timeout-minutes: 8
+        env:
+          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo -n /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C /usr/bin/python3 -I -S -B research/nv1k_paused/paused_fixture.py "$RUNNER_TEMP/paused-assets" "$EVIDENCE_DIR"
+      - name: Record cleanup digest before upload
+        id: freeze
+        if: ${{ steps.storage.outcome == 'success' }}
+        shell: bash
+        env:
+          EVIDENCE_DIR: ${{ steps.cpu.outputs.evidence_dir }}
+        run: |
+          set -euo pipefail
+          test -s "$EVIDENCE_DIR/paused-cleanup.json"
+          cleanup_digest=$(/usr/bin/sha256sum "$EVIDENCE_DIR/paused-cleanup.json" | cut -d ' ' -f1)
+          [[ "$cleanup_digest" =~ ^[0-9a-f]{64}$ ]]
+          printf 'cleanup_sha256=%s\n' "$cleanup_digest" >> "$GITHUB_OUTPUT"
+      - name: Retain attempt evidence
+        id: evidence
+        if: ${{ always() && steps.cpu.outputs.evidence_dir != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: paused-${{ github.run_id }}-${{ github.run_attempt }}-pick-${{ inputs.attempt }}
+          path: ${{ steps.cpu.outputs.evidence_dir }}
+          if-no-files-found: error
+          retention-days: 14
+      - name: Bind cleanup to the retained artifact
+        id: acknowledge
+        if: ${{ steps.freeze.outcome == 'success' && steps.evidence.outcome == 'success' }}
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
+          CLEANUP_DIGEST: ${{ steps.freeze.outputs.cleanup_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          [[ "$CLEANUP_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          # Pilot acceptance requires manual readback of the downloaded ZIP and its cleanup/log digests.
+          receipt="$GITHUB_REPOSITORY:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$GITHUB_SHA:$ATTEMPT:candidate:PAUSED_AND_CLEANUP_VERIFIED:$ARTIFACT_ID:$ARTIFACT_DIGEST:$CLEANUP_DIGEST"
+          printf '%s\n' "$receipt"
+          printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
