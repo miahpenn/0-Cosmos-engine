@@ -50,14 +50,14 @@ def run_vm(mapper, assets, evidence, nonce):
             parent,child=socket.socketpair()
             stack.callback(parent.close); stack.callback(child.close)
             # A private connected FD, never a listening test or management endpoint.
-            argv+=['-qtest',f'socket,fd={child.fileno()}','-qtest-log','/dev/null']
+            argv+=['-chardev',f'socket,id=pausedtest,fd={child.fileno()}', '-qtest','chardev:pausedtest','-qtest-log','/dev/null']
             stderr=stack.enter_context(open(evidence/'qemu.stderr','xb'))
             proc=None
             try:
                 proc=subprocess.Popen(argv,pass_fds=fds+(child.fileno(),),stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,stderr=stderr,start_new_session=True,preexec_fn=deny_kvm_run)
                 child.close()
-                chan=stack.enter_context(parent.makefile('rwb',buffering=0))
+                chan=stack.enter_context(parent.makefile('rwb'))
                 def response():
                     line=proc.stdout.readline(256*1024)
                     require(line.endswith(b'\n'),'missing QMP response')
