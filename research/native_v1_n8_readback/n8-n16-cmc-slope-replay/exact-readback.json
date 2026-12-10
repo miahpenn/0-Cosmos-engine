@@ -1,0 +1,70 @@
+{
+  "N8-original": {
+    "archived_record_sha256": "dd816eef77b99987287d0aa0063c941fc7b09fb42c45b655ab26ed4e8e3e256a",
+    "baseline_comparators": {
+      "packed": true,
+      "rate": true,
+      "numerical_flux": true,
+      "physical_flux": true
+    },
+    "exact_slope_delta_rounded": {
+      "3/4": -1.180701031241993e-19,
+      "7/8": -2.307216964611357e-19,
+      "1": -2.204364686287562e-19
+    },
+    "exact_numerical_flux_delta_rounded": -3.755818423088241e-19,
+    "exact_physical_flux_delta_rounded": -4.408729372575124e-19
+  },
+  "N8-held_first": {
+    "archived_record_sha256": "dd816eef77b99987287d0aa0063c941fc7b09fb42c45b655ab26ed4e8e3e256a",
+    "baseline_comparators": {
+      "packed": true
+    },
+    "exact_slope_delta_rounded": {
+      "3/4": -2.1044140009368507e-19,
+      "7/8": -3.03582208295875e-19,
+      "1": -2.8653911516339287e-19
+    },
+    "exact_numerical_flux_delta_rounded": -4.780659454276317e-19,
+    "exact_physical_flux_delta_rounded": -5.730782303267857e-19
+  },
+  "N8-change_between_held_inputs": {
+    "3/4": -9.237129696948577e-20,
+    "7/8": -7.286051183473931e-20,
+    "1": -6.610264653463668e-20
+  },
+  "N16-original": {
+    "archived_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+    "baseline_comparators": {
+      "packed": true,
+      "rate": true,
+      "numerical_flux": true,
+      "physical_flux": true
+    },
+    "exact_slope_delta_rounded": {
+      "3/4": 5.222912499019842e-20,
+      "7/8": 9.551892426236159e-20,
+      "1": -2.815899114144951e-20
+    },
+    "exact_numerical_flux_delta_rounded": 1.2240363308810033e-19,
+    "exact_physical_flux_delta_rounded": -5.631798228289902e-20
+  },
+  "N16-held_first": {
+    "archived_record_sha256": "934480d6dfb0af5ecebc2d2dd1af5b2ce243092353770a551edd0381df1887b7",
+    "baseline_comparators": {
+      "packed": true
+    },
+    "exact_slope_delta_rounded": {
+      "3/4": -8.9160189209831e-21,
+      "7/8": 3.436384473747717e-20,
+      "1": -8.932553626899545e-20
+    },
+    "exact_numerical_flux_delta_rounded": 7.054283300895045e-23,
+    "exact_physical_flux_delta_rounded": -1.786510725379909e-19
+  },
+  "N16-change_between_held_inputs": {
+    "3/4": -6.114514391118152e-20,
+    "7/8": -6.115507952488441e-20,
+    "1": -6.116654512754594e-20
+  }
+}

@@ -274,6 +274,10 @@ extend the independently verified zero-step readback to N=16 and compare
 the centered and historical load formulas on both saved systems.
 The archived diagnostics above use the historical CMC pin.
 
+The [saved-state N=8/N=16 zero-step replay](n8-n16-cmc-slope-replay/README.md)
+reproduces the archived legacy outputs and compares the signed shared-face
+slope changes from the centered RHS on both held gauges.
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The
