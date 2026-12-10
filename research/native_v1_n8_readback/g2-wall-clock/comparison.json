@@ -1,0 +1,214 @@
+{
+  "N16": {
+    "analytic_last_centre_lapse": "35599289551136443/35595445589770240",
+    "analytic_slope_slot_flux": -7.826350385674828e-18,
+    "captured_flux_by_slot": {
+      "33": -7.826350385674828e-18
+    },
+    "completion": {
+      "attempt_id": "b89d84c5364a4a1cb2b524f6ac63af5c",
+      "attempt_sha256": "647d4b8283f99e864bfc974868c53331c5abfed20b68f17e570b4bfacfeb700e",
+      "calls": {
+        "scaled_solve": 1,
+        "source": 1,
+        "time_steps": 0,
+        "wall_clock_i": 1
+      },
+      "entry_point": "native-v1-g2-wall-clock-i/n16/v1",
+      "evidence_sha256": "04a3e5d4d2289149fd82a9e57d64f303244231283da10e69dbce84112360401f",
+      "preflight_sha256": "853164f6a468c9bfd0fc13611a73a08c86b2d54a183a1f776b4ccb95cf7e7949",
+      "score_sha256": "1204179f2440714f46a4619119a38649dd797233d8beff5523fad2b77af81006",
+      "status": "scored"
+    },
+    "derivative_flux": -7.826350385674828e-18,
+    "derivative_flux_bound": 1.0814168066568527e-17,
+    "encoded_Q_sha256": "62f513dbf3f45b781a33ea51878b45e1cdba46376b4949f3da755a9c6b9f571e",
+    "last_centre_lapse": 1.0001079902583747,
+    "last_centre_y": "961/1024",
+    "prescribed_flux": 0.0,
+    "projected_rate": 1.0003795708639358,
+    "projected_rate_hex": "0x1.0018e02472766p+0",
+    "quadrature_nodes": 1152,
+    "rate_error_ulp_at_analytic_target": 0.14167167105658313,
+    "solve_residual_inf": 1.1109369734091756e-17,
+    "wall_lapse": 1.0
+  },
+  "N8": {
+    "analytic_last_centre_lapse": "1061229604/1060826945",
+    "analytic_slope_slot_flux": 4.425861883022866e-17,
+    "captured_flux_by_slot": {
+      "15": -5.2945624792712886e-18,
+      "17": 4.425861883022867e-17
+    },
+    "completion": {
+      "attempt_id": "00ef986a80e94678b65f2975ae10fced",
+      "attempt_sha256": "32804e7b0b381ef48e66e9e16e26f57981070e56221720dec8b9b1587d93d8f7",
+      "calls": {
+        "scaled_solve": 1,
+        "source": 1,
+        "time_steps": 0,
+        "wall_clock_i": 1
+      },
+      "entry_point": "native-v1-g2-wall-clock-i/n8/v1",
+      "evidence_sha256": "98de7dfe6da71632d9addccd5ef9fc032a45599b2d80d3d9f3b143563cabd9fc",
+      "preflight_sha256": "a679159b3e6b5f257f04b2c1c42673636f59535db107a98e65026cb36cfd7436",
+      "score_sha256": "9c53cfd028108f98af9299378bb54b62604d1f9ce8eef65ff45bfd9a766889bd",
+      "status": "scored"
+    },
+    "derivative_flux": 3.8964056350957376e-17,
+    "derivative_flux_bound": 4.9553181309500117e-17,
+    "encoded_Q_sha256": "b9288449e115b89071a64d26f684ae35e7ea19386a07c17782528a6f808f1f0e",
+    "last_centre_lapse": 1.0003795708639358,
+    "last_centre_y": "225/256",
+    "prescribed_flux": 0.0,
+    "projected_rate": 1.0003795708639356,
+    "projected_rate_hex": "0x1.0018e02472765p+0",
+    "quadrature_nodes": 576,
+    "rate_error_ulp_at_analytic_target": -0.8583283289434168,
+    "solve_residual_inf": 1.2477882656112146e-17,
+    "wall_lapse": 1.0
+  },
+  "analytic_rate": "1061229604/1060826945",
+  "archive_sha256": {
+    "G2-N16-launcher-offline-review.zip": "540dfdd28b4f6b36839421968b050b37ecd93ec7d1239ca021944ed3748eedcb",
+    "G2-N16-zero-step-wall-clock-evaluation.zip": "f656017e851a2367eebe7a7746163901516a896e36ffe70a3d31ad26a393d69e",
+    "G2-N8-held-launcher-offline-review.zip": "364f7341faabfd32582171a374a997a36409fb14e501af756d0c9f103faa0867",
+    "G2-N8-zero-step-wall-clock-evaluation.zip": "da27ddb6240831fc3139d8fbf354c9efcaf2f8c697cac4ea1a08c4262242dcaf"
+  },
+  "max_shared_face_lapse_difference": 2.949029909160572e-17,
+  "max_shared_face_y_slope_difference": 3.858025010572419e-15,
+  "native_source_commit": "c6bf41af96522c645b8fc9fc6c8a0427fa69c3fe",
+  "new_native_calls": 0,
+  "runtime": {
+    "bytecode_disabled": true,
+    "environment": {
+      "NPY_DISABLE_CPU_FEATURES": "AVX512_SPR,AVX512_ICL,AVX512_CLX,AVX512_CNL,AVX512_SKX",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_CORETYPE": "SkylakeX",
+      "OPENBLAS_NUM_THREADS": "1"
+    },
+    "isolated": true,
+    "numpy": "2.3.5",
+    "numpy_cpu_dispatch": [
+      "SSSE3",
+      "SSE41",
+      "POPCNT",
+      "SSE42",
+      "AVX",
+      "F16C",
+      "FMA3",
+      "AVX2",
+      "AVX512F",
+      "AVX512CD"
+    ],
+    "openblas": {
+      "core": "SkylakeX",
+      "numpy_library_sha256": "ee2039cf13a45e1e89f04d0cea9585657d93ffaa425594e1935161013fdf4e12",
+      "scipy_library_sha256": "8fb864c29cac4b25f6e2c139491ea96f2724dde42d51394f84e9c4a622e34790",
+      "threads": 1,
+      "version": "0.3.30"
+    },
+    "python": "3.12.16",
+    "python_executable_sha256": "23bc148d2b48964b621c5561ff2b81c1d9c7b717967a7491efbf12f4304882b5",
+    "scipy": "1.17.0"
+  },
+  "saved_call_counts_each": {
+    "scaled_solve": 1,
+    "source": 1,
+    "time_steps": 0,
+    "wall_clock_i": 1
+  },
+  "shared_faces": [
+    {
+      "N16_lapse_error": 9.924110743979065e-18,
+      "N16_minus_N8_lapse": 2.949029909160572e-17,
+      "N16_minus_N8_y_slope": 3.858025010572419e-15,
+      "N16_y_slope_error": 6.065294283569237e-15,
+      "N8_lapse_error": -1.9566188347626654e-17,
+      "N8_y_slope_error": 2.207269272996818e-15,
+      "r": "0",
+      "y": "0"
+    },
+    {
+      "N16_lapse_error": 9.31773396444749e-18,
+      "N16_minus_N8_lapse": 2.6020852139652106e-17,
+      "N16_minus_N8_y_slope": -7.401486830834377e-17,
+      "N16_y_slope_error": 5.790528249290389e-16,
+      "N8_lapse_error": -1.6703118175204616e-17,
+      "N8_y_slope_error": 6.530676932373827e-16,
+      "r": "1/8",
+      "y": "1/64"
+    },
+    {
+      "N16_lapse_error": -1.277999850801137e-18,
+      "N16_minus_N8_lapse": 2.0816681711721685e-17,
+      "N16_minus_N8_y_slope": -2.6830389761774615e-16,
+      "N16_y_slope_error": 3.2402685115593365e-16,
+      "N8_lapse_error": -2.2094681562522822e-17,
+      "N8_y_slope_error": 5.923307487736798e-16,
+      "r": "1/4",
+      "y": "1/16"
+    },
+    {
+      "N16_lapse_error": -7.283377009213627e-18,
+      "N16_minus_N8_lapse": 1.1275702593849246e-17,
+      "N16_minus_N8_y_slope": -9.235036977563802e-17,
+      "N16_y_slope_error": 3.228647573535823e-16,
+      "N8_lapse_error": -1.8559079603062873e-17,
+      "N8_y_slope_error": 4.1521512712922035e-16,
+      "r": "3/8",
+      "y": "9/64"
+    },
+    {
+      "N16_lapse_error": -5.45994972638023e-18,
+      "N16_minus_N8_lapse": 9.107298248878237e-18,
+      "N16_minus_N8_y_slope": -1.0837891430864623e-17,
+      "N16_y_slope_error": 2.003284145982659e-16,
+      "N8_lapse_error": -1.4567247975258467e-17,
+      "N8_y_slope_error": 2.1116630602913055e-16,
+      "r": "1/2",
+      "y": "1/4"
+    },
+    {
+      "N16_lapse_error": -5.1444878512088674e-18,
+      "N16_minus_N8_lapse": 5.204170427930421e-18,
+      "N16_minus_N8_y_slope": -6.086749038515112e-18,
+      "N16_y_slope_error": 8.956710296229405e-17,
+      "N8_lapse_error": -1.034865827913929e-17,
+      "N8_y_slope_error": 9.565385200080916e-17,
+      "r": "5/8",
+      "y": "25/64"
+    },
+    {
+      "N16_lapse_error": -5.343437922298393e-18,
+      "N16_minus_N8_lapse": -1.3010426069826053e-18,
+      "N16_minus_N8_y_slope": 3.318601432303457e-18,
+      "N16_y_slope_error": 7.305745804415944e-18,
+      "N8_lapse_error": -4.0423953153157876e-18,
+      "N8_y_slope_error": 3.987144372112488e-18,
+      "r": "3/4",
+      "y": "9/16"
+    },
+    {
+      "N16_lapse_error": -1.632747038092949e-19,
+      "N16_minus_N8_lapse": 6.505213034913027e-19,
+      "N16_minus_N8_y_slope": -1.9927079929169476e-17,
+      "N16_y_slope_error": -4.2363268226301483e-17,
+      "N8_lapse_error": -8.137960073005976e-19,
+      "N8_y_slope_error": -2.2436188297132007e-17,
+      "r": "7/8",
+      "y": "49/64"
+    },
+    {
+      "N16_lapse_error": 0.0,
+      "N16_minus_N8_lapse": 0.0,
+      "N16_minus_N8_y_slope": -2.6042484607951744e-17,
+      "N16_y_slope_error": -3.913175192837414e-18,
+      "N8_lapse_error": 0.0,
+      "N8_y_slope_error": 2.212930941511433e-17,
+      "r": "1",
+      "y": "1"
+    }
+  ],
+  "wall_overlay_blob": "98e92b5b44a8503713f8bc869f5c9af1fbf094eb"
+}

@@ -278,6 +278,12 @@ The [saved-state N=8/N=16 zero-step replay](n8-n16-cmc-slope-replay/README.md)
 reproduces the archived legacy outputs and compares the signed shared-face
 slope changes from the centered RHS on both held gauges.
 
+## G-2 manufactured wall clock
+
+The [verified N=8/N=16 wall-clock comparison](g2-wall-clock/README.md)
+records the common manufactured cubic, signed wall fluxes and bounds,
+shared-face comparison, and exact evidence archives.
+
 ## Repository integration
 
 These snapshots preserve the collector fixes on the historical source. The
