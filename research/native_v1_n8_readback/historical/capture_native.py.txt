@@ -1,0 +1,218 @@
+"""Read-only capture for one frozen Native weak-port evaluation."""
+import hashlib
+import json
+import sys
+
+
+SOURCE_LAYOUT = {
+    "y": (384,), "r": (384,), "wr": (384,), "wv": (384,),
+    "B": (384, 8), "J": (384,), "s2": (384,), "a": (384,),
+    "g": (384,), "f": (6, 384), "L": (3, 384),
+}
+ASSEMBLY_LAYOUT = {
+    "M": (8, 8), "rf": (3, 8), "rp": (3, 8),
+    "flux": (3,), "physical_flux": (3,), "boundary_delta": (3,),
+    "Fc": (3, 8), "Pc": (3, 8),
+}
+SOLVE_SHAPES = {"M": (8, 8), "load": (8, 3), "result": (8, 3)}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+class WeakCapture:
+    def __init__(self, np, parent, weak, solve, *, weak_lines=(30, 31, 32), solve_line=284):
+        self.np = np
+        self.parent = parent.__code__
+        self.weak = weak.__code__
+        self.solve = solve.__code__
+        self.before_load, self.before_solve, self.after_solve = weak_lines
+        self.solve_line = solve_line
+        self.images = {}
+        self.order = []
+        self.weak_frame = None
+        self.roles = {}
+        self.finished = False
+        self.failure = None
+
+    def copy(self, name, value, shape):
+        np = self.np
+        require(name not in self.images, f"duplicate capture {name}")
+        require(isinstance(value, np.ndarray) and value.shape == shape
+                and value.dtype == np.dtype("<f8"), f"wrong shape/dtype for {name}")
+        data = value.tobytes(order="C")
+        require(np.isfinite(np.frombuffer(data, dtype="<f8")).all(), f"nonfinite {name}")
+        self.images[name] = (shape, data)
+
+    def array(self, name):
+        shape, data = self.images[name]
+        return self.np.frombuffer(data, dtype="<f8").reshape(shape)
+
+    def match(self, name, array):
+        require(self.images[name][0] == array.shape
+                and self.images[name][1] == array.tobytes(order="C"), f"byte join failed for {name}")
+
+    def global_trace(self, frame, event, arg):
+        if event != "call":
+            return None
+        if frame.f_code is self.weak:
+            require(self.weak_frame is None and not self.finished
+                    and frame.f_back is not None and frame.f_back.f_code is self.parent,
+                    "unexpected weak-port invocation")
+            self.weak_frame = frame
+            self.order.append("weak.call")
+            parent_values = frame.f_back.f_locals
+            for name in ("y", "a", "g", "J"):
+                self.copy("matter." + name, parent_values[name], (192,))
+            self.copy("matter.Pi", parent_values["f"][5], (192,))
+            self.copy("matter.weights", parent_values["mg"].w, (8, 24))
+            self.copy("matter.dm_rates", parent_values["mr"]["dark_matter"], (3, 8))
+            return self.trace_weak
+        if frame.f_code is self.solve and self.weak_frame is not None and frame.f_back is self.weak_frame:
+            if self.weak_frame.f_lineno == self.before_solve:
+                index = len(self.roles)
+                require(index < 2, "unexpected selected solve")
+                role = ("field", "momentum")[index]
+                self.roles[frame] = role
+                self.order.append(role + ".call")
+                return self.trace_solve
+        return None
+
+    def trace_weak(self, frame, event, arg):
+        if event == "return":
+            if arg is None:
+                self.order.append("weak.aborted")
+                return None
+            require(self.order[-1] == "weak.rates" and isinstance(arg, tuple),
+                    "weak port exited before retaining rates")
+            self.match("public.sr", arg[0])
+            self.order.append("weak.return")
+            self.weak_frame = None
+            self.finished = True
+            return None
+        if event != "line":
+            return self.trace_weak
+        line = frame.f_lineno
+        values = frame.f_locals
+        if line == self.before_load:
+            if self.order[-1] == "weak.source":
+                # CPython 3.13 reports repeated same-line events for the
+                # inlined stiffness comprehension. Recheck, never replace.
+                for key in SOURCE_LAYOUT:
+                    self.match("source." + key, values[key])
+                self.match("source.q", values["al"].coeff)
+                return self.trace_weak
+            require(self.order[-1] == "weak.call", "source trace went backwards")
+            for key, shape in SOURCE_LAYOUT.items():
+                self.copy("source." + key, values[key], shape)
+            self.copy("source.q", values["al"].coeff, (18,))
+            self.order.append("weak.source")
+        elif line == self.before_solve:
+            for key in ("L", "B", "wv"):
+                self.match("source." + key, values[key])
+            if self.order[-1] in ("weak.assembled", "field.return", "momentum.return"):
+                for key in ASSEMBLY_LAYOUT:
+                    self.match("assembled." + key, values[key])
+                return self.trace_weak
+            require(self.order[-1] == "weak.source", "assembly trace out of sequence")
+            for key, shape in ASSEMBLY_LAYOUT.items():
+                self.copy("assembled." + key, values[key], shape)
+            self.order.append("weak.assembled")
+        elif line == self.after_solve:
+            self.match("field.result", values["ft"].T)
+            self.match("momentum.result", values["pt"].T)
+            if self.order[-1] == "weak.rates":
+                self.match("public.sr", values["sr"])
+                return self.trace_weak
+            require(self.order[-1] == "momentum.return", "solution trace out of sequence")
+            self.copy("public.sr", values["sr"], (6, 8))
+            self.order.append("weak.rates")
+        return self.trace_weak
+
+    def trace_solve(self, frame, event, arg):
+        role = self.roles[frame]
+        if event == "line" and frame.f_lineno == self.solve_line:
+            values = frame.f_locals
+            require(values["structure"] == 101
+                    and values["lower"] is False and values["transposed"] is False,
+                    "unexpected LAPACK variant")
+            require(values["overwrite_a"] is False and values["overwrite_b"] is False,
+                    "unexpected overwrite flags")
+            self.copy(role + ".M", values["a1"], SOLVE_SHAPES["M"])
+            self.copy(role + ".load", values["b1"], SOLVE_SHAPES["load"])
+            self.match("assembled.M", values["a1"])
+            self.match_load(role, values["b1"])
+            self.order.append(role + ".operands")
+        if event == "return":
+            if arg is None:
+                self.order.append(role + ".aborted")
+                return None
+            require(self.order[-1] == role + ".operands", "solve exited before operand capture")
+            self.copy(role + ".result", arg, SOLVE_SHAPES["result"])
+            self.order.append(role + ".return")
+            return None
+        return self.trace_solve
+
+    def match_load(self, role, array):
+        name = "assembled." + ("rf" if role == "field" else "rp")
+        require(array.shape == SOLVE_SHAPES["load"]
+                and array.tobytes(order="C") == self.array(name).T.tobytes(order="C"),
+                "actual solver load differs from assembled load")
+
+    def run(self, function, *args):
+        require(sys.gettrace() is None and not self.images, "capture needs a fresh trace slot")
+        sys.settrace(self.global_trace)
+        try:
+            return function(*args)
+        except BaseException as exc:
+            self.failure = f"{type(exc).__name__}: {exc}"
+            raise
+        finally:
+            sys.settrace(None)
+            self.weak_frame = None
+            self.roles.clear()
+
+    def save(self, out, *, public_row=None, binding=None):
+        metadata = {}
+        for name, (shape, data) in self.images.items():
+            path = out / (name + ".f64")
+            with path.open("xb") as file:
+                file.write(data)
+            metadata[name] = {"file": path.name, "shape": shape, "dtype": "<f8",
+                              "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        manifest = {"events": self.order, "completed_weak_port": self.finished,
+                    "failure": self.failure, "images": metadata, "public_binding": False}
+        try:
+            if public_row is not None:
+                self.validate(public_row, binding)
+                manifest["public_binding"] = True
+                manifest["public_record_sha256"] = binding["record_sha256"]
+                manifest["input_digest"] = binding["input_digest"]
+        except Exception as exc:
+            manifest["validation_error"] = str(exc)
+            raise
+        finally:
+            with (out / "manifest.json").open("x") as file:
+                json.dump(manifest, file, indent=2)
+                file.write("\n")
+
+    def validate(self, row, binding):
+        expected = [
+            "weak.call", "weak.source", "weak.assembled",
+            "field.call", "field.operands", "field.return",
+            "momentum.call", "momentum.operands", "momentum.return",
+            "weak.rates", "weak.return",
+        ]
+        require(self.finished and self.order == expected, "incomplete weak call sequence")
+        require(row["status"] == binding["status"] == "valid"
+                and row["kind"] == binding["kind"] == "initial"
+                and row["t"] == 0 and binding["half_tick"] == 0
+                and binding["resolution"] == 8 and binding["stride"] == 1
+                and row["input_digest"] == binding["input_digest"] == row["rate"]["external_digest"],
+                "public attempt does not bind to the selected zero step")
+        self.match("public.sr", self.np.asarray(row["rate"]["weak"]["scalar_rates"], dtype="<f8"))
+        self.match("source.q", self.np.asarray(row["rate"]["solved_lapse"][:-1], dtype="<f8"))
+        self.match("matter.dm_rates",
+                   self.np.asarray(row["rate"]["matter_rates"]["dark_matter"], dtype="<f8"))

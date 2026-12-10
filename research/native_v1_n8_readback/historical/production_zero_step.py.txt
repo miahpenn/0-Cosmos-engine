@@ -1,0 +1,150 @@
+"""Draft for one reviewed production initial-stage RHS readback."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+
+root = Path.cwd()
+packet = Path(__file__).resolve().parent
+source = "86615700e88e63fa5d8e3857759b4b42d82b0a03"
+vendor_pin = "d6052d605673ce9d82cdc99b0df79855fa2ea215"
+fixture_hash = "cc60ae4c7446993eb021cd00fc004b434b243badc85ee0152d8e108238dc6597"
+
+def git(directory, *args):
+    return subprocess.check_output(["git", "-C", str(directory), *args], text=True).strip()
+
+def check_source():
+    vendor = root / "vendor/bb-palatini-unified-r0"
+    for checkout, pin in ((root, source), (vendor, vendor_pin)):
+        if git(checkout, "rev-parse", "HEAD") != pin or git(checkout, "status", "--porcelain"):
+            raise ValueError("incorrect or dirty source checkout")
+    if git(root, "ls-tree", "HEAD", "vendor/bb-palatini-unified-r0").split()[2] != vendor_pin:
+        raise ValueError("vendor gitlink differs from expected revision")
+    if hashlib.sha256((packet / "i5_shared_fixture.py").read_bytes()).hexdigest() != fixture_hash:
+        raise ValueError("production fixture hash mismatch")
+
+def persist_json(path, payload):
+    pending = path.with_suffix(".pending")
+    with pending.open("x") as file:
+        json.dump(payload, file, indent=2, allow_nan=False)
+        file.write("\n")
+        file.flush()
+        os.fsync(file.fileno())
+    pending.rename(path)
+
+
+def capture_returns(kernel, stage, out, record_scalars, record_matter, check_input, encode_array):
+    scalar_rates, species_rates, _ = kernel._rhs(stage)
+    check_input()
+    primary = {
+        "scalars": record_scalars(scalar_rates),
+        "matter": {name: record_matter(v) for name, v in species_rates.items()},
+        "input_sha256": hashlib.sha256((out / "inputs.json").read_bytes()).hexdigest(),
+        "temporal_steps": 0,
+    }
+    persist_json(out / "scalar-matter-rates.json", primary)
+    geometry_rates = kernel._geometry_stage_terms(
+        stage.grid, stage.geometry, stage.scalars, stage.matter, None
+    )
+    check_input()
+    mapped_blocks = ("explicit", "primary_l2", "primary_l3")
+    array_blocks = ("lambda_l2", "lambda_l3")
+    if geometry_rates.keys() != set(mapped_blocks + array_blocks):
+        raise ValueError("unexpected production geometry split")
+    split = {name: {key: encode_array(value) for key, value in geometry_rates[name].items()}
+             for name in mapped_blocks}
+    split.update({name: encode_array(geometry_rates[name]) for name in array_blocks})
+    persist_json(out / "geometry-rates.json", {"geometry_split": split})
+    return primary, split
+
+
+def evaluate(out):
+    check_source()
+    sys.path.insert(0, str(root))
+    from tools.native_v1_runtime_preflight import require_profile
+    require_profile("historical", report_path=out / "runtime.json")
+
+    import numpy as np
+    from engine import scalar_system, v55_pirk_adapter
+    from engine.matter_system import Species, validate_species_admissibility
+    from engine.production_kernel import ProductionState, V55ProductionKernel
+    from engine.v55_matter import metric_slice_from_q
+
+    vendor = root / "vendor/bb-palatini-unified-r0"
+    for module in v55_pirk_adapter.vendor_modules():
+        if not Path(module.__file__).resolve().is_relative_to(vendor):
+            raise ValueError("vendor module resolved outside pinned checkout")
+    if not (scalar_system.coupling_active() and scalar_system.SD_MATTER_SPLIT_FOLLOWS_PHI):
+        raise ValueError("unexpected physics configuration")
+
+    geometry_names = ("a", "b", "X", "Aa", "K", "Lambda", "alpha", "beta", "B")
+    scalar_names = ("S", "PS", "D", "PD", "phi", "Pi")
+    state = V55ProductionKernel()
+    fixture = runpy.run_path(str(packet / "i5_shared_fixture.py"))
+    accepted = fixture["build_i5_n8_production_state"](state)
+    grid, matter, scalars = accepted.grid, accepted.matter, accepted.scalars
+    g0 = accepted.geometry.copy()
+    if (accepted.t, accepted.tau, accepted.e_folds, grid.n, grid.r_max) != (0, 0, 0, 8, 1):
+        raise ValueError("unexpected initial slice")
+    if any(np.any(v.momentum_r) for v in (matter.dark_matter, matter.baryons, matter.radiation)):
+        raise ValueError("fixture matter momentum is nonzero")
+
+    def record_geometry(g):
+        return {name: getattr(g, name).tolist() for name in geometry_names}
+
+    def record_matter(v):
+        return {name: getattr(v, name).tolist() for name in ("rest", "energy_t", "momentum_r")}
+
+    def record_scalars(v):
+        return {name: getattr(v, name).tolist() for name in scalar_names}
+
+    initial_geometry = record_geometry(accepted.geometry)
+    initial_scalars = record_scalars(scalars)
+    initial_matter = {name: record_matter(getattr(matter, name))
+                      for name in ("dark_matter", "baryons", "radiation")}
+    validate_species_admissibility(metric_slice_from_q(grid, g0), matter.radiation,
+                                  Species.RADIATION, stage="initial")
+    g0.alpha, projected_kdot = state._solve_lapse_for_state(grid, g0, scalars, matter, None)
+    g0.beta.fill(0.0)
+    g0.B.fill(0.0)
+    validate_species_admissibility(metric_slice_from_q(grid, g0), matter.radiation,
+                                  Species.RADIATION, stage="initial")
+    stage0 = ProductionState(grid=grid, geometry=g0, scalars=scalars, matter=matter)
+    stage_record = record_geometry(g0)
+    inputs = {
+        "checkout": source, "vendor": vendor_pin, "fixture_sha256": fixture_hash,
+        "time": 0, "radius": grid.centers.tolist(), "incoming_geometry": initial_geometry,
+        "stage_geometry": stage_record, "scalars": initial_scalars, "matter": initial_matter,
+    }
+    persist_json(out / "inputs.json", inputs)
+    if not np.all((g0.alpha >= 0.5) & (g0.alpha <= 2)):
+        raise ValueError("refreshed lapse outside signed-readout enclosure")
+
+    def check_input():
+        if (record_geometry(g0) != stage_record or record_geometry(accepted.geometry) != initial_geometry
+                or record_scalars(scalars) != initial_scalars
+                or any(record_matter(getattr(matter, name)) != values for name, values in initial_matter.items())):
+            raise ValueError("initial-stage data changed during readback")
+
+    try:
+        primary, split = capture_returns(
+            state, stage0, out, record_scalars, record_matter, check_input,
+            lambda v: np.asarray(v).tolist(),
+        )
+        persist_json(out / "rates.json", {
+            **primary, "geometry_split": split, "cmc_projected_kdot": float(projected_kdot)
+        })
+    except Exception as exc:
+        persist_json(out / "failure.json", {
+            "exception": type(exc).__name__, "detail": str(exc),
+            "scalar_matter_record_saved": (out / "scalar-matter-rates.json").exists(),
+            "geometry_record_saved": (out / "geometry-rates.json").exists(),
+        })
+        raise
+
+
+if __name__ == "__main__":
+    raise SystemExit("Offline draft. No execution entry point adopted.")

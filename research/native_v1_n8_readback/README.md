@@ -1,0 +1,56 @@
+# Frozen N=8 zero-step readback
+
+This directory records the two collector corrections and the offline comparison
+of the Native V1 and production V5.5 readbacks for the same homogeneous rest
+slice. Both readbacks use source commit
+`86615700e88e63fa5d8e3857759b4b42d82b0a03` and vendor commit
+`d6052d605673ce9d82cdc99b0df79855fa2ea215`. Both stop before time stepping.
+
+## Collector corrections
+
+The files in [historical](historical/) are the exact reviewed retry source as
+text. The failed attempts, their sources, and the scope and runtime receipts
+remain in the evidence archives.
+
+| Collector | Correction in the authorized retry | Retry source SHA-256 |
+| --- | --- | --- |
+| [Native](historical/capture_native.py.txt) | Repeated CPython 3.13 line events from the inlined stiffness comprehension check against the first byte snapshot. The first attempt stopped before either selected scalar solve. The retry retained the 384-node source, each solve's normalized matrix and load, both results, and the joins to the guarded initial row. | `f68363c15cc2f8ceade30223868534473d2af18008903f694183fb2b31d8f2e6` |
+| [Production](historical/production_zero_step.py.txt) | Persist scalar and matter rates before handling geometry. Serialize the three mapped geometry blocks and the two array-valued Lambda blocks according to their actual types. The first attempt failed during serialization after the evaluations. | `2557b2509f160366c2ce4bc24018bbc182fd20f15edbca3dcb377677bb550588` |
+
+## Retained evidence and readers
+
+| Archive | SHA-256 |
+| --- | --- |
+| `N8-Native-zero-step-evidence.zip` | `ff61382d94e75b53678b7a88db0366bd0d6746f15fc7d12e74c02de4f6dfc7cf` |
+| `N8-production-stage0-evidence.zip` | `cff510377c44247eb6050d8c144fdba2abff892cf6ccffd305abb128f9d80177` |
+| `N8-instantaneous-rate-ledger.zip` | `b04fdd1cd71b973ccbc25cd2b25a7c7e01bf9c9af646695b7e86e10ac708d969` |
+
+The first two archives are the input to both readers. Place them beside this
+README in a scratch copy of this directory. The standard-library readers
+verify the archives and their manifests before writing JSON beside each script.
+
+| Reader | Retained output SHA-256 |
+| --- | --- |
+| [compare_saved_rates.py](n8-clock-review/compare_saved_rates.py) writes `same-clock-comparison.json` | `3c727637ead2a8bfaf1514c32495e5391b63200f3c6ef2023f192620f69ef596` |
+| [compare_instantaneous.py](n8-rate-ledger/compare_instantaneous.py) writes `instantaneous-rate-ledger.json` | `1a792884fd3a7cce8d076ee5131e46284009232e60c67e5d8890439fb0bcde48` |
+
+The signed dark-matter energy gain and scalar energy loss agree within their
+combined bounds at all eight radial rows and the domain aggregate on the
+reference proper-time clock at \(r=1/16\). The comparison accounts for the
+Native shell mean and production cell-centre sample separately.
+
+The instantaneous ledger certifies the six Native scalar rates and reports
+the production field-rate bounds. The production momentum-like scalar rates
+`PS`, `PD`, and `Π̇` still need full bounds. The production centre's K-rate
+discrepancy is concentrated in the L2 lapse Laplacian term at about
+`+9.0002e-14`. The exact first-cell volume map needed for the Native centre
+and domain Hamiltonian readouts is absent from the retained capture.
+
+## Repository integration
+
+These snapshots preserve the collector fixes on the historical source. The
+readers operate on saved bytes with no engine entry point. Adoption of a live
+capture route requires its own source identity and review. The production W1
+lapse-operator change is tracked in [draft PR #620](https://github.com/miahpenn/0-Cosmos-engine/pull/620).
+The frozen N=8 result provides a separate centre L2 diagnostic on the
+historical source. Scientific admission remains false.
