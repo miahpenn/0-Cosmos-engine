@@ -149,6 +149,10 @@ jobs:
             ["engine/production_kernel.py"]="216ba0a4fbfe2590bf704cae3ddc801dc8655ae0"
             ["engine/worldtube.py"]="c263a786b2057f4a427243899ae507e8a0c0c8c5"
           )
+          # PR #633: owner-authorized lattice worldtube correction, exact blob only.
+          declare -A authorized_worldtube_wall_heads=(
+            ["engine/worldtube.py"]="7dd7ff8ee052156efd6223d2af63070ef7538ab2"
+          )
           declare -A authorized_lane_b_heads=(
             ["engine/matter_system.py"]="0969f4d996e4f8e0fc5b70a7dff147f024907302"
             ["engine/matter_rhs.py"]="0153c232ee15b5a9d3dbac37ea858e4d2d730011"
@@ -165,6 +169,7 @@ jobs:
             cmc_centre_row_authorized="${authorized_cmc_centre_row_heads[$path]:-}"
             initializer_origin_authorized="${authorized_initializer_origin_heads[$path]:-}"
             ledger_shift_authorized="${authorized_ledger_shift_heads[$path]:-}"
+            worldtube_wall_authorized="${authorized_worldtube_wall_heads[$path]:-}"
             sd_quartic_authorized="${authorized_sd_quartic_heads[$path]:-}"
             shared_constants_authorized="${authorized_shared_constants_heads[$path]:-}"
             hand_floor_step2_authorized="${authorized_hand_floor_step2_heads[$path]:-}"
@@ -176,7 +181,7 @@ jobs:
             w1_supplied_slice_authorized="${authorized_w1_supplied_slice_heads[$path]:-}"
             eight_node_areal_authorized="${authorized_eight_node_areal_heads[$path]:-}"
             g1_volume_readout_authorized="${authorized_g1_volume_readout_heads[$path]:-}"
-            if [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ]; then
+            if [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
               printf 'Unapproved head blob for protected runtime path %s: %s\n' "$path" "$head_blob"
               exit 1
             fi
@@ -250,6 +255,12 @@ jobs:
           )
           for path in "${!authorized_off_audit_heads[@]}"; do
             if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_off_audit_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
+          # Preserve the older exact off-audit pins; recognize this additional exact head.
+          for path in "${!authorized_worldtube_wall_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_worldtube_wall_heads[$path]}" ]; then
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done

@@ -183,6 +183,12 @@ AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS = {
 }
 
 
+# PR #633: owner-authorized worldtube wall readout, only at the reviewed blob.
+AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS = {
+    "engine/worldtube.py": "7dd7ff8ee052156efd6223d2af63070ef7538ab2",
+}
+
+
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
         blob for blob in (
@@ -191,6 +197,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_CMC_CENTRE_ROW_HEAD_BLOBS.get(path),
             AUTHORIZED_INITIALIZER_ORIGIN_HEAD_BLOBS.get(path),
             AUTHORIZED_LEDGER_SHIFT_HEAD_BLOBS.get(path),
+            AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
             AUTHORIZED_SD_QUARTIC_HEAD_BLOBS.get(path),
             AUTHORIZED_SHARED_CONSTANTS_HEAD_BLOBS.get(path),
             AUTHORIZED_HAND_FLOOR_STEP2_HEAD_BLOBS.get(path),
@@ -210,6 +217,7 @@ AUTHORIZED_RUNTIME_PATHS = (
     | frozenset(AUTHORIZED_CMC_CENTRE_ROW_HEAD_BLOBS)
     | frozenset(AUTHORIZED_INITIALIZER_ORIGIN_HEAD_BLOBS)
     | frozenset(AUTHORIZED_LEDGER_SHIFT_HEAD_BLOBS)
+    | frozenset(AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS)
     | frozenset(AUTHORIZED_SD_QUARTIC_HEAD_BLOBS)
     | frozenset(AUTHORIZED_SHARED_CONSTANTS_HEAD_BLOBS)
     | frozenset(AUTHORIZED_HAND_FLOOR_STEP2_HEAD_BLOBS)
@@ -322,11 +330,15 @@ AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
 
 def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> list[str]:
     """Remove changed paths whose head blob is the exact authorized off-audit repair blob."""
-    authorized = AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS
-    return [
-        path for path in changed_paths
-        if authorized.get(path) is None or head_blob_of(path) != authorized[path]
-    ]
+    remaining = []
+    for path in changed_paths:
+        exact = {blob for blob in (
+            AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.get(path),
+            AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
+        ) if blob is not None}
+        if not exact or head_blob_of(path) not in exact:
+            remaining.append(path)
+    return remaining
 
 
 def _unexpected_source_pinned_paths(
