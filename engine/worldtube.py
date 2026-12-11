@@ -32,8 +32,25 @@ def areal_radius_derivative(grid, geometry):
     even fields. The derivative stencil must therefore use odd-field ghost
     parity for R; the resulting derivative is even and regular at the origin.
     """
+    from . import lattice_wall
+
     R = areal_radius(grid, geometry)
-    return grid.cell_derivative_fourth(R, parity=-1)
+    if not lattice_wall.is_lattice_wall(grid):
+        return grid.cell_derivative_fourth(R, parity=-1)
+
+    # Centre parity is not an outer value condition. Extend R=r sqrt(b)/X
+    # through the metric ghosts, with explicit field roles: the generic
+    # wall dispatch can confuse distinct fields if their samples are equal.
+    h, wall = grid.dr, grid.r_max
+    centres = wall - (np.arange(grid.n)[::-1] + 0.5) * h
+    rg = wall + (np.arange(2) + 0.5) * h
+    # Same W1b rule as lattice_wall for b: zero slope of r^3 (1-b^(3/2)).
+    b_data = centres**3 * (1.0 - np.asarray(geometry.b)**1.5)
+    bg = (1.0 - grid._wall_ghosts(b_data, 2) / rg**3) ** (1.0 / 1.5)
+    Xg = grid._wall_ghosts(np.asarray(geometry.X), 2)  # W1, not a tensor ghost.
+    Rg = rg * np.sqrt(bg) / Xg
+    ext = np.concatenate((-R[1::-1], R, Rg))
+    return (ext[:-4] - 8.0 * ext[1:-3] + 8.0 * ext[3:-1] - ext[4:]) / (12.0 * h)
 
 
 def invariant_chi(grid, geometry):
