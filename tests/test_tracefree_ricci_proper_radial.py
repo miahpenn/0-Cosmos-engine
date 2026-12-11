@@ -895,3 +895,62 @@ def test_g1_volume_readout_authorization_is_exact_blob():
     paths = list(off_audit)
     assert _drop_authorized_off_audit_paths(paths, lambda path: off_audit[path]) == []
     assert _drop_authorized_off_audit_paths(paths, lambda path: "f" * 40) == paths
+
+
+def test_worldtube_wall_authorization_exact_blob_and_path():
+    """Exercise both actual Ricci guards with only Git readbacks mocked."""
+    import os
+    import subprocess
+    import textwrap
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
+        AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS,
+        SOURCE_BLOBS,
+        _drop_authorized_off_audit_paths,
+        _source_blob_matches,
+    )
+
+    path = "engine/worldtube.py"
+    old = "c263a786b2057f4a427243899ae507e8a0c0c8c5"
+    new = "7dd7ff8ee052156efd6223d2af63070ef7538ab2"
+    sibling = "engine/valencia.py"
+    assert AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS == {path: new}
+    assert AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS[path] == old
+    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows"
+                / "tracefree-ricci-proper-radial.yml").read_text(encoding="utf-8")
+    guard = workflow.split("      - name: Fail closed on source/vendor drift and physics edits\n", 1)[1]
+    guard = textwrap.dedent(guard.split("        run: |\n", 1)[1].split(
+        "\n      - name: Run full repository regression suite", 1)[0])
+    mock = r'''
+git() {
+  case "$1" in
+    fetch) return 0 ;;
+    diff) printf '%s\n' "$CHANGED_PATH" ;;
+    rev-parse)
+      local path="${2#*:}"
+      if [[ "$path" == "vendor/bb-palatini-unified-r0" ]]; then
+        printf '%s\n' "$VENDOR_COMMIT"
+      elif [[ "$2" == HEAD:* && "$path" == "$CHANGED_PATH" ]]; then
+        printf '%s\n' "$CHANGED_BLOB"
+      else
+        printf '%s\n' "${blobs[$path]:-}"
+      fi ;;
+    *) return 99 ;;
+  esac
+}
+'''
+    for blob in (old, new, "0" * 40):
+        match = blob != "0" * 40
+        assert _source_blob_matches(path, SOURCE_BLOBS[path], SOURCE_BLOBS[path], blob) is match
+        assert _drop_authorized_off_audit_paths([path], lambda _: blob) == ([] if match else [path])
+        env = dict(os.environ, SOURCE_COMMIT="historical", VENDOR_COMMIT="vendor",
+                   CHANGED_PATH=path, CHANGED_BLOB=blob)
+        result = subprocess.run(["bash", "-c", mock + guard], env=env, text=True, capture_output=True)
+        assert (result.returncode == 0) is match, result.stdout + result.stderr
+    assert not _source_blob_matches(sibling, SOURCE_BLOBS[sibling], SOURCE_BLOBS[sibling], new)
+    assert _drop_authorized_off_audit_paths([sibling], lambda _: new) == [sibling]
+    for changed in (sibling, "engine/worldtube_sibling.py"):
+        env = dict(os.environ, SOURCE_COMMIT="historical", VENDOR_COMMIT="vendor",
+                   CHANGED_PATH=changed, CHANGED_BLOB=new)
+        result = subprocess.run(["bash", "-c", mock + guard], env=env, text=True, capture_output=True)
+        assert result.returncode != 0 and changed in result.stdout, result.stdout + result.stderr
