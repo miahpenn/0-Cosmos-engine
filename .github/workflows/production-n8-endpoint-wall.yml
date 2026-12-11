@@ -1,0 +1,16 @@
+name: Production N8 endpoint wall (inert seed)
+on:
+  push:
+    branches: [research/production-n8-endpoint-wall]
+    paths: [research/production-n8-endpoint/launch-intent.json]
+permissions:
+  contents: read
+jobs:
+  held:
+    if: ${{ github.run_attempt == 1 && github.event.created == false && github.event.deleted == false && github.event.forced == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: |
+          echo 'Inert seed: live entry and ledger writer intentionally absent' >&2
+          exit 1

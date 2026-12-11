@@ -1,0 +1,7 @@
+{
+  "engine_imports": 0,
+  "packet_sha256": "7eacfb2a59da6dc749ded82041731abd3292f4c66738f1957e1f255e8c752d22",
+  "reason": "runtime field cpu_model: INTEL(R) XEON(R) PLATINUM 8573C",
+  "status": "stopped",
+  "wall_calls": 0
+}
