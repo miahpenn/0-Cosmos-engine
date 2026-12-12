@@ -121,6 +121,8 @@ AUTHORIZED_HAND_FLOOR_STEP2_HEAD_BLOBS = {
 # Re-authorised by the wall follow-up (Nov 16 2026): the fluids-clock-rate diagnostic and the N/A boundary-flux
 # mismatch on the wall (diagnostics only; no evolution change).
 AUTHORIZED_LATTICE_WALL_HEAD_BLOBS = {
+    # Owner-authorized exact quartic wall coefficients (2026-12-12 UTC).
+    "engine/lattice_wall.py": "b4c3c08a9891a5329c2e40899e2851aa1069389a",
     "engine/production_kernel.py": "2d9a085667b2ef4adc96e32b6d57dbd610ee0eef",
 }
 
