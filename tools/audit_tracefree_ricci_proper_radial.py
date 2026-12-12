@@ -202,6 +202,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_INITIALIZER_ORIGIN_HEAD_BLOBS.get(path),
             AUTHORIZED_LEDGER_SHIFT_HEAD_BLOBS.get(path),
             AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
+            AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS.get(path),
             AUTHORIZED_SD_QUARTIC_HEAD_BLOBS.get(path),
             AUTHORIZED_SHARED_CONSTANTS_HEAD_BLOBS.get(path),
             AUTHORIZED_HAND_FLOOR_STEP2_HEAD_BLOBS.get(path),
@@ -339,6 +340,13 @@ AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
 }
 
 
+# Owner-authorized rational quartic table (2026-12-12 UTC).
+# The Ricci reference uses the open edge. Ordinary wall trajectories can change.
+AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS = {
+    "engine/lattice_wall.py": "b4c3c08a9891a5329c2e40899e2851aa1069389a",
+}
+
+
 def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> list[str]:
     """Remove changed paths whose head blob is the exact authorized off-audit repair blob."""
     remaining = []
@@ -346,6 +354,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
         exact = {blob for blob in (
             AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.get(path),
             AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
+            AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS.get(path),
         ) if blob is not None}
         if not exact or head_blob_of(path) not in exact:
             remaining.append(path)

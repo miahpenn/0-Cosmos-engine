@@ -118,13 +118,16 @@ def _poly_weights(g, value_constraint):
     """Ghost weights at s = +h/2, +3h/2 (units of h) from the quartic through the last four cells (s = -1/2, -3/2,
     -5/2, -7/2) with zero slope at the wall (value_constraint False) or a prescribed wall value (True; the fifth
     weight multiplies the wall value)."""
-    xs = np.array([-0.5, -1.5, -2.5, -3.5])
-    A = np.vstack([np.vstack([xs**p for p in range(5)]).T,
-                   np.array([1.0, 0, 0, 0, 0]) if value_constraint else np.array([0, 1.0, 0, 0, 0])])
-    inv = np.linalg.inv(A)
-    sg = np.array([0.5, 1.5][:g])
-    P = np.vstack([sg**p for p in range(5)]).T
-    return P @ inv
+    # In units of h, reproduce monomials of degree 0..4 at both targets.
+    # Column five multiplies p(0) or p'(0). Round each exact ratio once,
+    # independent of the LAPACK implementation used by the host.
+    if value_constraint:
+        rows = ((-4, 2, -4/5, 1/7, 128/35),
+                (-30, 20, -9, 12/7, 128/7))
+    else:
+        rows = ((17/22, 9/22, -5/22, 1/22, 12/11),
+                (-135/22, 265/22, -135/22, 27/22, 60/11))
+    return np.array(rows[:g], dtype=float)
 
 
 _PW = {(g, v): _poly_weights(g, v) for g in (1, 2) for v in (False, True)}

@@ -82,13 +82,30 @@ def _poly_weights(g, value_constraint):
     """Ghost weights at s = +h/2, +3h/2 (units of h) from the quartic through the last four cells (s = -1/2, -3/2,
     -5/2, -7/2) with zero slope at the wall (value_constraint False) or a prescribed wall value (True; the fifth
     weight multiplies the wall value)."""
-    xs = np.array([-0.5, -1.5, -2.5, -3.5])
-    A = np.vstack([np.vstack([xs**p for p in range(5)]).T,
-                   np.array([1.0, 0, 0, 0, 0]) if value_constraint else np.array([0, 1.0, 0, 0, 0])])
-    inv = np.linalg.inv(A)
-    sg = np.array([0.5, 1.5][:g])
-    P = np.vstack([sg**p for p in range(5)]).T
-    return P @ inv
+    # Independent reference: start with the cubic through the four cells.
+    # Add a multiple of their nodal polynomial to impose the wall datum.
+    from fractions import Fraction
+    from math import prod
+
+    xs = tuple(Fraction(-i, 2) for i in (1, 3, 5, 7))
+
+    def nodal(nodes, s):
+        return prod(s - x for x in nodes)
+
+    def constraint(nodes):
+        if value_constraint:
+            return nodal(nodes, 0)
+        return sum(nodal([x for x in nodes if x != omitted], 0) for omitted in nodes)
+
+    rows = []
+    for s in (Fraction(1, 2), Fraction(3, 2))[:g]:
+        wall = nodal(xs, s) / constraint(xs)
+        row = []
+        for x in xs:
+            others = [y for y in xs if y != x]
+            row.append((nodal(others, s) - wall * constraint(others)) / nodal(others, x))
+        rows.append(row + [wall])
+    return np.array(rows, dtype=float)
 
 
 _PW = {(g, v): _poly_weights(g, v) for g in (1, 2) for v in (False, True)}
