@@ -7,8 +7,9 @@ Supersedes ../effective_capture_PROPOSED.py (3287bb41...).
 |---|---|
 | build_capture.py | text substitution on ../effective.py (a8666c74), never runs it |
 | effective_capture.py | the capture source; sha256 pinned in capture_driver.py |
-| capture_driver.py | pin, gate, dryload (inert), capture (one ruler per command) |
-| test_capture.py | 18 unit tests: build, recorder on a synthetic stand-in loop, seal wiring, gate |
+| capture_driver.py | dryload (inert, both rulers), gate, capture (one ruler per command), stage |
+| test_capture.py | 37 unit tests: build, recorder, seal wiring, gate, budget, dryload, stage, capture command (synthetic stand-in source) |
+| contract_records.json | the three records' shapes, tick ranges and rows per chunk |
 
 effective_capture.py differs from effective.py by exactly four lines:
 1. `capture_setup(r,sig)` after the sponge line: the actual runtime grid and sigma.
@@ -23,10 +24,44 @@ The hooks copy into preallocated NPY v1 files and never assign to the live array
 duplicate or out-of-order boundary or step, or an extra step, stops the capture.
 After the evolution each record is sealed and read back with ../readback_verify.py.
 
-Runtime gate: reuses the hash-pinned Q3a checks (rounding, subnormal, x**3) and compares this
-host with runtime_pin.json (CPU model, flags digest, cores, glibc, Python, NumPy, ghost-constant
-hex). The pin is written by `pin` during the dry load, so the capture must run on the same
-container as its dry load; a rebuilt container with another CPU fails the gate.
+## Pre-freeze fixes (Finch and Dot on 2e2e22cb; Jeremiah's relayed "Build the fixes", 22:19Z)
 
-Run order, each on its own go: `pin` + `dryload` (inert, no evolution), then `capture --onset 90`,
-then `capture --onset 80`, each one foreground command with OMP/OPENBLAS/MKL_NUM_THREADS=1.
+All values below are PROPOSED. None changes a predeclared gate.
+
+1. **Pin digest.** `dryload` writes runtime_pin.json and prints its sha256, which Jeremiah records.
+   `gate` and `capture` take that digest on its own (`--expect-pin-sha256`), read the pin once and
+   stop before step 0 if the bytes differ. The gate reports three verdicts separately:
+   runtime equal (CPU model, flags digest, cores, glibc, Python, NumPy, NumPy SIMD dispatch and
+   BLAS line, ghost-constant hex), same container (boot id, host name, a local token written by
+   the dry load), and same code (driver, verifier, capture source, contract, Q3a gate and spec).
+   Plus the Q3a numeric checks and single threading. Any failure: exit 2, no physics step, and no
+   automatic move to another host.
+2. **Whole-command budget.** One timer of 570 s starts when the command starts and covers pin,
+   gate, hashing, evolution, seal, readback and sums. An overrun writes INCOMPLETE.json, writes
+   no completion manifest, exits 3, and uses up that ruler's attempt (attempts/onsetNN.json next
+   to the pin): no retry under the same dry load. A ruler folder without
+   completion_manifest.json is INCOMPLETE.
+3. **Dry load.** Inert. Stages both rulers in one command: records are built in a local scratch
+   folder (memory-mapped, outside /mnt/project-files), sealed into chunks written straight to
+   `--out`, which must be inside /mnt/project-files, and read back from there against the local
+   original. Each of `--out` and `--scratch` needs 3 GB free (two rulers are 0.82 GB of records).
+   It writes dryload_receipt.json with the pin digest, each ruler's completion digest, bytes
+   and seal and readback times. The capture source bytes are read once, hashed and compiled.
+4. **Drive route.** Each ruler folder ends with completion_manifest.json, listing every file with
+   its size and sha256 and each record's manifest. `stage` copies one ruler folder to a local
+   upload folder (Drive uploads can't read /mnt/project-files paths), re-hashes every copy, runs
+   `verify-bundle` on it and writes an upload plan beside it. It uploads nothing. Duet's check:
+   `python3 readback_verify.py verify-bundle --dir <download> --expect-completion-sha256 <recorded
+   digest> --contract capture/contract_records.json`.
+5. **Verifier.** `verify` now requires the contract's shape, tick range and rows per chunk, and
+   fails a manifest that disagrees with them. contract_records.json holds the three records'
+   shapes and ranges and is hash-pinned in the driver, which stops if its own constants differ.
+
+Fallback host: the 9V74 on GitHub Actions (Jeremiah's decision, relayed by Lumen). The HP is out.
+Nothing moves to another host automatically; a switch needs its own go.
+
+Run order, each on its own go: `dryload`, then `capture --onset 90`, then `capture --onset 80`, each
+one foreground command with OMP/OPENBLAS/MKL_NUM_THREADS=1, then `stage` and upload per ruler.
+
+Note: reading back from /mnt/project-files may be served from that mount's local cache, so it
+does not prove the remote copy. Duet's download check is the independent readback.

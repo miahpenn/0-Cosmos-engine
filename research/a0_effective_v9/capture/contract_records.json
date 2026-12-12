@@ -1,0 +1,15 @@
+{
+ "schema": "a0-capture-contract/1",
+ "status": "PROPOSED",
+ "source": "A0 capture declaration r7 (Drive 1NGCkCAYHmhO-NnVD96JFgp4bxlnMUO_Y) with Amendment 1 (1a05PxvlV32RejN1oK_uZYGanOl18Nc19) and Amendment 2 (1dzXmZSak1x7D_Y1j6fMPpHc-1tpVTXtr)",
+ "descr": "<f8",
+ "fortran_order": false,
+ "rows_per_chunk": 64,
+ "records": {
+  "trajectory": {"shape": [4003, 4, 2400], "tick_start": 9999, "tick_end": 14001},
+  "q3_cache": {"shape": [4001, 2, 802], "tick_start": 10000, "tick_end": 14000},
+  "q3_drift": {"shape": [4000, 2, 802], "tick_start": 10000, "tick_end": 13999}
+ },
+ "rulers": [90, 80],
+ "small_files": ["r.npy", "sig.npy", "tick_row_sha256.txt", "run_record.json", "SHA256SUMS"]
+}

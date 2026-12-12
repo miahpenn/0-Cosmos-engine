@@ -3,7 +3,7 @@
 
 Standard library only. It never imports the capture or engine code.
 
-Two commands:
+Three commands:
 
   seal    Split one NPY v1 record (first axis = tick) into chunk files:
           chunk 0 = the NPY header, then chunks of at most --rows rows.
@@ -20,8 +20,19 @@ Two commands:
               with no gap, duplicate or reordering;
             - the whole-file sha256 of the reassembled stream;
             - optionally, byte equality with an original file.
+          The declared shape, tick range and rows per chunk are required
+          arguments, taken from the contract (capture/contract_records.json),
+          not from the manifest being checked.
           Exit 0 = READBACK VERIFIED, 1 = FAILED, 2 = usage or input error.
           The result is printed as one JSON line (for a job log).
+
+  verify-bundle
+          The Drive-route check, for a downloaded copy of one ruler folder:
+          the completion manifest's sha256 against an independently recorded
+          digest; every listed file present with its size and sha256, and no
+          unlisted file; then `verify` on every record named in the contract
+          file, with the contract's shape, tick range and rows per chunk.
+          Exit 0 = BUNDLE VERIFIED, 1 = FAILED, 2 = usage or input error.
 
 Nothing here judges the physics. It attests bytes, coverage and seals only.
 """
@@ -34,6 +45,9 @@ import sys
 
 MAGIC = b"\x93NUMPY"
 SCHEMA = "a0-readback-manifest/1"
+COMPLETION_SCHEMA = "a0-completion-manifest/1"
+CONTRACT_SCHEMA = "a0-capture-contract/1"
+COMPLETION_NAME = "completion_manifest.json"
 READ = 1 << 20
 
 
@@ -162,10 +176,15 @@ def cmd_seal(a):
     return 0
 
 
-def verify(dest, manifest_name, expect_manifest_sha, want_shape=None,
-           want_tick_start=None, want_tick_end=None, original=None):
-    """Return (ok, findings, summary). Never raises on a data problem."""
+def verify(dest, manifest_name, expect_manifest_sha, want_shape,
+           want_tick_start, want_tick_end, want_rows, original=None):
+    """Return (ok, findings, summary). Never raises on a data problem.
+
+    want_shape, want_tick_start, want_tick_end and want_rows are the contract's
+    values; they are required so that no check rests on the manifest alone."""
     bad = []
+    if None in (want_shape, want_tick_start, want_tick_end, want_rows):
+        return False, ["contract shape, tick range and rows per chunk are required"], {}
     mpath = os.path.join(dest, manifest_name)
     try:
         with open(mpath, "rb") as f:
@@ -181,12 +200,18 @@ def verify(dest, manifest_name, expect_manifest_sha, want_shape=None,
         bad.append("manifest schema %r" % m.get("schema"))
         return False, bad, {}
     shape = tuple(m["shape"])
-    if want_shape is not None and shape != tuple(want_shape):
-        bad.append("manifest shape %r, declared %r" % (shape, tuple(want_shape)))
-    if want_tick_start is not None and m["tick_start"] != want_tick_start:
-        bad.append("tick_start %r, declared %r" % (m["tick_start"], want_tick_start))
-    if want_tick_end is not None and m["tick_end"] != want_tick_end:
-        bad.append("tick_end %r, declared %r" % (m["tick_end"], want_tick_end))
+    if shape != tuple(want_shape):
+        bad.append("manifest shape %r, contract %r" % (shape, tuple(want_shape)))
+    if m["tick_start"] != want_tick_start:
+        bad.append("tick_start %r, contract %r" % (m["tick_start"], want_tick_start))
+    if m["tick_end"] != want_tick_end:
+        bad.append("tick_end %r, contract %r" % (m["tick_end"], want_tick_end))
+    if m["rows_per_chunk"] != want_rows:
+        bad.append("rows_per_chunk %r, contract %r" % (m["rows_per_chunk"], want_rows))
+    if want_tick_end - want_tick_start + 1 != tuple(want_shape)[0]:
+        bad.append("contract tick range does not match contract shape[0]")
+    if bad:
+        return False, bad, dict(manifest_sha256=msha)
     if m["tick_end"] - m["tick_start"] + 1 != shape[0]:
         bad.append("tick range does not match shape[0]")
     if m["row_bytes"] != row_bytes(shape):
@@ -204,6 +229,8 @@ def verify(dest, manifest_name, expect_manifest_sha, want_shape=None,
     names = [c.get("file") for c in chunks]
     if len(set(names)) != len(names):
         bad.append("duplicate chunk file names")
+    if any(not isinstance(n, str) or os.path.basename(n) != n or n in ("", ".", "..") for n in names):
+        bad.append("chunk file names must be plain names in the destination directory")
     if bad:
         return False, bad, dict(manifest_sha256=msha)
     whole = hashlib.sha256()
@@ -248,10 +275,95 @@ def verify(dest, manifest_name, expect_manifest_sha, want_shape=None,
 
 def cmd_verify(a):
     ok, bad, summary = verify(a.dest, a.manifest, a.expect_manifest_sha256,
-                              parse_shape(a.shape) if a.shape else None,
-                              a.tick_start, a.tick_end, a.original)
+                              parse_shape(a.shape), a.tick_start, a.tick_end, a.rows,
+                              a.original)
     out = dict(command="verify", result="READBACK VERIFIED" if ok else "READBACK FAILED",
                findings=bad, **summary)
+    print(json.dumps(out, sort_keys=True))
+    return 0 if ok else 1
+
+
+def load_contract(path):
+    with open(path, "rb") as f:
+        raw = f.read()
+    c = json.loads(raw)
+    if c.get("schema") != CONTRACT_SCHEMA:
+        raise ValueError("contract schema %r" % c.get("schema"))
+    for name, r in c["records"].items():
+        if r["tick_end"] - r["tick_start"] + 1 != r["shape"][0]:
+            raise ValueError("contract record %s: tick range does not match shape" % name)
+    return c, sha256_bytes(raw)
+
+
+def _safe_rel(path):
+    return (isinstance(path, str) and path and not os.path.isabs(path)
+            and ".." not in path.replace("\\", "/").split("/"))
+
+
+def verify_bundle(folder, expect_completion_sha, contract):
+    """Check one downloaded ruler folder. Return (ok, findings, summary)."""
+    bad = []
+    try:
+        with open(os.path.join(folder, COMPLETION_NAME), "rb") as f:
+            cbytes = f.read()
+    except OSError as e:
+        return False, ["completion manifest unreadable: %s" % e], {}
+    csha = sha256_bytes(cbytes)
+    if csha != expect_completion_sha.lower():
+        return False, ["completion manifest sha256 %s does not match the recorded %s"
+                       % (csha, expect_completion_sha)], dict(completion_sha256=csha)
+    cm = json.loads(cbytes)
+    if cm.get("schema") != COMPLETION_SCHEMA:
+        return False, ["completion manifest schema %r" % cm.get("schema")], {}
+    listed = {}
+    for e in cm["files"]:
+        if not _safe_rel(e.get("path")) or e["path"] == COMPLETION_NAME:
+            bad.append("unsafe or reserved path %r" % e.get("path"))
+            continue
+        if e["path"] in listed:
+            bad.append("path %r listed twice" % e["path"])
+        listed[e["path"]] = e
+    present = set()
+    for root, _, files in os.walk(folder):
+        for fn in files:
+            rel = os.path.relpath(os.path.join(root, fn), folder).replace(os.sep, "/")
+            if rel != COMPLETION_NAME:
+                present.add(rel)
+    for rel in sorted(present - set(listed)):
+        bad.append("unlisted file %s" % rel)
+    for rel in sorted(set(listed) - present):
+        bad.append("missing file %s" % rel)
+    for rel in sorted(set(listed) & present):
+        p = os.path.join(folder, rel)
+        if os.path.getsize(p) != listed[rel]["bytes"]:
+            bad.append("%s is %d bytes, listed %d" % (rel, os.path.getsize(p), listed[rel]["bytes"]))
+        elif sha256_file(p) != listed[rel]["sha256"]:
+            bad.append("%s sha256 mismatch" % rel)
+    want = set(contract["records"])
+    if set(cm.get("records", {})) != want:
+        bad.append("records %r, contract %r" % (sorted(cm.get("records", {})), sorted(want)))
+    results = {}
+    for name in sorted(want & set(cm.get("records", {}))):
+        r, cr = cm["records"][name], contract["records"][name]
+        mrel = r["manifest"]
+        if mrel not in listed or not _safe_rel(mrel):
+            bad.append("record %s manifest %r not listed" % (name, mrel))
+            continue
+        ok, f, summ = verify(os.path.join(folder, os.path.dirname(mrel)), os.path.basename(mrel),
+                             r["manifest_sha256"], cr["shape"], cr["tick_start"], cr["tick_end"],
+                             contract["rows_per_chunk"])
+        if ok and summ.get("whole_sha256") != r["whole_sha256"]:
+            ok, f = False, ["whole sha256 differs from the completion manifest"]
+        results[name] = "READBACK VERIFIED" if ok else "READBACK FAILED"
+        bad.extend("%s: %s" % (name, x) for x in f)
+    return not bad, bad, dict(completion_sha256=csha, files=len(listed), records=results)
+
+
+def cmd_verify_bundle(a):
+    contract, contract_sha = load_contract(a.contract)
+    ok, bad, summary = verify_bundle(a.dir, a.expect_completion_sha256, contract)
+    out = dict(command="verify-bundle", result="BUNDLE VERIFIED" if ok else "BUNDLE FAILED",
+               contract_sha256=contract_sha, findings=bad, **summary)
     print(json.dumps(out, sort_keys=True))
     return 0 if ok else 1
 
@@ -270,14 +382,19 @@ def main(argv=None):
     v.add_argument("--dest", required=True)
     v.add_argument("--manifest", required=True)
     v.add_argument("--expect-manifest-sha256", required=True)
-    v.add_argument("--shape")
-    v.add_argument("--tick-start", type=int)
-    v.add_argument("--tick-end", type=int)
+    v.add_argument("--shape", required=True, help="contract shape, e.g. 4003,4,2400")
+    v.add_argument("--tick-start", type=int, required=True)
+    v.add_argument("--tick-end", type=int, required=True)
+    v.add_argument("--rows", type=int, required=True, help="contract rows per chunk")
     v.add_argument("--original")
+    b = sub.add_parser("verify-bundle")
+    b.add_argument("--dir", required=True)
+    b.add_argument("--expect-completion-sha256", required=True)
+    b.add_argument("--contract", required=True)
     a = p.parse_args(argv)
     try:
-        return cmd_seal(a) if a.cmd == "seal" else cmd_verify(a)
-    except (ValueError, OSError) as e:
+        return {"seal": cmd_seal, "verify": cmd_verify, "verify-bundle": cmd_verify_bundle}[a.cmd](a)
+    except (ValueError, OSError, KeyError, TypeError) as e:
         print(json.dumps(dict(command=a.cmd, result="ERROR", error=str(e))))
         return 2
 

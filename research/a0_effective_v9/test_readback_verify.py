@@ -8,7 +8,7 @@ import os
 import shutil
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 import numpy as np
 
@@ -43,7 +43,9 @@ class Base(unittest.TestCase):
 
     def verify(self, *extra, sha=None):
         return run(["verify", "--dest", self.dest, "--manifest", self.seal["manifest"],
-                    "--expect-manifest-sha256", sha or self.seal["manifest_sha256"], *extra])
+                    "--expect-manifest-sha256", sha or self.seal["manifest_sha256"],
+                    "--shape", ",".join(map(str, self.shape)), "--tick-start", str(self.tick0),
+                    "--tick-end", str(self.tick0 + self.shape[0] - 1), "--rows", "64", *extra])
 
 
 class TestSealVerify(Base):
@@ -112,7 +114,7 @@ class TestSealVerify(Base):
         self.assertTrue(any("layout implies" in f for f in out["findings"]))
 
     def test_declared_range_mismatch_fails(self):
-        code, out = self.verify("--tick-end", "14000")
+        code, out = run(["verify", "--dest", self.dest, "--manifest", self.seal["manifest"], "--expect-manifest-sha256", self.seal["manifest_sha256"], "--shape", ",".join(map(str, self.shape)), "--tick-start", str(self.tick0), "--tick-end", "14000", "--rows", "64"])
         self.assertEqual(code, 1)
 
     def test_original_differs_fails(self):
@@ -122,6 +124,106 @@ class TestSealVerify(Base):
         code, out = self.verify("--original", other)
         self.assertEqual(code, 1)
 
+    def test_contract_values_are_required(self):
+        with self.assertRaises(SystemExit) as cm, redirect_stderr(io.StringIO()):
+            rv.main(["verify", "--dest", self.dest, "--manifest", self.seal["manifest"],
+                     "--expect-manifest-sha256", self.seal["manifest_sha256"]])
+        self.assertEqual(cm.exception.code, 2)
+        ok, bad, _ = rv.verify(self.dest, self.seal["manifest"], self.seal["manifest_sha256"],
+                               None, None, None, None)
+        self.assertFalse(ok)
+
+    def test_contract_shape_mismatch_fails_on_an_honest_manifest(self):
+        code, out = self.verify("--shape", "4003,4,4")
+        self.assertEqual(code, 1)
+        self.assertTrue(any("contract" in f for f in out["findings"]))
+
+    def test_contract_rows_mismatch_fails(self):
+        code, out = self.verify("--rows", "32")
+        self.assertEqual(code, 1)
+
+    def test_contract_tick_start_mismatch_fails(self):
+        code, out = self.verify("--tick-start", "10000", "--tick-end", "14002")
+        self.assertEqual(code, 1)
+
+
+class TestBundle(Base):
+    """verify-bundle on a hand-made ruler folder: one record, the contract names it."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = os.path.join(self.tmp, "ruler")
+        os.makedirs(os.path.join(self.folder, "chunks"))
+        for fn in os.listdir(self.dest):
+            shutil.copy(os.path.join(self.dest, fn), os.path.join(self.folder, "chunks", fn))
+        with open(os.path.join(self.folder, "r.npy"), "wb") as f:
+            f.write(b"small file")
+        self.contract = os.path.join(self.tmp, "contract.json")
+        json.dump({"schema": rv.CONTRACT_SCHEMA, "rows_per_chunk": 64,
+                   "records": {"trajectory": {"shape": list(self.shape), "tick_start": 9999,
+                                              "tick_end": 14001}}}, open(self.contract, "w"))
+        self.write_completion()
+
+    def write_completion(self, drop=None):
+        files = []
+        for root, _, fs in os.walk(self.folder):
+            for fn in fs:
+                rel = os.path.relpath(os.path.join(root, fn), self.folder)
+                if rel in (rv.COMPLETION_NAME, drop):
+                    continue
+                p = os.path.join(root, fn)
+                files.append(dict(path=rel, bytes=os.path.getsize(p), sha256=rv.sha256_file(p)))
+        cm = dict(schema=rv.COMPLETION_SCHEMA, files=sorted(files, key=lambda e: e["path"]),
+                  records={"trajectory": dict(manifest="chunks/" + self.seal["manifest"],
+                                              manifest_sha256=self.seal["manifest_sha256"],
+                                              whole_sha256=self.seal["whole_sha256"])})
+        b = (json.dumps(cm, indent=1, sort_keys=True) + "\n").encode()
+        with open(os.path.join(self.folder, rv.COMPLETION_NAME), "wb") as f:
+            f.write(b)
+        self.csha = rv.sha256_bytes(b)
+
+    def bundle(self, sha=None):
+        return run(["verify-bundle", "--dir", self.folder, "--expect-completion-sha256",
+                    sha or self.csha, "--contract", self.contract])
+
+    def test_clean_bundle_passes(self):
+        code, out = self.bundle()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["records"], {"trajectory": "READBACK VERIFIED"})
+
+    def test_wrong_recorded_digest_fails(self):
+        self.assertEqual(self.bundle(sha="1" * 64)[0], 1)
+
+    def test_unlisted_file_fails(self):
+        open(os.path.join(self.folder, "extra.txt"), "w").write("x")
+        code, out = self.bundle()
+        self.assertEqual(code, 1)
+        self.assertTrue(any("unlisted" in f for f in out["findings"]))
+
+    def test_missing_file_fails(self):
+        os.remove(os.path.join(self.folder, "r.npy"))
+        self.assertEqual(self.bundle()[0], 1)
+
+    def test_flipped_chunk_byte_fails(self):
+        p = os.path.join(self.folder, "chunks", "trajectory.chunk0005.bin")
+        b = bytearray(open(p, "rb").read()); b[9] ^= 1; open(p, "wb").write(bytes(b))
+        self.assertEqual(self.bundle()[0], 1)
+
+    def test_contract_shape_differs_fails(self):
+        c = json.load(open(self.contract)); c["records"]["trajectory"]["shape"] = [4003, 4, 4]
+        c["records"]["trajectory"]["tick_end"] = 14001
+        json.dump(c, open(self.contract, "w"))
+        code, out = self.bundle()
+        self.assertEqual(code, 1)
+
+    def test_contract_names_an_absent_record_fails(self):
+        c = json.load(open(self.contract))
+        c["records"]["q3_cache"] = {"shape": [4001, 2, 802], "tick_start": 10000, "tick_end": 14000}
+        json.dump(c, open(self.contract, "w"))
+        self.assertEqual(self.bundle()[0], 1)
+
+
+class TestOverwrite(Base):
     def test_seal_refuses_overwrite(self):
         code, out = run(["seal", self.src, "--dest", self.dest, "--tick-start", "9999"])
         self.assertEqual(code, 2)
