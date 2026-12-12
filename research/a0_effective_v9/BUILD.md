@@ -55,3 +55,27 @@ Whether it is acceptable as the capture route is OPEN for Finch/Dot/Lumen review
 - That drift velocities rebuilt from (ps, a/b, dt) match the in-loop values bitwise.
 - NPY header length (128 B expected) for the capture file.
 - The historical run ended at T=350 (n=14000). Recording tick 14001 needs T >= 350.025.
+
+## Readback verifier (added on Jeremiah's relayed "Draft and build", 22:01Z)
+
+| File | sha256 |
+|---|---|
+| readback_verify.py | f72acb0c386296522cf6abfd3e59a15145c09e3794510699b7e79926e3e43d24 |
+| test_readback_verify.py | ac3d0663b0bff4550b91e58590b274801c99fa92fb67b1c5a66832df1822d14c |
+
+PROPOSED, standard library only, never imports capture or engine code.
+- `seal`: splits one NPY v1 record (first axis = tick) into chunk 0 (header) and
+  64-row chunks, writes `<name>.manifest.json`, prints the manifest sha256 for
+  the approver to record independently. Refuses to overwrite.
+- `verify`: checks the recorded manifest sha256, the header (magic, v1.0, `<f8`,
+  C order, declared shape, measured length), every chunk's length and sha256,
+  that the chunk list is exactly the layout the manifest's own fields imply
+  (contiguous offsets and ticks, no gap, duplicate or reordering), the
+  whole-file sha256, and optionally byte equality with an original.
+  Exit 0 READBACK VERIFIED, 1 FAILED, 2 input error; one JSON line for the job log.
+
+Tested only in this container on synthetic arrays: 17 unit tests pass
+(`python3 -m unittest test_readback_verify`), including shape [4003,4,3] with
+ticks 9999-14001 (header 128 B, 62x64 + 35 rows) and the full-size plan arithmetic
+for [4003,4,2400] (307,430,400 payload bytes). The full-size NPY v1 header for
+[4003,4,2400] `<f8` is 128 bytes with this container's NumPy. Not run on the 9V74.
