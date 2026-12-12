@@ -70,6 +70,15 @@ def main():
     chk("q0[0] D equals initial", same(A["q0D"][0], A["init_D"])[0])
     chk("p0[0] S equals initial", same(A["p0S"][0], A["init_PS"])[0])
     chk("p0[0] D equals initial", same(A["p0D"][0], A["init_PD"])[0])
+    # Starting arrays against the declared constants themselves, not only the capture's init_* (D-3).
+    N = spec.N_CELLS
+    for nm, arr, val in (("S", "init_S", spec.S0), ("D", "init_D", spec.C), ("P_S", "init_PS", spec.PS0),
+                         ("P_D", "init_PD", spec.PD0)):
+        chk("init %s equals declared %s on all %d cells" % (nm, float.hex(val), N),
+            *same(A[arr], np.full(N, val)))
+    for nm, arr, val in (("S", "q0S", spec.S0), ("D", "q0D", spec.C), ("P_S", "p0S", spec.PS0),
+                         ("P_D", "p0D", spec.PD0)):
+        chk("step 0 start %s equals declared constant" % nm, *same(A[arr][0], np.full(N, val)))
     a, b = acc(A["init_S"].copy(), A["init_D"].copy(), A["init_PS"].copy(), A["init_PD"].copy())
     chk("first cache a0[0] S", *same(A["a0S"][0], a))
     chk("first cache a0[0] D", *same(A["a0D"][0], b))
@@ -93,6 +102,20 @@ def main():
             for x, y in (("q0S", "q1S"), ("q0D", "q1D"), ("p0S", "p1S"), ("p0D", "p1D"), ("a0S", "a1S"), ("a0D", "a1D")):
                 chk("handoff %d->%d %s" % (n, n + 1, x), *same(A[x][n + 1], A[y][n]))
     chk("terminal cache a1[%d] present" % (ns_steps - 1), A["a1S"].shape[0] == ns_steps)
+
+    # x**3 on the captured operands (D-3): the force cubes every s and d it is given (q0 at step 0, q1 each
+    # step). Recompute the cube in the evo.py form on each full row, compare cells 0..TUBE_MAX with exact
+    # cubes, and require the error within POW_ULP_MAX ulp, the assumption of declaration Sec 2c.
+    worst = 0.0
+    T = spec.TUBE_MAX + 1
+    rows = [A["q0S"][0], A["q0D"][0]] + [A[k][n] for n in range(ns_steps) for k in ("q1S", "q1D")]
+    for row in rows:
+        got = row ** 3
+        for x, g in zip(row[:T].tolist(), got[:T].tolist()):
+            e = abs(Fraction(g) - Fraction(x) ** 3) / Fraction(float(np.spacing(abs(g))))
+            if e > worst:
+                worst = e
+    chk("x**3 on captured operands within %d ulp" % spec.POW_ULP_MAX, worst <= spec.POW_ULP_MAX, float(worst))
     out["pass"] = all(c["pass"] for c in out["checks"])
     out["n_checks"] = len(out["checks"])
     out["capture_npz_sha256"] = man["npz_sha256"]

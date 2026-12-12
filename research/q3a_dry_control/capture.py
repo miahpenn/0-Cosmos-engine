@@ -142,6 +142,11 @@ def main():
         if os.path.exists(os.path.join(args.outdir, fn)):
             cm.fail("capture already exists in %s; one capture only" % args.outdir)
     started = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    import gate                                   # runtime gate before the first step (D-3)
+    g = gate.runtime_gate()
+    if not g["pass"]:
+        cm.write_json(os.path.join(args.outdir, "runtime_gate_FAILED.json"), g)
+        cm.fail("runtime gate failed before any physics step: see runtime_gate_FAILED.json")
 
     r, N, sig, lap, acc = build_ops(setup)
     if N != spec.N_CELLS:
@@ -195,6 +200,7 @@ def main():
         "evo_sha256": spec.EVO_SHA256, "evo_setup_lines_5_9": setup, "evo_init_line_23": init,
         "evo_step_line_29": step,
         "source_sha256": cm.source_shas(),
+        "runtime_gate": g,
         "host": host_record(),
         "live_summaries_binary64": live,
     }

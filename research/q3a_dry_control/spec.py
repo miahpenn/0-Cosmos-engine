@@ -58,3 +58,13 @@ def check_constants():
     if int(round(RMAX / DR)) != N_CELLS:
         probs.append("grid size")
     return probs
+
+# Runtime gate (DECLARATION r1 Amendment D-3: host = this thread's own container, his words 2026-12-12
+# 18:33:50Z "Ok let's use yours"; replaces D-1's EPYC). Checked before the first physics step.
+HOST_CPU_MODEL = "Intel(R) Xeon(R) Processor @ 2.10GHz"      # exact /proc/cpuinfo model name
+HOST_CPU_FLAGS = ("fma", "avx2", "avx512f", "avx512dq", "avx512cd", "avx512bw", "avx512vl")
+HOST_GLIBC = "2.39"
+PY_VERSION = "3.13.18"
+NUMPY_VERSION = "2.5.3"
+THREAD_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+POW_ULP_MAX = 4          # declaration Sec 2c assumption for x**3 (pow within 4 ulp)

@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import common as cm  # noqa: E402
 import spec  # noqa: E402
-from ivl import IV, up_float  # noqa: E402
+from ivl import IV, enclose, up_float  # noqa: E402
 
 DR, HH, CC, PI = Q(spec.DR), Q(spec.H), Q(spec.C), Q(spec.PI)
 HALF = Q(1, 2)
@@ -252,8 +252,8 @@ def main():
                 for xh, xo in zip(xs, xt):
                     xq = Q(float(xh))
                     e_up.append(up_float(abs(xq - xo)))
-                    tl, th = IV.frac(xo).lo, IV.frac(xo).hi
-                    lo.append(min(float(xh), float(tl))); hi.append(max(float(xh), float(th)))
+                    tl, th = enclose(xo)
+                    lo.append(min(float(xh), tl)); hi.append(max(float(xh), th))
                 eps[v] = np.array(e_up)
                 box[v] = IV(lo, hi)
                 eps_max[J][v] = max(eps_max[J][v], float(eps[v].max()))

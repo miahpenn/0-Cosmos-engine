@@ -28,8 +28,18 @@ Declared on paper first: DECLARATION r1, Drive `15tIfRo8JBzSHcVHXUtWvolJsaingv_z
 
 `capture.py` without `--execute` only checks the evo file sha and line text.
 
-## Host (DECLARATION r1 Amendments D-1 `1nu7ZUzY3t9egIEMJuJz9qnh0EazQ3vuM`, D-2 `1--aXmpXQF6C9OUd6uQUEnUVBtrRYpzzF`)
-GitHub-hosted AMD EPYC 9V74 runner. `.github/workflows/q3a-dry-control.yml` dispatches up to 10 attempts
-(`q3a-dry-control-attempt.yml`); a new attempt only after a stage 1 CPU miss with zero steps, never once the
-run step starts. Python 3.13.5, NumPy 2.3.5 by wheel sha256, records printed to the job log.
-Both files are on this branch only; a dispatch also needs them on main and his run go.
+## Host (DECLARATION r1 Amendment D-3, Drive `1szwFeZNI_6pfQ5FXqbqGb5_AlC8LzrpK`)
+This thread's own container: Intel(R) Xeon(R) Processor @ 2.10GHz, AVX-512, glibc 2.39, Python 3.13.18,
+NumPy 2.5.3. It replaces D-1's EPYC (`1nu7ZUzY3t9egIEMJuJz9qnh0EazQ3vuM`). D-2's retries
+(`1--aXmpXQF6C9OUd6uQUEnUVBtrRYpzzF`) and the two `.github/workflows/q3a-dry-control*.yml` files are unused
+and stay as they are. Capture and replay run in one command, `bash run_all.sh --execute OUTDIR`, on the
+same container, well inside the 10-minute foreground limit. `bash run_all.sh --preflight` takes zero steps.
+
+## Pre-go items from Finch's review (D-3)
+- `gate.py` runs before the first step (preflight, and again inside `capture.py`): exact host, versions,
+  threads 1, round-to-nearest-even and no flush-to-zero or denormals-are-zero (scalar and array), and
+  `x**3` within 4 ulp over the declared operand ranges. A failure stops with zero steps.
+- `stagecheck.py` also checks the starting arrays against the declared constants and `x**3` on every
+  captured operand (cells 0-802) within 4 ulp, the assumption of declaration Sec 2c.
+- R holds a face-flux correction, -(h^2/4)(Phi(q1,a1) - Phi(q0,a0)), and no S end-storage term, so the
+  one omission changes C only.
