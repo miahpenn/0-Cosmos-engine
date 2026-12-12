@@ -31,3 +31,7 @@ def test_quartic_weights(g, value):
     assert actual.shape == (g, 5)
     assert actual.dtype == np.float64
     assert actual.tobytes() == expected.tobytes()
+
+    from research.lattice_cell_v1 import _PW as reference
+
+    assert reference[g, value].tobytes() == expected.tobytes()
