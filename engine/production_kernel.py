@@ -892,6 +892,22 @@ class V55ProductionKernel:
         return candidate
 
     def diagnostics(self, state: ProductionState, *, profiles: bool = False) -> dict:
+        return self._diagnostics_core(state, profiles=profiles)
+
+    def _diagnostics_core(self, state: ProductionState, *, profiles: bool,
+                          scored_endpoint=None, diagnostic_geometry=None) -> dict:
+        if (scored_endpoint is None) != (diagnostic_geometry is None):
+            raise ValueError("endpoint diagnostic rate and counter must travel together")
+        if scored_endpoint is not None:
+            from .structured_production_acceptance import _EndpointDiagnosticToken
+            if type(scored_endpoint) is not _EndpointDiagnosticToken:
+                raise ValueError("unverified endpoint diagnostics token")
+            scored_endpoint.check(state)
+
+        def geometry_call(name, fn, *args, **kwargs):
+            if diagnostic_geometry is not None:
+                diagnostic_geometry(name)
+            return fn(*args, **kwargs)
         # On the lattice wall the operators are bound to the evaluated slice; the open edge's grid is unchanged.
         grid = _wall.bind(state.grid, state.geometry)
         geom = state.geometry
@@ -910,7 +926,7 @@ class V55ProductionKernel:
                 grid, geom, state.scalars, state.matter,
                 electromagnetic_projection=electromagnetic_projection,
             )
-        raw = vacuum.constraints(grid, geom)
+        raw = geometry_call("constraints", vacuum.constraints, grid, geom)
 
         H = raw["hamiltonian"] - 16.0 * math.pi * total.rho
         M = raw["momentum"] - 8.0 * math.pi * total.j
@@ -927,7 +943,7 @@ class V55ProductionKernel:
         )
         mass = misner_sharp_mass_from_chi(R, chi)
 
-        explicit = moving.moving_puncture_explicit_rhs(grid, geom)
+        explicit = geometry_call("explicit", moving.moving_puncture_explicit_rhs, grid, geom)
         Rdot = R * (
             0.5 * explicit["b"] / geom.b
             - explicit["X"] / geom.X
@@ -936,7 +952,9 @@ class V55ProductionKernel:
         # Turnaround diagnostic: expose the CMC projection and radial lapse
         # response on the same slice. Diagnostic only; no evolution change.
         from .cmc_gauge import _proper_volume_weights, target_kdot
-        if _wall.is_lattice_wall(grid):
+        if scored_endpoint is not None:
+            cmc_kdot = scored_endpoint.kdot
+        elif _wall.is_lattice_wall(grid):
             # The wall's K-dot (W4): from the grid's clock, not from the projected K RHS.
             cmc_kdot = _wall.solve_wall_lapse(
                 grid, geom, state.scalars, state.matter
@@ -1193,14 +1211,14 @@ class V55ProductionKernel:
         # and the local total stress-energy contribution.  This exposes whether
         # the first departure is already present in vacuum geometry or enters
         # through the matter projection, without introducing a new source.
-        vacuum_l3 = vacuum.primary_l3_rhs(grid, geom)
-        vacuum_l2 = vacuum.primary_l2_rhs(grid, geom)
+        vacuum_l3 = geometry_call("primary_l3", vacuum.primary_l3_rhs, grid, geom)
+        vacuum_l2 = geometry_call("primary_l2", vacuum.primary_l2_rhs, grid, geom)
         if electromagnetic_projection is None:
-            matter_l3_actual = adapter.primary_l3_with_matter(
+            matter_l3_actual = geometry_call("matter_l3", adapter.primary_l3_with_matter,
                 grid, geom, state.scalars, state.matter
             )
         else:
-            matter_l3_actual = adapter.primary_l3_with_matter(
+            matter_l3_actual = geometry_call("matter_l3", adapter.primary_l3_with_matter,
                 grid, geom, state.scalars, state.matter,
                 electromagnetic_projection=electromagnetic_projection,
             )
