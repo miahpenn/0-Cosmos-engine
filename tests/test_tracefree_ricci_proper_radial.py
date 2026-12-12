@@ -954,3 +954,19 @@ git() {
                    CHANGED_PATH=changed, CHANGED_BLOB=new)
         result = subprocess.run(["bash", "-c", mock + guard], env=env, text=True, capture_output=True)
         assert result.returncode != 0 and changed in result.stdout, result.stdout + result.stderr
+
+
+def test_quartic_wall_off_audit_authorization_is_exact():
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS,
+        _drop_authorized_off_audit_paths,
+    )
+
+    path = "engine/lattice_wall.py"
+    blob = "b4c3c08a9891a5329c2e40899e2851aa1069389a"
+    assert AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS == {path: blob}
+    drop = _drop_authorized_off_audit_paths
+    assert drop([path], lambda _: blob) == []
+    assert drop([path], lambda _: blob[:-1] + "b") == [path]
+    other = "engine/production_kernel.py"
+    assert drop([other], lambda _: blob) == [other]
