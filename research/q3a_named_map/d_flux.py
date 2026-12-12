@@ -45,7 +45,7 @@ ASTER_FLUX = {
 
 
 def zero_state():
-    n = base.JMAX + 1
+    n = base.JMAX + 2          # cells 0..801: one spare cell so the J800 off-face probe at J+1 fits
     return [Q(0)] * n, [Q(0)] * n, [Q(0)] * n, [Q(0)] * n
 
 

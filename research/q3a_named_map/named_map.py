@@ -125,6 +125,9 @@ def own_map(J):
 def reader_map(J, estar, phi):
     st = base.poly_state(J)
     parts = estar(J, st)
+    if len(parts) != len(base.PARTS) or set(parts) != set(base.PARTS):
+        raise SystemExit("estar returned parts %s, expected exactly %s"
+                         % (sorted(parts), list(base.PARTS)))
     out = {k: dict(base.Poly._co(parts[k]).t) for k in base.PARTS}
     out["phi"] = dict(base.Poly._co(phi(J, st)).t)
     return out
