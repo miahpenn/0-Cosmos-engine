@@ -1,0 +1,175 @@
+{
+  "K_max_minus_min": 1.0185741139423499e-12,
+  "changed_since_explicit": [
+    "geometry/Aa",
+    "geometry/K",
+    "geometry/Lambda"
+  ],
+  "h_binary64": "0x1.0624dd2f1a9fcp-13",
+  "images": {
+    "geometry/Aa": {
+      "sha256": "85d7d08da895f5dfd4f1bc93443c6bc6a48f3a805f9ac5fcf3f9d6ae68f94ce2",
+      "shape": [
+        8
+      ]
+    },
+    "geometry/B": {
+      "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+      "shape": [
+        8
+      ]
+    },
+    "geometry/K": {
+      "sha256": "5071c4f2546b63bba76277518932567b200f555217904c4b497871934bc7725c",
+      "shape": [
+        8
+      ]
+    },
+    "geometry/Lambda": {
+      "sha256": "3d6fa36421421f81a450693479156487389c86fc7711a9a3f8a083e2feb3dc1f",
+      "shape": [
+        8
+      ]
+    },
+    "geometry/X": {
+      "sha256": "5dd220ebfddc15766699194197703f5cdc2d648c908612208e9a24113ac1b6ea",
+      "shape": [
+        8
+      ]
+    },
+    "geometry/a": {
+      "sha256": "fe5b7d5309402fa73f02fe2905b3d9eeb69d9c468cf3a1b6cfc35f01f27b43ab",
+      "shape": [
+        8
+      ]
+    },
+    "geometry/b": {
+      "sha256": "fe5b7d5309402fa73f02fe2905b3d9eeb69d9c468cf3a1b6cfc35f01f27b43ab",
+      "shape": [
+        8
+      ]
+    },
+    "geometry/beta": {
+      "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+      "shape": [
+        8
+      ]
+    },
+    "matter/baryons/energy_t": {
+      "sha256": "53aecf8a3529a0032c5bc429b0e24917bdbc07b9b07a7c8720109c05905086ab",
+      "shape": [
+        8
+      ]
+    },
+    "matter/baryons/momentum_r": {
+      "sha256": "20f02b4b2aa55d4e35359ea015cf9696681809e26aff27fd4a6a362d4628b93a",
+      "shape": [
+        8
+      ]
+    },
+    "matter/baryons/rest": {
+      "sha256": "53aecf8a3529a0032c5bc429b0e24917bdbc07b9b07a7c8720109c05905086ab",
+      "shape": [
+        8
+      ]
+    },
+    "matter/dark_matter/energy_t": {
+      "sha256": "3045aa9f1aca32d9b7f8ccd4c7b2d24305e62877abbf3e1f26f06b3a99655b30",
+      "shape": [
+        8
+      ]
+    },
+    "matter/dark_matter/momentum_r": {
+      "sha256": "4a6e823562ea0eecfcf7093433d17cf57ed8fd57df7f56a3493586d22fdbfbe0",
+      "shape": [
+        8
+      ]
+    },
+    "matter/dark_matter/rest": {
+      "sha256": "3045aa9f1aca32d9b7f8ccd4c7b2d24305e62877abbf3e1f26f06b3a99655b30",
+      "shape": [
+        8
+      ]
+    },
+    "matter/radiation/energy_t": {
+      "sha256": "94d05f79a235008438398568e409b3850c21712edf8a84865eda7595b0243b58",
+      "shape": [
+        8
+      ]
+    },
+    "matter/radiation/momentum_r": {
+      "sha256": "634a04887d42b751b65762ea5f8d7ef5dfc345aa54abb199c88835be09e45820",
+      "shape": [
+        8
+      ]
+    },
+    "matter/radiation/rest": {
+      "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+      "shape": [
+        8
+      ]
+    },
+    "scalar/D": {
+      "sha256": "5767dc5bbdefedd95c0ea741462a990abec3c7685921264338eeb282cb6ba660",
+      "shape": [
+        8
+      ]
+    },
+    "scalar/P_D": {
+      "sha256": "4e35ddd92c8d0c1623f6c2c1c8f8afe96600607fcab74c4b584ad1add97e463d",
+      "shape": [
+        8
+      ]
+    },
+    "scalar/P_S": {
+      "sha256": "46844e84d8cdb3c5b3da98cc05e64712f9e05624329ad46de2e45b4f34b4c210",
+      "shape": [
+        8
+      ]
+    },
+    "scalar/Pi": {
+      "sha256": "e320f01f4479477a9a17207cf0a1e5cd482334898d629e5cccc31c8eec59269b",
+      "shape": [
+        8
+      ]
+    },
+    "scalar/S": {
+      "sha256": "7240583a54b2242f1169bf62379e8a27208a0185ca1929319162960c318c354f",
+      "shape": [
+        8
+      ]
+    },
+    "scalar/phi": {
+      "sha256": "3c6840458d6eb2587bb3b2dac2cb1700d4764d0df1ddbeb49feade10b9283abc",
+      "shape": [
+        8
+      ]
+    }
+  },
+  "npz_sha256": "9b3d18607e2e7ffa856405a1f81a4637664511fcd9eb4683c3724456efbec650",
+  "parents": {
+    "explicit_completion": "7ab9837c84ba64b30d022a16238cb4d9e21bec6444a008c67e803d90a988acd4",
+    "explicit_geometry": "66187b100c8c936ec7df9ca0531ca42bd2aa848f4d30fbc12ac0b7ab6b343c94",
+    "explicit_geometry_score": "b6123dbf0abcf426fe0bfd454cc05d5bd9c5a79c52ee1480dced6a915b485d25",
+    "explicit_input": "c4510237f9cb2f2f378a1f768e9dd3e4f7f3a94ac119de2b35fcc1986eac628f",
+    "explicit_wall": "f8f29ed32f9ea1166d6bbb23734bc8ba80385ffbd0b2dd5f41ee678f33f5a861",
+    "initial_completion": "ce42e799086e7e2a44a4066852138a32eee0def7b895422569362cd8cb84ea3f",
+    "initial_input": "0559f019b8b54438eda859195243a5a11c67e0517d792ed85107a83e654ae8e4",
+    "initial_rate": "1c48051503fe0eab8eb372060f77bf308c7cfc8bf9dc7560434fd2fd2e1a767e"
+  },
+  "schema": "held-production-primary-predictor/v1",
+  "signed_geometry_first_last": {
+    "Aa": [
+      -5.683708440433824e-13,
+      -8.256052887192558e-11
+    ],
+    "K": [
+      -0.1249989734595321,
+      -0.12499897345949346
+    ],
+    "Lambda": [
+      -1.4189842378799263e-24,
+      -7.096700248004658e-20
+    ]
+  }
+}
