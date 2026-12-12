@@ -27,6 +27,16 @@ equality, by named part (kinetic, U, links, half_link, face_S, face_g) and in to
 | 2 diagonal oracle | Aster r3 | `G` equals the transformed form; impulse `G/h^2 = (p/d) r_k^2` x 6/4/3/1/0; G same-cell S/D mixed 0 |
 | 3 same-cell total | Finch | `(3/4) V_k a^2 (2cb+b^2)` for k<J (in U only), 0 for k>=J; b = +h and -h |
 | 4 distance-two | Finch | mutant `+ eps S_0 g_2` (eps 1/1024) passes 1a, 1b, 2, 3 and fails the S@0/D@2 probe by exactly `eps h^2`; intact gives 0 |
+| 5 same-cell G mutant | Finch (coverage gap) | mutant `+ eps S_199 g_199` passes 1a, 1b, 4 and single-field diagonals; fails only the same-cell checks at 199, by `eps h^2` (G) and `eps h b` (total, b = +h, -h) |
+
+**Second expected source.** Finch's exact table (same Slack thread, posted after ts
+1797101843.958449) is hard-coded in units of `K = pi_repr dr_repr / 4096`
+`= 3185953450396557943612684691335 / 83076749736557242056487941267521536`: mixed
+differences -12/-12, -639996/-639996, -719998/-1439996, 0/-3999996, 0/-5119998, 0/0
+(J300/J800 at i = 0, 199, 299, 499, 799, 800); impulse multipliers 6, 36, 1076403 / 7670403
+(last interior), 361201 / 2563201 (first exterior), 0 beyond; J800 mutant +3999996 K
+(four-corner) and -1999998 K (single jump). The test checks this table against its own
+oracle before reading the reader. Wright's paper derivation agrees on every entry.
 
 Increments are `h = 1/32` and link amplitude `1/64`, both exact in binary64 (so is
 `c + 1/32`). Mutations change the extracted source text, never the expected values.
@@ -47,4 +57,5 @@ proposed separately.
 
 Exit 0 and `"verdict": "PASS"` only if every intact check passes, the 499 mutant shows
 exactly `(0, -W_499)` and nothing else, and the distance-two mutant fails only control 4,
-by exactly `eps h^2` at both faces.
+by exactly `eps h^2` at both faces, the same-cell G mutant fails
+only its predeclared same-cell rows, and the two oracles agree.

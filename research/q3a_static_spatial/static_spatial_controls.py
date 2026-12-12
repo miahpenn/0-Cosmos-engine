@@ -40,6 +40,16 @@ Controls
  4  Distance-two counterexample (Finch), must-fail mutant: add eps S_0 g_2 (eps = 1/1024)
     to the extracted links expression. It must pass controls 1a, 1b, 2 and 3 and fail the
     distance-two probe (S at cell 0, D at cell 2), whose intact value is exactly 0.
+ 5  Same-cell G mutant (Finch's coverage gap): add eps S_199 g_199 to the links expression.
+    It must pass 1a, 1b, 4 and every single-field diagonal, and fail only the same-cell
+    checks at cell 199 (control 2 G mixed by eps h^2; control 3 links part and total by
+    eps h b for b = +h and -h).
+
+Second expected source: Finch's exact table (Slack, same thread, after ts
+1797101843.958449) is hard-coded as multiples of K = pi_repr dr_repr / 4096 and checked
+against this file's oracle before the reader is read; both agree on paper. The J800 mutant
+is read two ways: single-jump energy difference (-W_499 = -1999998 K) and four-corner mixed
+difference (+2 W_499 = +3999996 K), zero at J300.
 
 Scope (Finch, Aster): the extracted expressions and the audited faces only. Not tested
 here: capture-to-state indexing, binary64-to-rational conversion of captured rows,
@@ -88,6 +98,21 @@ FIELDS = ("S", "D")                  # field index 0 = S, 1 = g = D - c
 LINK_TAIL = "for i in range(J - 1)) / dr"
 MUT_SKIP_TEXT = "for i in range(J - 1) if i != %d) / dr" % MUT_SKIP_I
 MUT_D2_TEXT = "for i in range(J - 1)) / dr + MUT_EPS * S[0] * g[2]"
+MUT_SC_K = 199                                   # same-cell G mutant cell (Finch's coverage gap)
+MUT_SC_TEXT = "for i in range(J - 1)) / dr + MUT_EPS * S[%d] * g[%d]" % (MUT_SC_K, MUT_SC_K)
+
+# Finch's independent exact table (Slack C0CN4KZ32SC, thread ts 1797089557.581119, his post
+# after ts 1797101843.958449), hard-coded as a second expected source. All values are
+# multiples of K = pi_repr * dr_repr / 4096. Wright's own derivation agrees on every entry.
+FINCH_K = Q(3185953450396557943612684691335, 83076749736557242056487941267521536)
+FINCH_MIXED = {  # S/S and D/D four-corner mixed difference, (J300, J800)
+    0: (-12, -12), 199: (-639996, -639996), 299: (-719998, -1439996),
+    499: (0, -3999996), 799: (0, -5119998), 800: (0, 0)}
+FINCH_DIAG = {  # single impulse h = 1/32, either field: G multiplier factor * (2k+1)^2
+    300: {0: 6, 1: 36, 299: 1076403, 300: 361201, 301: 0},
+    800: {0: 6, 1: 36, 799: 7670403, 800: 2563201, 801: 0}}
+FINCH_MUT_4C = (0, 3999996)      # drop i499: mutant minus intact, four-corner mixed
+FINCH_MUT_JUMP = (0, -1999998)   # drop i499: mutant minus intact, single-jump energy difference
 
 
 def consts():
@@ -265,6 +290,7 @@ def control_1a(E_base, E_end):
 
 def control_1b(E):
     out = []
+    totals = {}
     st0 = zero_state()
     for J in FACES:
         for i in LINK_I:
@@ -277,8 +303,13 @@ def control_1b(E):
                             exp["links"] = -2 * W(i)
                         elif i == J - 1:
                             exp["half_link"] = -W(i)       # -2 W_i x 1/2
-                    check_parts(out, "1b", "%s@%d/%s@%d" % (FIELDS[X], i, FIELDS[Y], i + 1), J, exp, got)
-    return out
+                    lab = "%s@%d/%s@%d" % (FIELDS[X], i, FIELDS[Y], i + 1)
+                    check_parts(out, "1b", lab, J, exp, got)
+                    if X == Y:
+                        rec(out, "1b", "%s Finch table" % lab, J,
+                            FINCH_MIXED[i][FACES.index(J)] * FINCH_K, total(got))
+                    totals[(i, J, X, Y)] = total(got)
+    return out, totals
 
 
 def control_2(E):
@@ -296,6 +327,9 @@ def control_2(E):
                 exp = H * H * (p / d) * rk(k) ** 2 * diag_coef(k, J)
                 rec(out, "2", "impulse %s@%d" % (FIELDS[X], k), J, exp, Gi - G0)
                 rec(out, "2", "r3 form %s@%d" % (FIELDS[X], k), J, G_r3(J, imp), Gi)
+                if k in FINCH_DIAG[J]:
+                    rec(out, "2", "impulse %s@%d Finch table" % (FIELDS[X], k), J,
+                        FINCH_DIAG[J][k] * FINCH_K, Gi - G0)
         for k in DIAG_K:
             m = mixed(E, J, st0, (0, k, H), (1, k, H))
             rec(out, "2", "G same-cell S/D @%d" % k, J, Q(0), gsum(m))
@@ -330,6 +364,25 @@ def failures(checks):
     return [c for c in checks if not c["pass"]]
 
 
+def oracle_vs_finch():
+    """Wright's oracle against Finch's table: paper agreement, recorded as checks."""
+    out = []
+    d, _, p = consts()
+    rec(out, "oracle", "K = pi dr / 4096", 0, p * d / 4096, FINCH_K)
+    for i, pair in FINCH_MIXED.items():
+        for J, v in zip(FACES, pair):
+            rec(out, "oracle", "mixed i=%d" % i, J, -2 * W(i) * link_mult(i, J), v * FINCH_K)
+    for J, tab in FINCH_DIAG.items():
+        for k, v in tab.items():
+            rec(out, "oracle", "diag k=%d" % k, J, H * H * (p / d) * rk(k) ** 2 * diag_coef(k, J),
+                v * FINCH_K)
+    for J, v4, vj in zip(FACES, FINCH_MUT_4C, FINCH_MUT_JUMP):
+        own = W(MUT_SKIP_I) if J == 800 else Q(0)
+        rec(out, "oracle", "mutant 499 four-corner", J, 2 * own, v4 * FINCH_K)
+        rec(out, "oracle", "mutant 499 single jump", J, -own, vj * FINCH_K)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
@@ -343,54 +396,94 @@ def main():
     if max(spec.FACES) != JMAX or tuple(spec.FACES) != FACES:
         pin_probs.append("faces differ from spec.py")
 
+    # The two oracles must agree before anything is read against them.
+    oracles = oracle_vs_finch()
+    oracles_ok = not failures(oracles)
+
     E, src = load_reader()
     E_skip, _ = load_reader(MUT_SKIP_TEXT)
     E_d2, _ = load_reader(MUT_D2_TEXT)
+    E_sc, _ = load_reader(MUT_SC_TEXT)
+
+    def suite(Eb, Ee=None):
+        c1a, diffs = control_1a(Eb, Eb if Ee is None else Ee)
+        c1b, tot1b = control_1b(Eb)
+        return ({"1a": c1a, "1b": c1b, "2": control_2(Eb), "3": control_3(Eb), "4": control_4(Eb)},
+                diffs, tot1b)
 
     # Intact reader.
-    c1a, diff_intact = control_1a(E, E)
-    intact = {"1a": c1a, "1b": control_1b(E), "2": control_2(E), "3": control_3(E), "4": control_4(E)}
-    intact_ok = not pin_probs and all(not failures(v) for v in intact.values())
+    intact, diff_intact, tot_intact = suite(E)
+    intact_ok = not pin_probs and oracles_ok and all(not failures(v) for v in intact.values())
 
-    # J800 mutant: skip link 499 in the end-state (negated) sum only.
+    # Mutant 1: skip link 499. Single-jump readout with the mutant on the end-state sum only;
+    # four-corner readout with the mutant on every corner.
     _, diff_skip = control_1a(E, E_skip)
+    _, tot_skip = control_1b(E_skip)
     skip_rows = []
     for i in LINK_I:
         for J in FACES:
-            exp = -W(MUT_SKIP_I) if (i == MUT_SKIP_I and J == 800) else Q(0)
+            hit = (i == MUT_SKIP_I and J == 800)
+            exp = -W(MUT_SKIP_I) if hit else Q(0)
             got = diff_skip[(i, J)] - diff_intact[(i, J)]
-            skip_rows.append({"i": i, "face": J, "expected": fs(exp), "got": fs(got), "pass": exp == got})
+            skip_rows.append({"readout": "single jump", "i": i, "face": J,
+                              "expected": fs(exp), "got": fs(got), "pass": exp == got})
+            for X in (0, 1):
+                for Y in (0, 1):
+                    exp4 = 2 * W(MUT_SKIP_I) if (hit and X == Y) else Q(0)
+                    got4 = tot_skip[(i, J, X, Y)] - tot_intact[(i, J, X, Y)]
+                    skip_rows.append({"readout": "four-corner %s/%s" % (FIELDS[X], FIELDS[Y]),
+                                      "i": i, "face": J, "expected": fs(exp4), "got": fs(got4),
+                                      "pass": exp4 == got4})
     skip_ok = all(r["pass"] for r in skip_rows)
 
-    # Distance-two mutant: must pass 1a, 1b, 2, 3 and fail 4 by exactly eps h^2 at both faces.
-    c1a_d2, _ = control_1a(E_d2, E_d2)
-    d2 = {"1a": c1a_d2, "1b": control_1b(E_d2), "2": control_2(E_d2), "3": control_3(E_d2),
-          "4": control_4(E_d2)}
+    # Mutant 2, distance-two eps S_0 g_2: passes 1a, 1b, 2, 3; fails 4 by exactly eps h^2.
+    d2, _, _ = suite(E_d2)
     d2_passes_others = all(not failures(d2[k]) for k in ("1a", "1b", "2", "3"))
-    d2_fail = failures(d2["4"])
-    want = {(J, "distance-two S@0/D@2 part=links"): MUT_EPS * H * H for J in FACES}
-    want.update({(J, "distance-two S@0/D@2 total"): MUT_EPS * H * H for J in FACES})
-    got_fail = {(r["face"], r["case"]): Q(r["got"]) for r in d2_fail}
+    want = {}
+    for J in FACES:
+        want[(J, "distance-two S@0/D@2 part=links")] = MUT_EPS * H * H
+        want[(J, "distance-two S@0/D@2 total")] = MUT_EPS * H * H
+    got_fail = {(r["face"], r["case"]): Q(r["got"]) - Q(r["expected"]) for r in failures(d2["4"])}
     d2_ok = d2_passes_others and got_fail == want
 
-    ok = intact_ok and skip_ok and d2_ok
+    # Mutant 3, same-cell eps S_k g_k in G (Finch's gap): passes 1a, 1b, 4 and every
+    # single-field diagonal; fails only the same-cell checks at k, by exactly eps h b.
+    sc, _, _ = suite(E_sc)
+    sc_passes_others = all(not failures(sc[k]) for k in ("1a", "1b", "4"))
+    want_sc = {}
+    for J in FACES:
+        want_sc[("2", J, "G same-cell S/D @%d" % MUT_SC_K)] = MUT_EPS * H * H
+        for b in (H, -H):
+            lab = "same-cell S+%s D%+d/32 @%d" % (fs(H), int(b * 32), MUT_SC_K)
+            want_sc[("3", J, lab + " part=links")] = MUT_EPS * H * b
+            want_sc[("3", J, lab + " total")] = MUT_EPS * H * b
+    got_sc = {(r["control"], r["face"], r["case"]): Q(r["got"]) - Q(r["expected"])
+              for k in ("2", "3") for r in failures(sc[k])}
+    sc_ok = sc_passes_others and got_sc == want_sc
+
+    ok = intact_ok and skip_ok and d2_ok and sc_ok
     result = {
         "reader_c_sha256": READER_SHA256,
         "extract_sha256": hashlib.sha256(src.encode("utf-8")).hexdigest(),
         "pins": {"DR_HEX": DR_HEX, "C_HEX": C_HEX, "PI_HEX": PI_HEX, "JMAX": JMAX, "NC": NC},
         "pin_problems": pin_probs,
+        "oracle_vs_finch": {"n": len(oracles), "failures": failures(oracles)},
         "intact": {k: {"n": len(v), "failures": failures(v)} for k, v in intact.items()},
         "intact_pass": intact_ok,
         "mutant_skip_499": {"rows": skip_rows, "as_predeclared": skip_ok},
         "mutant_distance_two": {"passes_1a_1b_2_3": d2_passes_others,
-                                "control_4_failures": d2_fail, "as_predeclared": d2_ok},
+                                "control_4_failures": failures(d2["4"]), "as_predeclared": d2_ok},
+        "mutant_same_cell_G": {"k": MUT_SC_K, "passes_1a_1b_4": sc_passes_others,
+                               "control_2_3_failures": failures(sc["2"]) + failures(sc["3"]),
+                               "as_predeclared": sc_ok},
         "verdict": "PASS" if ok else "FAIL",
     }
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
             json.dump(result, f, indent=1, sort_keys=True)
-    print(json.dumps({"verdict": result["verdict"], "intact_pass": intact_ok,
-                      "mutant_skip_499": skip_ok, "mutant_distance_two": d2_ok,
+    print(json.dumps({"verdict": result["verdict"], "oracles_agree": oracles_ok,
+                      "intact_pass": intact_ok, "mutant_skip_499": skip_ok,
+                      "mutant_distance_two": d2_ok, "mutant_same_cell_G": sc_ok,
                       "checks": {k: len(v) for k, v in intact.items()}}))
     return 0 if ok else 1
 
