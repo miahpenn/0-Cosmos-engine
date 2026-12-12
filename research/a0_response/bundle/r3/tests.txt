@@ -1,0 +1,16 @@
+test_budget (test_response.ResponseTests.test_budget) ... ok
+test_cached_polynomial (test_response.ResponseTests.test_cached_polynomial) ... ok
+test_coverage (test_response.ResponseTests.test_coverage) ... ok
+test_idler (test_response.ResponseTests.test_idler) ... ok
+test_scorer_against_shifted_returns (test_response.ResponseTests.test_scorer_against_shifted_returns) ... ok
+test_sponge_and_energy (test_response.ResponseTests.test_sponge_and_energy) ... ok
+test_synthetic_reader (test_response.ResponseTests.test_synthetic_reader) ... ok
+test_timing (test_response.ResponseTests.test_timing) ... ok
+test_transit_then_ring (test_response.ResponseTests.test_transit_then_ring) ... ok
+test_work (test_response.ResponseTests.test_work) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 4.551s
+
+OK
+
