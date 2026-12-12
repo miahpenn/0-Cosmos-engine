@@ -1,0 +1,9 @@
+Prior WSL test summary 2026-12-12
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 ~/.venvs/0-cosmos-engine-native-v1-py3135/bin/python -B -m unittest -v test_response
+Working directory research/a0_response
+test_budget ok
+test_cached_polynomial ok
+test_sponge_and_energy ok
+test_synthetic_reader ok
+test_timing ok
+5 tests in 0.061s, exit 0. Manufactured data only.
