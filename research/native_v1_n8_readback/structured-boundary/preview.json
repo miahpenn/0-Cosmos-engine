@@ -1,0 +1,412 @@
+{
+  "native": {
+    "array_images": {
+      "boundary/geometry_g": {
+        "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+        "shape": []
+      },
+      "boundary/scalar_flux": {
+        "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0",
+        "shape": [
+          3
+        ]
+      },
+      "geometry/J": {
+        "sha256": "035a9c5b2fc96dbfabbbb8f460fcc89dd018e479f081c13cd2b5067374946e4f",
+        "shape": [
+          29
+        ]
+      },
+      "geometry/K": {
+        "sha256": "3c756ac276434c342df19fdb560d5350bc88232416273bc130ad19f6eae26760",
+        "shape": []
+      },
+      "geometry/L0": {
+        "sha256": "22f64c246604ed1f5436250a7d59121130843ba09c7e84811eeb43ef88d32411",
+        "shape": []
+      },
+      "geometry/RV": {
+        "sha256": "c4fcd50d9f0c893c46288b57d8e62b18523145956b249b6ecd6c21718be49065",
+        "shape": [
+          29
+        ]
+      },
+      "geometry/eh": {
+        "sha256": "6eaf73227163b23735b25880f79ed8496ceaf4797daa1ffd03a9bd3d9b1956e1",
+        "shape": []
+      },
+      "geometry/ell": {
+        "sha256": "4b5fd4b6a26642e0132c78ee227dddbb77803dc022269ae8431aeca24b5956bc",
+        "shape": [
+          28
+        ]
+      },
+      "geometry/k": {
+        "sha256": "6eb69e26de2a26eda48af77d4cec893aa0cf4748a64cbefcfe11a22c1e680ad9",
+        "shape": [
+          28
+        ]
+      },
+      "geometry/kh": {
+        "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+        "shape": []
+      },
+      "geometry/p": {
+        "sha256": "2754ec2f7bd7302caa184bb0f3b2dccf7f5411f5328494a6f1e395795c8b8492",
+        "shape": [
+          28
+        ]
+      },
+      "geometry/w": {
+        "sha256": "b92034888dc20b4de3ef32dfef95015b28b66cb86e2fdd35f600713a509dc2ff",
+        "shape": []
+      },
+      "matter/baryons/energy_t": {
+        "sha256": "bfbd64914b112e2d33846e089e7f4d998760bbfd296bfb204a93af6fe9c7a897",
+        "shape": [
+          8
+        ]
+      },
+      "matter/baryons/momentum_r": {
+        "sha256": "5dc8ccd246575030721a49822e241b7b66400c97b57667587f84bb373d42af0e",
+        "shape": [
+          8
+        ]
+      },
+      "matter/baryons/rest": {
+        "sha256": "bfbd64914b112e2d33846e089e7f4d998760bbfd296bfb204a93af6fe9c7a897",
+        "shape": [
+          8
+        ]
+      },
+      "matter/dark_matter/energy_t": {
+        "sha256": "0f94f1eb502f84d01fc1ad3a446e5a2c7d2c6746d789d69e06612b3bae7490e3",
+        "shape": [
+          8
+        ]
+      },
+      "matter/dark_matter/momentum_r": {
+        "sha256": "8629f7ae9435d6ea455e1ba31e9e22fc14a321af108adff37f549d15049cade3",
+        "shape": [
+          8
+        ]
+      },
+      "matter/dark_matter/rest": {
+        "sha256": "0f94f1eb502f84d01fc1ad3a446e5a2c7d2c6746d789d69e06612b3bae7490e3",
+        "shape": [
+          8
+        ]
+      },
+      "matter/radiation/energy_t": {
+        "sha256": "81dad984241036e49a19cb2d3f3f8a7831956ae8aed237dc98f5d6df8f0e7491",
+        "shape": [
+          8
+        ]
+      },
+      "matter/radiation/momentum_r": {
+        "sha256": "565e6fd2a46003efcf298c6f8bf1bebaea2fdbd7f7e88e5921195b454ee62362",
+        "shape": [
+          8
+        ]
+      },
+      "matter/radiation/rest": {
+        "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/D": {
+        "sha256": "d783091294c43364915e6580b7ae893c240c68652867546865e480f418471aad",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/P_D": {
+        "sha256": "d066a79a2c320b58f7bc207b927aadfaaff3594a1bfc35e6aef41accd7ec0b62",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/P_S": {
+        "sha256": "fb99c24ca84899eda68ca5b203d108293f388c362da021c4a8deb7c8fe3ac307",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/Pi": {
+        "sha256": "5e864d6f3499c48d118d2e4ed277e9e3c595d5934027cb3689a347143bdc26ba",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/S": {
+        "sha256": "e08591e7bc3e5159abc1e9e69a6ac97ded1e9a1e1320a59edf3e9d710f803083",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/phi": {
+        "sha256": "dee8fc8e1e91618068518720d59640deb8d73f4305a15b6131d3f097a2a85d47",
+        "shape": [
+          8
+        ]
+      }
+    },
+    "geometry": {
+      "g_increment_if_matching_temporal_bulk_trace_at_initial_state": 3.4923159113600905e-09,
+      "initial_Hc_face": -6.103515625001373e-05,
+      "initial_Hc_rate": 2.540521181246359e-06,
+      "initial_bulk_p_trace": 0.0,
+      "initial_bulk_p_trace_rate": 2.9408390454653146e-08,
+      "initial_log_s_rate": -0.04166666666681165,
+      "initial_p_hat": 0.0,
+      "initial_p_hat_rate": 2.76622324989731e-08,
+      "initial_s_face": 0.9999847413273523,
+      "midpoint_Hc_face": -6.103499746743954e-05,
+      "midpoint_bulk_p_trace": 1.8380244034158217e-12,
+      "midpoint_p_hat": 1.7291995743282107e-12,
+      "midpoint_p_hat_minus_bulk_p": -1.0882482908761104e-13
+    },
+    "preview_interval": "1/16000",
+    "scalar_site": "physical r=1, last Native Hermite interval extrapolated in y",
+    "scalar_traces": {
+      "D": {
+        "dr_of_returned_rate": -4.483186067362527e-11,
+        "initial_dr": -4.623365887511696e-19,
+        "initial_physical_flux_from_scalar_return": -5.672847685162209e-19,
+        "linearized_flux_from_field_rate_at_frozen_metric": -4.4832544758749715e-11,
+        "preview_dr": -2.8021964703176067e-15
+      },
+      "P_D": {
+        "dr_of_returned_rate": -0.0019185479549508901,
+        "initial_dr": -2.518790361844841e-21,
+        "preview_dr": -1.1990924718444628e-07
+      },
+      "P_S": {
+        "dr_of_returned_rate": -0.0014386081180390536,
+        "initial_dr": 9.090903450909234e-21,
+        "preview_dr": -8.991300737743762e-08
+      },
+      "Pi": {
+        "dr_of_returned_rate": 4.505559018164268e-05,
+        "initial_dr": 0.0,
+        "preview_dr": 2.815974384592249e-09
+      },
+      "S": {
+        "dr_of_returned_rate": 5.977581429587195e-11,
+        "initial_dr": 4.182261140005429e-19,
+        "initial_physical_flux_from_scalar_return": 3.4873635066651555e-19,
+        "linearized_flux_from_field_rate_at_frozen_metric": 5.977672640937219e-11,
+        "preview_dr": 3.736373271064265e-15
+      },
+      "phi": {
+        "dr_of_returned_rate": 3.4791312200862664e-13,
+        "initial_dr": 0.0,
+        "initial_physical_flux_from_scalar_return": 0.0,
+        "linearized_flux_from_field_rate_at_frozen_metric": 3.479184307820701e-13,
+        "preview_dr": 3.0937530999309423e-16
+      }
+    }
+  },
+  "production": {
+    "array_images": {
+      "geometry/Aa": {
+        "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+        "shape": [
+          8
+        ]
+      },
+      "geometry/B": {
+        "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+        "shape": [
+          8
+        ]
+      },
+      "geometry/K": {
+        "sha256": "185c798036851f81fd454b21b6981b6233998a42f0e5bd69e4a516157b215b1c",
+        "shape": [
+          8
+        ]
+      },
+      "geometry/Lambda": {
+        "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+        "shape": [
+          8
+        ]
+      },
+      "geometry/X": {
+        "sha256": "5dd220ebfddc15766699194197703f5cdc2d648c908612208e9a24113ac1b6ea",
+        "shape": [
+          8
+        ]
+      },
+      "geometry/a": {
+        "sha256": "fe5b7d5309402fa73f02fe2905b3d9eeb69d9c468cf3a1b6cfc35f01f27b43ab",
+        "shape": [
+          8
+        ]
+      },
+      "geometry/b": {
+        "sha256": "fe5b7d5309402fa73f02fe2905b3d9eeb69d9c468cf3a1b6cfc35f01f27b43ab",
+        "shape": [
+          8
+        ]
+      },
+      "geometry/beta": {
+        "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+        "shape": [
+          8
+        ]
+      },
+      "matter/baryons/energy_t": {
+        "sha256": "53aecf8a3529a0032c5bc429b0e24917bdbc07b9b07a7c8720109c05905086ab",
+        "shape": [
+          8
+        ]
+      },
+      "matter/baryons/momentum_r": {
+        "sha256": "20f02b4b2aa55d4e35359ea015cf9696681809e26aff27fd4a6a362d4628b93a",
+        "shape": [
+          8
+        ]
+      },
+      "matter/baryons/rest": {
+        "sha256": "53aecf8a3529a0032c5bc429b0e24917bdbc07b9b07a7c8720109c05905086ab",
+        "shape": [
+          8
+        ]
+      },
+      "matter/dark_matter/energy_t": {
+        "sha256": "3045aa9f1aca32d9b7f8ccd4c7b2d24305e62877abbf3e1f26f06b3a99655b30",
+        "shape": [
+          8
+        ]
+      },
+      "matter/dark_matter/momentum_r": {
+        "sha256": "4a6e823562ea0eecfcf7093433d17cf57ed8fd57df7f56a3493586d22fdbfbe0",
+        "shape": [
+          8
+        ]
+      },
+      "matter/dark_matter/rest": {
+        "sha256": "3045aa9f1aca32d9b7f8ccd4c7b2d24305e62877abbf3e1f26f06b3a99655b30",
+        "shape": [
+          8
+        ]
+      },
+      "matter/radiation/energy_t": {
+        "sha256": "94d05f79a235008438398568e409b3850c21712edf8a84865eda7595b0243b58",
+        "shape": [
+          8
+        ]
+      },
+      "matter/radiation/momentum_r": {
+        "sha256": "634a04887d42b751b65762ea5f8d7ef5dfc345aa54abb199c88835be09e45820",
+        "shape": [
+          8
+        ]
+      },
+      "matter/radiation/rest": {
+        "sha256": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/D": {
+        "sha256": "5767dc5bbdefedd95c0ea741462a990abec3c7685921264338eeb282cb6ba660",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/P_D": {
+        "sha256": "4e35ddd92c8d0c1623f6c2c1c8f8afe96600607fcab74c4b584ad1add97e463d",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/P_S": {
+        "sha256": "46844e84d8cdb3c5b3da98cc05e64712f9e05624329ad46de2e45b4f34b4c210",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/Pi": {
+        "sha256": "e320f01f4479477a9a17207cf0a1e5cd482334898d629e5cccc31c8eec59269b",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/S": {
+        "sha256": "7240583a54b2242f1169bf62379e8a27208a0185ca1929319162960c318c354f",
+        "shape": [
+          8
+        ]
+      },
+      "scalar/phi": {
+        "sha256": "3c6840458d6eb2587bb3b2dac2cb1700d4764d0df1ddbeb49feade10b9283abc",
+        "shape": [
+          8
+        ]
+      }
+    },
+    "geometry": {
+      "K_bytes_unchanged": true,
+      "W1_X_wall_slope_by_construction": 0.0,
+      "W1b_weighted_Aa_samples_are_zero": true,
+      "X_predictor_last_change": -5.208254181821026e-06,
+      "X_unconstrained_cubic_dr": 4.491399274719754e-06,
+      "a_b_Aa_Lambda_bytes_unchanged": true,
+      "derived_Lambda_wall_value": 0.0,
+      "metric_positive": true,
+      "minimum_X": 0.999979560167514,
+      "radiation_cone_min_E_minus_absS_raw": 0.0010052887007831704,
+      "radiation_rest_exact_zero": true
+    },
+    "preview_interval": "1/8000",
+    "scalar_site": "physical r=1; W1 constrained trace and unconstrained diagnostic separated",
+    "scalar_traces": {
+      "D": {
+        "W1_reflecting_polynomial_dr_by_construction": 0.0,
+        "initial_unconstrained_cubic_dr": 1.1774291992187468e-05,
+        "preview_reflecting_face_value": 0.0007999880519780348,
+        "preview_unconstrained_cubic_dr": 1.177423156543153e-05,
+        "unconstrained_cubic_dr_of_returned_rate": -4.834140634271246e-07
+      },
+      "P_D": {
+        "W1_reflecting_polynomial_dr_by_construction": 0.0,
+        "initial_unconstrained_cubic_dr": -4.833984375000006e-07,
+        "preview_reflecting_face_value": 5.674043959543455e-08,
+        "preview_unconstrained_cubic_dr": -7.238652934978106e-07,
+        "unconstrained_cubic_dr_of_returned_rate": -0.0019237348479824998
+      },
+      "P_S": {
+        "W1_reflecting_polynomial_dr_by_construction": 0.0,
+        "initial_unconstrained_cubic_dr": 6.445312500000049e-07,
+        "preview_reflecting_face_value": -2.5050987351982314e-08,
+        "preview_unconstrained_cubic_dr": 4.617338353260091e-07,
+        "unconstrained_cubic_dr_of_returned_rate": -0.0014623793173919708
+      },
+      "Pi": {
+        "W1_reflecting_polynomial_dr_by_construction": 0.0,
+        "initial_unconstrained_cubic_dr": 0.0,
+        "preview_reflecting_face_value": 0.0002999924776918198,
+        "preview_unconstrained_cubic_dr": 5.422418376560979e-09,
+        "unconstrained_cubic_dr_of_returned_rate": 4.3379347007958906e-05
+      },
+      "S": {
+        "W1_reflecting_polynomial_dr_by_construction": 0.0,
+        "initial_unconstrained_cubic_dr": 8.830718994140912e-06,
+        "preview_reflecting_face_value": 9.999103898350487e-05,
+        "preview_unconstrained_cubic_dr": 8.830799563151328e-06,
+        "unconstrained_cubic_dr_of_returned_rate": 6.445520845694737e-07
+      },
+      "phi": {
+        "W1_reflecting_polynomial_dr_by_construction": 0.0,
+        "initial_unconstrained_cubic_dr": 0.0,
+        "preview_reflecting_face_value": 0.10000003750000001,
+        "preview_unconstrained_cubic_dr": 1.6431763357379245e-13,
+        "unconstrained_cubic_dr_of_returned_rate": 1.3168766179693797e-09
+      }
+    }
+  }
+}

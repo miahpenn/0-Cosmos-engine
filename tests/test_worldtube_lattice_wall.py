@@ -45,7 +45,14 @@ def test_equal_nonconstant_metric_samples_keep_distinct_field_roles(monkeypatch)
     assert min(got[-2:])>0
 
 def test_ordinary_production_uses_shared_helper_without_executing_diagnostics():
-    # Static seam only: no wall solve, initialization, or full diagnostics.
-    src=inspect.getsource(V55ProductionKernel.diagnostics)
+    # Wrapper delegation and static core check only: no wall solve, initialization, or full diagnostics.
+    from unittest.mock import Mock
+    kernel, state = Mock(), object()
+    for profiles in (False, True):
+        kernel.reset_mock()
+        result = V55ProductionKernel.diagnostics(kernel, state, profiles=profiles)
+        kernel._diagnostics_core.assert_called_once_with(state, profiles=profiles)
+        assert result is kernel._diagnostics_core.return_value
+    src=inspect.getsource(V55ProductionKernel._diagnostics_core)
     assert "Rr = areal_radius_derivative(grid, geom)" in src
-    assert V55ProductionKernel.diagnostics.__globals__["areal_radius_derivative"] is wt.areal_radius_derivative
+    assert V55ProductionKernel._diagnostics_core.__globals__["areal_radius_derivative"] is wt.areal_radius_derivative
