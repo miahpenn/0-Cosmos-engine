@@ -17,6 +17,8 @@ Commands (each needs its own go):
 Whole-command budget: one timer covers every phase of a command (pin digest, gate, hashing,
 evolution, seal, readback, sums). If it runs out the result is INCOMPLETE: INCOMPLETE.json is
 written, no completion manifest is written, exit code 3, and the ruler's attempt is used up.
+The timer stays armed until the completion manifest (or the dry-load receipt) is published; a
+failure after publication renames it to *.REJECTED.json, so no accepted receipt remains.
 A folder without completion_manifest.json is INCOMPLETE whatever else it holds.
 
 Records per ruler (little-endian float64, C order, NPY v1, first axis = tick or step), with
@@ -82,6 +84,9 @@ SIGMA_ZERO_THROUGH = 817           # Q5 J800 aperture + halo
 
 # ---- PROPOSED procedure values (pre-freeze fixes) ----
 PROJECT_ROOT = "/mnt/project-files"        # persistent outputs must resolve inside this tree
+DEST_DIR = "a0-capture-r7"                  # named destination: PROJECT_ROOT/DEST_DIR/<kind>-<label>
+DRIVE_FOLDER = "A0 capture r7 2026-12-12"   # PROPOSED Drive folder; mirrors DEST_DIR's sub-folders
+REJECTED_NAME = "completion_manifest.REJECTED.json"
 COMMAND_BUDGET_S = 570.0                    # whole command, inside a 600 s foreground limit
 TWO_RULER_FLOOR = 3_000_000_000             # free bytes required on each of out and scratch
 THREAD_ENV = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
@@ -183,9 +188,13 @@ def _inside(path, root):
     return p == r or p.startswith(r + os.sep)
 
 
-def check_paths(out, scratch):
+def check_paths(out, scratch, kind):
+    dest = os.path.join(PROJECT_ROOT, DEST_DIR)
     if not _inside(out, PROJECT_ROOT):
         raise SystemExit("STOP: --out %s is outside %s" % (out, PROJECT_ROOT))
+    if os.path.dirname(os.path.realpath(out)) != os.path.realpath(dest) or \
+            not os.path.basename(os.path.normpath(out)).startswith(kind + "-"):
+        raise SystemExit("STOP: --out must be %s/%s-<label>" % (dest, kind))
     if _inside(scratch, PROJECT_ROOT):
         raise SystemExit("STOP: --scratch must be local disk, outside %s" % PROJECT_ROOT)
 
@@ -490,10 +499,10 @@ def write_sums(folder):
     return sha256_file(os.path.join(folder, "SHA256SUMS"))
 
 
-def write_completion(ruler_dir, seal_results, meta):
+def write_completion(ruler_dir, seal_results, meta, clock=None):
     """The completion receipt, written last and atomically. Lists every other file in the
     ruler folder (SHA256SUMS included) with its size and sha256, and each record's manifest."""
-    files = _listing(ruler_dir, skip=(COMPLETION_NAME, INCOMPLETE_NAME))
+    files = _listing(ruler_dir, skip=(COMPLETION_NAME, INCOMPLETE_NAME, REJECTED_NAME))
     cm = {"schema": rv.COMPLETION_SCHEMA, **meta, "files": files,
           "records": {k: {"manifest": "chunks/" + v["seal"]["manifest"],
                           "manifest_sha256": v["seal"]["manifest_sha256"],
@@ -505,8 +514,19 @@ def write_completion(ruler_dir, seal_results, meta):
     final = os.path.join(ruler_dir, COMPLETION_NAME)
     if os.path.exists(final):
         raise CaptureStop("completion manifest already exists")
+    if clock is not None:
+        clock("publish completion")
     os.replace(tmp, final)
     return hashlib.sha256(b).hexdigest()
+
+
+def reject_completion(folder):
+    """After a failure that may have come after publication: no accepted receipt remains."""
+    for name in (COMPLETION_NAME, ".completion.tmp"):
+        p = os.path.join(folder, name)
+        if os.path.exists(p):
+            os.replace(p, os.path.join(folder, REJECTED_NAME if name == COMPLETION_NAME
+                                       else ".completion.tmp.REJECTED"))
 
 
 def write_incomplete(folder, reason, elapsed):
@@ -557,7 +577,7 @@ def _write_json_x(path, obj):
 # ---- commands ----
 def cmd_dryload(a, budget):
     """INERT. No evolution and no engine code. Both rulers, together, on the persistent path."""
-    check_paths(a.out, a.scratch)
+    check_paths(a.out, a.scratch, "dryload")
     free0 = free_report(a.out, a.scratch)
     if not free0["ok"]:
         print(json.dumps({"command": "dryload", "result": "STOP", "free": free0}, sort_keys=True))
@@ -573,6 +593,12 @@ def cmd_dryload(a, budget):
     pin_sha = sha256_file(pin_path)
     pin, _ = read_pin(pin_path, pin_sha)
     gate = runtime_gate(pin)
+    if not gate["pass"]:                     # explicit stop: no ruler is staged on a failed gate
+        reason = "runtime gate failed: %s" % json.dumps(gate["verdicts"], sort_keys=True)
+        write_incomplete(a.out, reason, budget.elapsed())
+        print(json.dumps({"command": "dryload", "result": "STOP", "reason": reason, "gate": gate},
+                         sort_keys=True))
+        return EXIT_STOP
     rulers = {}
     try:
         for onset in ONSETS:
@@ -588,28 +614,38 @@ def cmd_dryload(a, budget):
             write_sums(ruler_dir)
             budget.check("completion " + tag)
             csha = write_completion(ruler_dir, res, {"kind": "dryload", "inert": True, "onset": onset,
-                                                     "pin_sha256": pin_sha, "contract_sha256": CONTRACT_SHA256})
+                                                     "pin_sha256": pin_sha, "contract_sha256": CONTRACT_SHA256},
+                                    clock=budget.check)
             rulers[tag] = {"completion_sha256": csha, "seconds": time.monotonic() - t,
                            "persistent_bytes": sum(e["bytes"] for e in _listing(ruler_dir, skip=())),
                            "records": _summary(res)}
-        budget.check("receipt")
+        receipt = {"command": "dryload", "inert": True, "result": "DRY LOAD COMPLETE",
+                   "pin_sha256": pin_sha, "gate": {"pass": gate["pass"], "verdicts": gate["verdicts"]},
+                   "rulers": rulers, "budget_seconds": COMMAND_BUDGET_S,
+                   "free_before": free0, "free_after": free_report(a.out, a.scratch),
+                   "both_rulers_bytes_on_persistent_path": sum(r["persistent_bytes"] for r in rulers.values()),
+                   "destination": {"persistent": os.path.realpath(a.out), "drive_folder": DRIVE_FOLDER},
+                   "note": "timing covers recorder, seal and readback only; an inert load cannot time the evolution"}
+        receipt["elapsed_seconds"] = budget.elapsed()
+        rb = (json.dumps(receipt, indent=1, sort_keys=True) + "\n").encode()
+        tmp = os.path.join(a.out, ".receipt.tmp")
+        with open(tmp, "xb") as f:
+            f.write(rb)
+        budget.check("publish receipt")      # the timer is still armed: publication is inside it
+        os.replace(tmp, os.path.join(a.out, "dryload_receipt.json"))
         budget.disarm()
     except BaseException as e:               # CommandTimeout, CaptureStop or any other failure
         budget.disarm()
         reason = "%s: %s" % (type(e).__name__, e)
+        for tag in ("onset%d" % int(o) for o in ONSETS):
+            reject_completion(os.path.join(a.out, tag))
+        rec = os.path.join(a.out, "dryload_receipt.json")
+        if os.path.exists(rec):
+            os.replace(rec, os.path.join(a.out, "dryload_receipt.REJECTED.json"))
         write_incomplete(a.out, reason, budget.elapsed())
         print(json.dumps({"command": "dryload", "result": "INCOMPLETE", "reason": reason,
                           "elapsed_seconds": budget.elapsed(), "rulers_done": sorted(rulers)}, sort_keys=True))
         return EXIT_INCOMPLETE
-    receipt = {"command": "dryload", "inert": True, "result": "DRY LOAD COMPLETE",
-               "pin_sha256": pin_sha, "gate": {"pass": gate["pass"], "verdicts": gate["verdicts"]},
-               "rulers": rulers, "budget_seconds": COMMAND_BUDGET_S, "elapsed_seconds": budget.elapsed(),
-               "free_before": free0, "free_after": free_report(a.out, a.scratch),
-               "both_rulers_bytes_on_persistent_path": sum(r["persistent_bytes"] for r in rulers.values()),
-               "note": "timing covers recorder, seal and readback only; an inert load cannot time the evolution"}
-    rb = (json.dumps(receipt, indent=1, sort_keys=True) + "\n").encode()
-    with open(os.path.join(a.out, "dryload_receipt.json"), "xb") as f:
-        f.write(rb)
     print(json.dumps({**receipt, "receipt_sha256": hashlib.sha256(rb).hexdigest()}, sort_keys=True))
     return 0
 
@@ -632,7 +668,7 @@ def cmd_capture(a, budget):
         print(json.dumps(g, sort_keys=True))
         sys.stderr.write("STOP: runtime gate failed; no physics step taken; no automatic host change\n")
         return EXIT_STOP
-    check_paths(a.out, a.scratch)
+    check_paths(a.out, a.scratch, "capture")
     with open(CAPTURE_SOURCE, "rb") as f:                        # 3. one read: hash and compile
         src = f.read()
     if hashlib.sha256(src).hexdigest() != CAPTURE_SOURCE_SHA256:
@@ -691,12 +727,14 @@ def cmd_capture(a, budget):
                        "budget_seconds": COMMAND_BUDGET_S, "elapsed_before_sums": budget.elapsed()})
         write_sums(ruler_dir)
         budget.check("completion")
-        budget.disarm()
         csha = write_completion(ruler_dir, res, {"kind": "capture", "onset": onset, "pin_sha256": pin_sha,
-                                                 "contract_sha256": CONTRACT_SHA256})
+                                                 "contract_sha256": CONTRACT_SHA256},
+                                clock=budget.check)   # the timer stays armed through publication
+        budget.disarm()
     except BaseException as e:
         budget.disarm()
         reason = "%s: %s" % (type(e).__name__, e)
+        reject_completion(ruler_dir)
         write_incomplete(ruler_dir, reason, budget.elapsed())
         print(json.dumps({"command": "capture", "onset": onset, "result": "INCOMPLETE", "reason": reason,
                           "elapsed_seconds": budget.elapsed()}, sort_keys=True))
@@ -754,7 +792,7 @@ def main(argv=None, budget_seconds=None):
         p = argparse.ArgumentParser(description="A0 evidence-only capture driver (PROPOSED)")
         sub = p.add_subparsers(dest="cmd", required=True)
         s = sub.add_parser("dryload")
-        s.add_argument("--out", required=True, help="new folder under /mnt/project-files")
+        s.add_argument("--out", required=True, help="new folder /mnt/project-files/a0-capture-r7/dryload-<label>")
         s.add_argument("--scratch", required=True, help="new local folder, outside /mnt/project-files")
         s = sub.add_parser("gate")
         s.add_argument("--pin", required=True)
@@ -764,7 +802,7 @@ def main(argv=None, budget_seconds=None):
         s.add_argument("--pin", required=True)
         s.add_argument("--expect-pin-sha256", required=True, help="digest Jeremiah recorded at the dry load")
         s.add_argument("--npz", required=True)
-        s.add_argument("--out", required=True, help="folder under /mnt/project-files")
+        s.add_argument("--out", required=True, help="/mnt/project-files/a0-capture-r7/capture-<label>")
         s.add_argument("--scratch", required=True, help="local folder, outside /mnt/project-files")
         s = sub.add_parser("stage")
         s.add_argument("--ruler-dir", required=True)

@@ -253,7 +253,7 @@ class Env(Tmp):
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
         cd.CONTRACT, cd.N_STEPS, cd.PROJECT_ROOT, cd.TWO_RULER_FLOOR = SMALL_CONTRACT, N_SMALL, self.proj, 0
-        self.out = os.path.join(self.proj, "a0", "dryload")
+        self.out = os.path.join(self.proj, cd.DEST_DIR, "dryload-test")
         self.scratch = os.path.join(self.tmp, "scratch")
 
     def tearDown(self):
@@ -394,6 +394,67 @@ class TestDryload(Env):
         with self.assertRaises(SystemExit):
             quiet(cd.main, ["dryload", "--out", os.path.join(self.tmp, "elsewhere"), "--scratch", self.scratch])
 
+    def test_refuses_out_outside_the_named_destination(self):
+        for bad in (os.path.join(self.proj, "a0", "dryload-x"),
+                    os.path.join(self.proj, cd.DEST_DIR, "capture-x"),
+                    os.path.join(self.proj, cd.DEST_DIR, "sub", "dryload-x")):
+            with self.assertRaises(SystemExit):
+                quiet(cd.main, ["dryload", "--out", bad, "--scratch", self.scratch])
+            self.assertFalse(os.path.exists(bad))
+
+    def test_failed_gate_stops_with_no_ruler_and_no_receipt(self):
+        real = cd.runtime_gate
+        def failing(pin):
+            g = real(pin)
+            g["verdicts"]["same_container"] = False
+            g["pass"] = False
+            return g
+        cd.runtime_gate = failing
+        try:
+            code, out = self.dryload()
+        finally:
+            cd.runtime_gate = real
+        self.assertEqual(code, cd.EXIT_STOP, out)
+        self.assertEqual(out["result"], "STOP")
+        for tag in ("onset90", "onset80"):
+            self.assertFalse(os.path.exists(os.path.join(self.out, tag)))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "dryload_receipt.json")))
+        self.assertTrue(os.path.exists(os.path.join(self.out, cd.INCOMPLETE_NAME)))
+
+    def test_delay_in_completion_publication_is_incomplete(self):
+        real = cd._listing
+        def slow(*a, **k):
+            time.sleep(3)
+            return real(*a, **k)
+        cd._listing = slow
+        try:
+            code, out = self.dryload(budget_seconds=2.0)
+        finally:
+            cd._listing = real
+        self.assertEqual(code, cd.EXIT_INCOMPLETE, out)
+        self.assertFalse(os.path.exists(os.path.join(self.out, "onset90", cd.COMPLETION_NAME)))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "dryload_receipt.json")))
+
+    def test_overrun_after_receipt_staging_rejects_everything(self):
+        real = cd.write_completion
+        calls = []
+        def then_timeout(*a, **k):
+            r = real(*a, **k)
+            calls.append(r)
+            if len(calls) == 2:                  # both completions published, then the timer fires
+                raise cd.CommandTimeout("synthetic overrun after publication")
+            return r
+        cd.write_completion = then_timeout
+        try:
+            code, out = self.dryload()
+        finally:
+            cd.write_completion = real
+        self.assertEqual(code, cd.EXIT_INCOMPLETE, out)
+        for tag in ("onset90", "onset80"):
+            self.assertFalse(os.path.exists(os.path.join(self.out, tag, cd.COMPLETION_NAME)))
+            self.assertTrue(os.path.exists(os.path.join(self.out, tag, cd.REJECTED_NAME)))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "dryload_receipt.json")))
+
     def test_refuses_scratch_inside_project_root(self):
         with self.assertRaises(SystemExit):
             quiet(cd.main, ["dryload", "--out", self.out, "--scratch", os.path.join(self.proj, "s")])
@@ -469,7 +530,7 @@ class TestCaptureCommand(Env):
         code, self.dl = self.dryload()
         self.assertEqual(code, 0, self.dl)
         self.pin = os.path.join(self.out, "runtime_pin.json")
-        self.cap_out = os.path.join(self.proj, "a0", "capture")
+        self.cap_out = os.path.join(self.proj, cd.DEST_DIR, "capture-test")
         self.cap_scratch = os.path.join(self.tmp, "cap_scratch")
 
     def capture(self, onset, sha=None, **kw):
@@ -495,6 +556,37 @@ class TestCaptureCommand(Env):
         with self.assertRaises(SystemExit):
             self.capture("90", sha="0" * 64)
         self.assertFalse(os.path.exists(os.path.join(self.cap_out, "onset90")))
+
+    def test_delay_in_capture_completion_publication_is_incomplete(self):
+        real = cd._listing
+        def slow(*a, **k):
+            time.sleep(3)
+            return real(*a, **k)
+        cd._listing = slow
+        try:
+            code, out = self.capture("90", budget_seconds=2.0)
+        finally:
+            cd._listing = real
+        self.assertEqual(code, cd.EXIT_INCOMPLETE, out)
+        folder = os.path.join(self.cap_out, "onset90")
+        self.assertTrue(os.path.exists(os.path.join(folder, cd.INCOMPLETE_NAME)))
+        self.assertFalse(os.path.exists(os.path.join(folder, cd.COMPLETION_NAME)))
+
+    def test_overrun_right_after_capture_publication_rejects_the_receipt(self):
+        real = cd.write_completion
+        def then_timeout(*a, **k):
+            real(*a, **k)
+            raise cd.CommandTimeout("synthetic overrun after publication")
+        cd.write_completion = then_timeout
+        try:
+            code, out = self.capture("90")
+        finally:
+            cd.write_completion = real
+        self.assertEqual(code, cd.EXIT_INCOMPLETE, out)
+        folder = os.path.join(self.cap_out, "onset90")
+        self.assertFalse(os.path.exists(os.path.join(folder, cd.COMPLETION_NAME)))
+        self.assertTrue(os.path.exists(os.path.join(folder, cd.REJECTED_NAME)))
+        self.assertTrue(os.path.exists(os.path.join(folder, cd.INCOMPLETE_NAME)))
 
     def test_overrun_covering_the_whole_command_is_incomplete(self):
         code, out = self.capture("80", budget_seconds=1.0)       # the fake 80 sleeps 5 s

@@ -8,7 +8,7 @@ Supersedes ../effective_capture_PROPOSED.py (3287bb41...).
 | build_capture.py | text substitution on ../effective.py (a8666c74), never runs it |
 | effective_capture.py | the capture source; sha256 pinned in capture_driver.py |
 | capture_driver.py | dryload (inert, both rulers), gate, capture (one ruler per command), stage |
-| test_capture.py | 37 unit tests: build, recorder, seal wiring, gate, budget, dryload, stage, capture command (synthetic stand-in source) |
+| test_capture.py | 43 unit tests: build, recorder, seal wiring, gate, budget, dryload, stage, capture command (synthetic stand-in source) |
 | contract_records.json | the three records' shapes, tick ranges and rows per chunk |
 
 effective_capture.py differs from effective.py by exactly four lines:
@@ -43,7 +43,7 @@ All values below are PROPOSED. None changes a predeclared gate.
    completion_manifest.json is INCOMPLETE.
 3. **Dry load.** Inert. Stages both rulers in one command: records are built in a local scratch
    folder (memory-mapped, outside /mnt/project-files), sealed into chunks written straight to
-   `--out`, which must be inside /mnt/project-files, and read back from there against the local
+   `--out`, which must be /mnt/project-files/a0-capture-r7/dryload-<label>, and read back from there against the local
    original. Each of `--out` and `--scratch` needs 3 GB free (two rulers are 0.82 GB of records).
    It writes dryload_receipt.json with the pin digest, each ruler's completion digest, bytes
    and seal and readback times. The capture source bytes are read once, hashed and compiled.
@@ -56,6 +56,33 @@ All values below are PROPOSED. None changes a predeclared gate.
 5. **Verifier.** `verify` now requires the contract's shape, tick range and rows per chunk, and
    fails a manifest that disagrees with them. contract_records.json holds the three records'
    shapes and ranges and is hash-pinned in the driver, which stops if its own constants differ.
+
+## Finch's fixes on 877518c4 (Jeremiah's "Yes", 22:34Z)
+
+1. **Failed gate stops the dry load.** If any gate verdict fails, `dryload` writes INCOMPLETE.json
+   at `--out`, prints STOP and exits 2. It stages no ruler and writes no receipt. A rebuilt or
+   recycled container fails the same-container verdict and stops; nothing ever repins itself.
+2. **Timer armed through publication.** In `capture` and `dryload` the 570 s timer stays armed
+   until the completion manifest is moved into place (and, for the dry load, until
+   dryload_receipt.json is). Any failure after that point renames a published manifest to
+   completion_manifest.REJECTED.json (and the receipt to dryload_receipt.REJECTED.json), writes
+   INCOMPLETE.json and exits 3, so no accepted receipt remains. Unit tests cover a failed gate, a
+   synthetic delay inside the final hashing and publication (dry load and capture), an overrun
+   right after publication (dry load and capture), and the success cases. They use a synthetic
+   stand-in source and a small contract; nothing here has timed the real evolution.
+3. **Named destinations.**
+   - Persistent: `/mnt/project-files/a0-capture-r7/dryload-<commit>` and
+     `/mnt/project-files/a0-capture-r7/capture-<commit>`; the driver refuses any other `--out`.
+   - Local scratch: `/home/user/a0-scratch/<same name>` (outside /mnt/project-files).
+   - Local upload copy (`stage --to`): `/home/user/a0-upload/<same name>/onsetNN`.
+   - Drive (PROPOSED, not created): folder "A0 capture r7 2026-12-12" in the archive root, with
+     sub-folders mirroring the persistent ones (`capture-<commit>/onsetNN/...`).
+4. **Duet's verifier pinned outside the bundle.** Duet takes readback_verify.py and
+   capture/contract_records.json from git at the named commit, checks their sha256 against the
+   values recorded in the declaration note, and only then runs `verify-bundle` on the Drive
+   download against the completion digest recorded at capture time. Nothing in the bundle is
+   used to verify the bundle. A local `stage` pass alone is not sign-off: sign-off needs Duet's
+   Drive download check. Persistent originals stay until both readbacks pass.
 
 Fallback host: the 9V74 on GitHub Actions (Jeremiah's decision, relayed by Lumen). The HP is out.
 Nothing moves to another host automatically; a switch needs its own go.
