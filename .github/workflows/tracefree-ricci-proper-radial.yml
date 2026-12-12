@@ -126,6 +126,8 @@ jobs:
             ["engine/production_kernel.py"]="849014d34c532b1f142def2b9b30ae02809e81d7"
           )
           # PR #621 (GEAR G-1), owner-authorized exact blob (Dec 7 2026): cell volume e-fold readout.
+          # PR #634: owner-approved N8 prepared endpoint only, pinned to reviewed blobs.
+          declare -A authorized_n8_heads=(["engine/production_kernel.py"]="9854eabc594d5c2bf4db909c4791e0cc8339cb15")
           declare -A authorized_g1_volume_readout_heads=(
             ["engine/production_kernel.py"]="5f090312d8739ca77ab694a0ae23f6727f3c47f7"
           )
@@ -181,7 +183,7 @@ jobs:
             w1_supplied_slice_authorized="${authorized_w1_supplied_slice_heads[$path]:-}"
             eight_node_areal_authorized="${authorized_eight_node_areal_heads[$path]:-}"
             g1_volume_readout_authorized="${authorized_g1_volume_readout_heads[$path]:-}"
-            if [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
+            if [ "$head_blob" != "${authorized_n8_heads[$path]:-}" ] && [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
               printf 'Unapproved head blob for protected runtime path %s: %s\n' "$path" "$head_blob"
               exit 1
             fi
@@ -214,6 +216,13 @@ jobs:
           # Owner authorization 2026-11-30: exact reviewed I5 research runner only.
           # SHA256 332e7d78b3363eaced10329ef19a204fddc0f2009551578dff50690e9e4f6b6e; no namespace authorization.
           declare -A authorized_off_audit_heads=(
+            # PR #634: owner-approved N8 prepared endpoint only, pinned to reviewed blobs.
+            ["engine/structured_cubic_wall.py"]="9a2c418f1070592665e04a904792844239747d38"
+            ["engine/structured_production_acceptance.py"]="b6f2185b1346a4945f1c66cda683203bb1cd2e80"
+            ["engine/structured_production_predictor.py"]="551c0c26df59f621c0c0a601c7ac6141b9c3a8ea"
+            ["engine/structured_production_primary.py"]="9e52739f9f441bb06c27a62078ac9fdb5755c091"
+            ["engine/structured_stage.py"]="bc84825188dc6ab2df6ffa5189c9122ccc92aa7b"
+            ["engine/structured_stage_identity.py"]="5944585b69352f23cdb72cbea9a88729ee3f84a3"
             ["engine/native_v1_research_runner.py"]="0297097118e31225a65cb1aae26267296390ae15"
             ["engine/native_v1_checkpoint.py"]="0a43ab56804a085d760361a7c9a83837ac28ee12"
             ["engine/native_v1_step.py"]="e7ea1e11f501d778493c1c8a342ea1ce230563fe"

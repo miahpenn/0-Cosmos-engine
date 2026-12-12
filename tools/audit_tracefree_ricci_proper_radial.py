@@ -189,6 +189,10 @@ AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS = {
 }
 
 
+# PR #634: owner-approved N8 prepared endpoint only, pinned to reviewed blobs.
+AUTHORIZED_N8_HEAD_BLOBS = {"engine/production_kernel.py": "9854eabc594d5c2bf4db909c4791e0cc8339cb15"}
+
+
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
         blob for blob in (
@@ -208,6 +212,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_SIGNED_SCALAR_MOMENTUM_HEAD_BLOBS.get(path),
             AUTHORIZED_W1_SUPPLIED_SLICE_HEAD_BLOBS.get(path),
             AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS.get(path),
+            AUTHORIZED_N8_HEAD_BLOBS.get(path),
             AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS.get(path),
         ) if blob is not None
     }
@@ -271,6 +276,13 @@ def _git(*args: str) -> str:
 # Owner authorization 2026-11-30: exact reviewed I5 research runner only.
 # SHA256 332e7d78b3363eaced10329ef19a204fddc0f2009551578dff50690e9e4f6b6e; no namespace authorization.
 AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
+    # PR #634: owner-approved N8 prepared endpoint only, pinned to reviewed blobs.
+    "engine/structured_cubic_wall.py": "9a2c418f1070592665e04a904792844239747d38",
+    "engine/structured_production_acceptance.py": "b6f2185b1346a4945f1c66cda683203bb1cd2e80",
+    "engine/structured_production_predictor.py": "551c0c26df59f621c0c0a601c7ac6141b9c3a8ea",
+    "engine/structured_production_primary.py": "9e52739f9f441bb06c27a62078ac9fdb5755c091",
+    "engine/structured_stage.py": "bc84825188dc6ab2df6ffa5189c9122ccc92aa7b",
+    "engine/structured_stage_identity.py": "5944585b69352f23cdb72cbea9a88729ee3f84a3",
     "engine/native_v1_research_runner.py": "0297097118e31225a65cb1aae26267296390ae15",
     "engine/native_v1_checkpoint.py": "0a43ab56804a085d760361a7c9a83837ac28ee12",
     "engine/native_v1_step.py": "e7ea1e11f501d778493c1c8a342ea1ce230563fe",
