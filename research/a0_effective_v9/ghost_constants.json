@@ -1,0 +1,8 @@
+{
+  "note": "Computed from run_hb2.py's formulas with W=1.8995, DR=.05, DT=.025 on Wright's thread container (NumPy 2.5.3). Runtime values; re-record on the named host. Not an input to effective.py's bytes.",
+  "formula": {"k": "2/DR*arcsin(DR/2*sqrt((2/DT*sin(W*DT))**2-2))", "cos_phase": "cos(k*DR)", "sin_phase": "sin(k*DR)", "omega_v": "sin(2*W*DT)/DT"},
+  "k": ["3.5289990323130227", "0x1.c3b63d83b335dp+1"],
+  "cos_phase": ["0.9844730554934797", "0x1.f80cda32467f2p-1"],
+  "sin_phase": ["0.17553575991042936", "0x1.677f4ae0c01b4p-3"],
+  "omega_v": ["3.793291253303926", "0x1.e58a915a9254dp+1"]
+}

@@ -1,0 +1,16 @@
+{
+  "archive": "ringkit_v7.tgz, Drive 1wfK3zdRj0R6KYJ-KU87V8E-tPdVhBHEl, sha256 b4e5bc0736f6f4c4e9a418530b25fe809a0c6b88bbe3dfb23e1c5c724807840a",
+  "member": "ringkit_v7/dressedstart_w18995_dr005.npz",
+  "member_sha256": "f3675f7111507a530b78694979d5c37f6ef57cfb7dfaec46270cab6d9a43cf95",
+  "run_order": ["t0_s", "t0_d", "t0_ps", "t0_pd"],
+  "arrays_sha256_of_c_bytes": {
+    "t0_s": "11627232e53f5d538efb7b8bf9e7ac1b85d5e9b525678987b1f39f73ba6c4a0d",
+    "t0_d": "61746e2c49880b9efc84ff4fe45093dd0bde23736fec8379152d6d190d85c182",
+    "t0_ps": "e2e8aa5d4db535d411364729dfaf4af8f449938b4f0fad6dfcf9421ea69dcdc0",
+    "t0_pd": "0b8d79ea941c83933dcd0f0c130d955457dca40e63078ea34832700e3d98956e",
+    "r": "08df520df6c702b985307e320826ae0d56771ad78e17b87ed2ccc1bb1d4996a2"
+  },
+  "shape_dtype": "each [2400] float64",
+  "grid_check": "r equals (i + 0.5) * 0.05 exactly for i = 0..2399",
+  "no_hb_refit": "run_hb2.py --only-outgoing passes z['t0_*'] directly; extend() and the HB solve are not used on that path"
+}
