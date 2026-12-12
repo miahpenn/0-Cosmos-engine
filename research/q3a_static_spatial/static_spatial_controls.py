@@ -47,7 +47,8 @@ Controls
 
 Second expected source: Finch's exact table (Slack, same thread, after ts
 1797101843.958449) is hard-coded as multiples of K = pi_repr dr_repr / 4096 and checked
-against this file's oracle before the reader is read; both agree on paper. The J800 mutant
+against this file's oracle first; the reader and mutants are still evaluated, and a
+mismatch makes the final verdict FAIL (no early stop). Both agree on paper. The J800 mutant
 is read two ways: single-jump energy difference (-W_499 = -1999998 K) and four-corner mixed
 difference (+2 W_499 = +3999996 K), zero at J300.
 
@@ -396,7 +397,7 @@ def main():
     if max(spec.FACES) != JMAX or tuple(spec.FACES) != FACES:
         pin_probs.append("faces differ from spec.py")
 
-    # The two oracles must agree before anything is read against them.
+    # The two oracles are compared first; a mismatch fails the final verdict (no early stop).
     oracles = oracle_vs_finch()
     oracles_ok = not failures(oracles)
 

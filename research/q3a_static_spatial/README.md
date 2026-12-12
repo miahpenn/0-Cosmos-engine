@@ -35,8 +35,10 @@ equality, by named part (kinetic, U, links, half_link, face_S, face_g) and in to
 differences -12/-12, -639996/-639996, -719998/-1439996, 0/-3999996, 0/-5119998, 0/0
 (J300/J800 at i = 0, 199, 299, 499, 799, 800); impulse multipliers 6, 36, 1076403 / 7670403
 (last interior), 361201 / 2563201 (first exterior), 0 beyond; J800 mutant +3999996 K
-(four-corner) and -1999998 K (single jump). The test checks this table against its own
-oracle before reading the reader. Wright's paper derivation agrees on every entry.
+(four-corner) and -1999998 K (single jump). The test compares this table with its own
+oracle first; the reader and the mutants are still evaluated afterwards, and a mismatch
+makes the final verdict FAIL (it does not stop the test early). Wright's paper derivation
+agrees on every entry.
 
 Increments are `h = 1/32` and link amplitude `1/64`, both exact in binary64 (so is
 `c + 1/32`). Mutations change the extracted source text, never the expected values.
