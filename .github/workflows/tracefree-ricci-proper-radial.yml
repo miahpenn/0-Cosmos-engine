@@ -272,6 +272,16 @@ jobs:
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
+          # PR #635: owner-authorized rational quartic wall table, exact blob only (Dec 12 2026).
+          # Same pin as AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS in tools/audit_tracefree_ricci_proper_radial.py.
+          declare -A authorized_quartic_wall_heads=(
+            ["engine/lattice_wall.py"]="b4c3c08a9891a5329c2e40899e2851aa1069389a"
+          )
+          for path in "${!authorized_quartic_wall_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_quartic_wall_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
           if [ -n "$unexpected" ]; then
             printf 'Unexpected production/vendor/dependency changes:\n%s\n' "$unexpected"
             exit 1
