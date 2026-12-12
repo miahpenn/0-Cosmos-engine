@@ -28,7 +28,8 @@ Declared on paper first: DECLARATION r1, Drive `15tIfRo8JBzSHcVHXUtWvolJsaingv_z
 
 `capture.py` without `--execute` only checks the evo file sha and line text.
 
-## Host (DECLARATION r1 Amendment D-1, Drive `1nu7ZUzY3t9egIEMJuJz9qnh0EazQ3vuM`)
-GitHub-hosted AMD EPYC 9V74 runner, one job: `.github/workflows/q3a-dry-control.yml`
-(stage 1 CPU gate, Python 3.13.5, NumPy 2.3.5 by wheel sha256, records printed to the job log).
-That file is on this branch only; a dispatch also needs it on main and his run go.
+## Host (DECLARATION r1 Amendments D-1 `1nu7ZUzY3t9egIEMJuJz9qnh0EazQ3vuM`, D-2 `1--aXmpXQF6C9OUd6uQUEnUVBtrRYpzzF`)
+GitHub-hosted AMD EPYC 9V74 runner. `.github/workflows/q3a-dry-control.yml` dispatches up to 10 attempts
+(`q3a-dry-control-attempt.yml`); a new attempt only after a stage 1 CPU miss with zero steps, never once the
+run step starts. Python 3.13.5, NumPy 2.3.5 by wheel sha256, records printed to the job log.
+Both files are on this branch only; a dispatch also needs them on main and his run go.

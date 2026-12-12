@@ -1,20 +1,12 @@
-# Q3a dry-control fixture: one job on one GitHub-hosted runner (Wright, 2026-12-12). Dispatch only.
+# Q3a dry-control fixture: dispatch only (Wright, 2026-12-12). Up to 10 attempts, each its own job on a fresh
+# GitHub-hosted runner (q3a-dry-control-attempt.yml). Attempt N+1 runs only if attempt N reported a stage 1
+# hardware miss (CPU not AMD EPYC 9V74 or a flag missing; zero steps executed, nothing installed). Once any attempt
+# reaches the run step, nothing retries, whatever happens. A re-run of a dispatch is refused.
 #
-# DECLARATION r1 (Drive 15tIfRo8JBzSHcVHXUtWvolJsaingv_zg) with its Amendment 1 (host = the GitHub-hosted
-# AMD EPYC runner, his words 2026-12-12 18:24Z: "The host is going to be the epyc on github"), under Q3a r3
-# (Drive 1b_ZxVpm5uaoI6if0t3dqQbhaowGBNViJoaL3V5e8QWo), A1 (19anUkeTKQkQXnxIhVsTIpmSto2frWrVn) and A2
-# (1Pz2aq8F0Qo4KwfXI0hp_P5PFlfhqBFDE). Building this file is not a run go. A dispatch needs his run go in
-# his own words, and GitHub dispatches only a workflow that is also on the default branch.
-#
-# One job, one attempt, no retry chain. A re-run of the same dispatch is refused. Order:
-#   stage 1  CPU model AMD EPYC 9V74 and flags, before any checkout or install (a miss stops with zero steps)
-#   env      uv 0.11.32 (sha256-checked), Python 3.13.5, NumPy 2.3.5 wheel by sha256 (the W1 H1 wheel)
-#   stage 2  versions, threads and BLAS config recorded; Python and NumPy must match the pins
-#   check    capture.py with no --execute (evo sha and line text only, zero steps)
-#   run      run_all.sh --execute: self-test, one capture (40 KDK steps), stage checks, R, B_update, seal,
-#            C intact, C with F_S,end dropped, verdict. From here every failure is a result; nothing restarts.
-#   log      verdict.json, the R / B_update / C summaries, the manifest host record and SHA256SUMS are
-#            printed to the job log (artifact downloads are not reachable from the project), then uploaded.
+# DECLARATION r1 (Drive 15tIfRo8JBzSHcVHXUtWvolJsaingv_zg) with Amendment D-1 (host, Drive
+# 1nu7ZUzY3t9egIEMJuJz9qnh0EazQ3vuM). Retry limit: his words 2026-12-12 18:29Z, "up to 9 retries too remember"
+# (10 attempts in all, as W1). Building this file is not a run go: a dispatch needs his run go in his own words,
+# and GitHub dispatches only a workflow that is also on the default branch.
 name: Q3a dry-control fixture
 
 on:
@@ -33,20 +25,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  run:
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    env:
-      UV_VERSION: "0.11.32"
-      UV_SHA256: aab924fd522efd06f1c5f3b93a243864fc453132c94b2dc49f1371b528a4b967   # uv-x86_64-unknown-linux-gnu.tar.gz
-      PYTHON_VERSION: "3.13.5"
-      NUMPY_PIN: "numpy==2.3.5 --hash=sha256:11e06aa0af8c0f05104d56450d6093ee639e15f24ecf62d417329d06e522e017"
-      OMP_NUM_THREADS: "1"
-      MKL_NUM_THREADS: "1"
-      OPENBLAS_NUM_THREADS: "1"
-      OUT: ${{ github.workspace }}/q3a-out
-      PY: ${{ github.workspace }}/venv/bin/python
-      FIX: ${{ github.workspace }}/src/research/q3a_dry_control
+    timeout-minutes: 5
     steps:
       - name: Refuse a re-run and check the confirm text
         env:
@@ -54,99 +35,88 @@ jobs:
         run: |
           [ "$GITHUB_RUN_ATTEMPT" = 1 ] || { echo "REFUSED: run attempt $GITHUB_RUN_ATTEMPT; a new dispatch needs his go"; exit 1; }
           [ "$CONFIRM" = "one sealed capture, N_s 40" ] || { echo "REFUSED: confirm text"; exit 1; }
-          echo "ref ${{ github.ref }} at ${{ github.sha }}"
+          echo "at most 10 attempts, ref ${{ github.ref }} at ${{ github.sha }}"
 
-      - name: Stage 1 - CPU model and flags, before any checkout or install (zero steps)
+  a1:
+    needs: plan
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 1}
+
+  a2:
+    needs: a1
+    if: ${{ !cancelled() && needs.a1.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 2}
+
+  a3:
+    needs: a2
+    if: ${{ !cancelled() && needs.a2.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 3}
+
+  a4:
+    needs: a3
+    if: ${{ !cancelled() && needs.a3.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 4}
+
+  a5:
+    needs: a4
+    if: ${{ !cancelled() && needs.a4.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 5}
+
+  a6:
+    needs: a5
+    if: ${{ !cancelled() && needs.a5.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 6}
+
+  a7:
+    needs: a6
+    if: ${{ !cancelled() && needs.a6.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 7}
+
+  a8:
+    needs: a7
+    if: ${{ !cancelled() && needs.a7.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 8}
+
+  a9:
+    needs: a8
+    if: ${{ !cancelled() && needs.a8.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 9}
+
+  a10:
+    needs: a9
+    if: ${{ !cancelled() && needs.a9.outputs.hardware_miss == 'true' }}
+    uses: ./.github/workflows/q3a-dry-control-attempt.yml
+    with: {attempt: 10}
+
+  summary:
+    needs: [a1, a2, a3, a4, a5, a6, a7, a8, a9, a10]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Summary (ten misses = no 9V74 found, nothing stepped, back to Jeremiah)
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          mkdir -p "$RUNNER_TEMP/q3a"
-          { date -u +%FT%TZ; echo "runner image ${ImageOS:-?} ${ImageVersion:-?}, runner ${RUNNER_NAME:-?}"
-            grep -m1 'model name' /proc/cpuinfo; echo "logical CPUs $(getconf _NPROCESSORS_ONLN)"; uname -r
-            grep -m1 '^flags' /proc/cpuinfo
-            echo "glibc: $(dpkg-query -W -f='${Package} ${Version} ${Architecture}' libc6 2>&1)"
-          } | tee "$RUNNER_TEMP/q3a/stage1.txt"
-          miss=""
-          for f in fma avx2 avx512f avx512dq avx512vl; do
-            grep -m1 '^flags' /proc/cpuinfo | grep -qw "$f" || miss="$miss $f"
-          done
-          grep -m1 '^model name' /proc/cpuinfo | grep -q 'AMD EPYC 9V74' || miss="$miss model-not-AMD-EPYC-9V74"
-          if [ -n "$miss" ]; then echo "HARDWARE MISS (stage 1, nothing stepped):$miss"; exit 3; fi
-
-      - name: Check out the dispatched commit
-        uses: actions/checkout@v4
-        with:
-          path: src
-          persist-credentials: false
-
-      - name: Gated env - uv (sha256-checked), Python 3.13.5, the NumPy 2.3.5 wheel by sha256
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -LsSfo uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${UV_SHA256}  uv.tar.gz" | sha256sum -c -
-          tar -xzf uv.tar.gz
-          UV="$RUNNER_TEMP/uv-x86_64-unknown-linux-gnu/uv"
-          "$UV" python install "$PYTHON_VERSION"
-          "$UV" venv --python "$PYTHON_VERSION" "$GITHUB_WORKSPACE/venv"
-          echo "$NUMPY_PIN" > "$RUNNER_TEMP/q3a-req.txt"
-          "$UV" pip install --python "$PY" --no-deps --require-hashes -r "$RUNNER_TEMP/q3a-req.txt"
-
-      - name: Stage 2 - versions and BLAS config (Python and NumPy must match the pins)
-        run: |
-          "$PY" -I -c "import sys, platform, numpy as np; print(sys.version); print(platform.platform()); print('numpy', np.__version__); np.show_config()" | tee "$RUNNER_TEMP/q3a/stage2.txt"
-          "$PY" -I -c "import sys, numpy as np; assert sys.version.split()[0] == '3.13.5', sys.version; assert np.__version__ == '2.3.5', np.__version__"
-
-      - name: Fixture source check (zero steps)
-        run: |
-          cd "$FIX" && sha256sum $(find . -type f ! -path '*/__pycache__/*' | sort) | tee "$RUNNER_TEMP/q3a/source.sha256"
-          "$PY" -I "$FIX/capture.py" --outdir "$OUT"    # no --execute: evo sha and line text only
-          [ ! -e "$OUT" ] || { echo "REFUSED: the output folder exists before the capture"; exit 1; }
-
-      # ---- From here physics steps run: every failure is a result, and nothing restarts. ----
-      - name: Run - self-test, one capture, stage checks, R, B_update, seal, C intact, C omitted, verdict
-        id: run
-        timeout-minutes: 100
-        run: |
-          set +e
-          PATH="$GITHUB_WORKSPACE/venv/bin:$PATH" bash "$FIX/run_all.sh" --execute "$OUT"
-          code=$?
-          echo "run_all exit $code"
-          exit $code
-
-      - name: Print the records to the job log
-        if: always()
-        run: |
-          [ -d "$OUT" ] || { echo "no output folder: nothing stepped"; cat "$RUNNER_TEMP"/q3a/*.txt 2>/dev/null; exit 0; }
-          cp "$RUNNER_TEMP"/q3a/*.txt "$RUNNER_TEMP"/q3a/*.sha256 "$OUT"/ 2>/dev/null || true
-          for f in verdict.json stage_checks.json seal.json; do
-            [ -f "$OUT/$f" ] && { echo "==== $f"; cat "$OUT/$f"; echo; }
-          done
-          "$PY" -I - "$OUT" <<'PYEOF' || true
-          import json, os, sys
-          out = sys.argv[1]
-          def rd(n):
-              p = os.path.join(out, n)
-              return json.load(open(p)) if os.path.exists(p) else None
-          m = rd("capture_manifest.json")
-          if m:
-              print("==== manifest host"); print(json.dumps(m.get("host"), indent=1))
-              print("==== npz_sha256", m.get("npz_sha256"))
-          for n, keys in (("R.json", ("R", "R_float")), ("B_update.json", ("B_update", "B_update_hex", "eps_max")),
-                          ("C_intact.json", ("C", "C_float")), ("C_omit.json", ("C", "C_float", "omitted_term"))):
-              d = rd(n)
-              if d:
-                  print("====", n)
-                  for J, f in d["faces"].items():
-                      print(" J" + J, {k: f.get(k) for k in keys})
-                  for k in ("identity_G_target_is_zero", "valid", "seconds"):
-                      if k in d: print(" ", k, d[k])
-          PYEOF
-          cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && cat SHA256SUMS
-
-      - name: Upload everything the job wrote (one upload, at the job's end)
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: q3a-dry-control
-          path: ${{ env.OUT }}
-          if-no-files-found: warn
-          retention-days: 90
+          echo "$RESULTS" | python3 -c '
+          import json, sys
+          needs = json.load(sys.stdin)
+          rows = sorted((int(k[1:]), v["result"], v.get("outputs", {}).get("result", "")) for k, v in needs.items())
+          for n, job, verdict in rows:
+              shown = verdict or "none"
+              print(f"attempt {n}: job {job}, verdict {shown}")
+          verdicts = [v for _, _, v in rows if v]
+          if "run_complete" in verdicts:
+              sys.exit(0)
+          if verdicts and all(v == "hardware_miss" for v in verdicts):
+              print("all attempts missed: no AMD EPYC 9V74 found, nothing stepped" if len(verdicts) == 10
+                    else f"{len(verdicts)} of 10 attempts ran, all misses: the chain ended early (workflow fault)")
+          sys.exit(1)'
