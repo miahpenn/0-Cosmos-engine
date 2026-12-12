@@ -27,3 +27,8 @@ Declared on paper first: DECLARATION r1, Drive `15tIfRo8JBzSHcVHXUtWvolJsaingv_z
 7. `reader_c.py` intact C, then `--omit-fs-end`.  8. `verdict.py` scoring per A2 C3.
 
 `capture.py` without `--execute` only checks the evo file sha and line text.
+
+## Host (DECLARATION r1 Amendment D-1, Drive `1nu7ZUzY3t9egIEMJuJz9qnh0EazQ3vuM`)
+GitHub-hosted AMD EPYC 9V74 runner, one job: `.github/workflows/q3a-dry-control.yml`
+(stage 1 CPU gate, Python 3.13.5, NumPy 2.3.5 by wheel sha256, records printed to the job log).
+That file is on this branch only; a dispatch also needs it on main and his run go.
