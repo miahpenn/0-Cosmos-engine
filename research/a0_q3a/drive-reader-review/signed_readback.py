@@ -19,6 +19,11 @@ import types
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
+if not sys.flags.isolated or not sys.dont_write_bytecode:
+    raise RuntimeError("use python -I -B")
+if subprocess.check_output(["git", "-C", HERE, "status", "--porcelain", "--untracked-files=all",
+                            "--ignored", "--", "."]):
+    raise RuntimeError("use a clean trigger checkout without cached helper modules")
 sys.path.insert(0, str(HERE))
 from live_mailbox import Mailbox, REPO, WORKFLOW, REF, BRANCH, JOB, Comment
 from live_plan import require, encode, sha, digest
@@ -62,7 +67,7 @@ def reconcile(args, temp):
     commit = provenance(box, args, raw)
     with ZipFile(io.BytesIO(raw)) as z:
         names = {"runs.sqlite", "plan.json", "decisions.json", "observation.json",
-                 "summary.json", "preflight.json"}
+                 "summary.json", "preflight.json", "process.json"}
         require(set(z.namelist()) == names and len(z.namelist()) == len(names)
                 and sum(i.file_size for i in z.infolist()) < 512 << 20, "evidence inventory")
         plan = z.read("plan.json")
@@ -79,6 +84,7 @@ def reconcile(args, temp):
         launch, state, obs, acc, final = row
         require(launch == args.plan and state == "HELD" and obs == z.read("observation.json")
                 and all(type(v) is bytes and v for v in (obs, acc, final)), "journal binding")
+        process = json.loads(z.read("process.json"))
         summary = z.read("summary.json")
         decisions = json.loads(z.read("decisions.json"))
         flight = json.loads(z.read("preflight.json"))
@@ -116,7 +122,10 @@ def reconcile(args, temp):
     require(ctx == dict(launch=launch, attempt=request["attempt"], challenge=ctx["challenge"],
                         boot_id=identity["boot"], launcher=runtime["launcher_sha256"])
             and digest(ctx["challenge"]), "child context")
-    held4.check_observation(obs, pin, ctx, measured["pid"])
+    pid = process["spawn_pid"]
+    require(type(pid) is int and pid > 0 and encode(process) == encode(dict(
+        plan=launch, spawn_pid=pid, exit_pid=pid, exitcode=0, observation=sha(obs))), "process receipt")
+    held4.check_observation(obs, pin, ctx, pid)
     require(sha(encode(c.ab_projection(measured["A"], measured["B"]))) == c.AB_REF, "A/B projection")
 
     def comment(which):
@@ -150,7 +159,7 @@ def reconcile(args, temp):
             require(ev["scope"] == template["request"]["expected_scope_sha256"][key], "scope")
         if r["disposition"] == "HELD_CLEAN":
             require(json.loads(r["exact"])["scope"] == ev["scope"], "arithmetic scope")
-    return dict(state="HELD", plan=launch, rows=rows, final_sha256=sha(final),
+    return dict(state="HELD", plan=launch, pid=pid, observation=sha(obs), rows=rows, final_sha256=sha(final),
                 ab_reference_manifest_sha256=sha(encode(c.REFS)), ab_projection_sha256=c.AB_REF,
                 admission=False, scoring=False, q5="HELD")
 
