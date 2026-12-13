@@ -188,6 +188,7 @@ def supervise(box, identity, ctx, request, runtime, args, template, scopes):
     L.reserve(db, launch)
     try:
         proc.start()
+        spawn_pid = proc.pid
         remote.close()
         obs = L.receive(pipe, 600, L.LIMIT_OBS)
         held4.check_observation(obs, pin, ctx, proc.pid)
@@ -210,6 +211,8 @@ def supervise(box, identity, ctx, request, runtime, args, template, scopes):
         final = L.receive(pipe, 2100, L.LIMIT_FINAL)
         proc.join(20)
         require(proc.exitcode == 0 and L.boot_id() == ctx["boot_id"], "reader exit")
+        save("process.json", encode(dict(plan=launch, spawn_pid=spawn_pid, exit_pid=proc.pid,
+                                         exitcode=proc.exitcode, observation=sha(obs))))
         summary = L.verify_final(final, obs, ctx, request, pin)
         for row in json.loads(final)["rows"]:
             key = "%d/%d" % tuple(row["row"])
