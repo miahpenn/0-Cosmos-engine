@@ -89,7 +89,7 @@ def read_bundle(directory, onset, completion_sha256):
     require(digest(raw) == completion_sha256, 'wrong completion')
     cm = parse(raw)
     require(cm['schema'] == 'a0-completion-manifest/1' and cm['kind'] == 'capture'
-            and cm.get('inert', False) is False and type(cm['onset']) is int
+            and cm.get('inert', False) is False and type(cm['onset']) in (int, float)
             and cm['onset'] == onset, 'completion identity')
     entries = cm['files']
     require(type(entries) is list and len(entries) == len(MEMBERS), 'manifest count')

@@ -38,6 +38,21 @@ class Inventory(unittest.TestCase):
         with self.assertRaises(TypeError):
             data['r.npy'] = b'y'
 
+    def test_capture_writer_onset(self):
+        # capture_driver.py at 295cbd3b uses float(a.onset) in completion metadata.
+        for ruler in (80, 90):
+            self.cm['onset'] = float(ruler)
+            raw = encode(self.cm)
+            (self.root / imp.COMPLETION).write_bytes(raw)
+            self.assertEqual(len(imp.read_bundle(self.root, ruler, digest(raw))[0]), 200)
+            for bad in (170-ruler, float(ruler), True, str(ruler)):
+                with self.assertRaises(ValueError):
+                    imp.read_bundle(self.root, bad, digest(raw))
+        for bad in ('90', True, 90.5):
+            self.cm['onset'] = bad
+            with self.assertRaises(ValueError):
+                self.load()
+
     def test_inventory_before_payload(self):
         for marker in ('INCOMPLETE.json','completion_manifest.REJECTED.json','chunks/extra'):
             p = self.root / marker
