@@ -33,6 +33,7 @@
     "worker_sha256": "230a5420945933c2fa128e7a4e97d9498447514e84b9d348760d58b0ddfdb39a",
     "signed_supervisor_sha256": "21a52543728824d3568c445ae89bd30629ef13cc3b3fc199569357a1e4373ebe",
     "approval_cli_sha256": "81a5e157c1010d68bc6e6a1f72f95ffafe0349d1bb20bc5316a8c36a3a1bd829",
+    "pre_go_cli_sha256": "afe05a03f79e55e188b1068a20ce0a9fc5265dca63b01f6566e19e595ab3ad54",
     "approval_verifier_sha256": "99430a009b8778dbb101550c7caacd603681a22077dc54c9ba8ac863769a93ad"
   },
   "request": {
