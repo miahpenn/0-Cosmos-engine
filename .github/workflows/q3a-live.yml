@@ -1,20 +1,10 @@
-name: Q3a live capture read (review draft)
+name: Q3a one-read bootstrap
 on:
-  workflow_dispatch:
-    inputs:
-      reviewed_commit:
-        description: Exact independently reviewed workflow and launcher commit
-        required: true
-        type: string
-      finch_public_key:
-        description: Fresh Finch Ed25519 public key for this live attempt
-        required: true
-        type: string
-      launch_inputs_sha256:
-        description: Reviewed manifest digest for local launch inputs
-        required: true
-        type: string
+  push:
+    branches: [review/q3a-live-plan-20261213]
+    paths: [research/a0_q3a/drive-reader-review/bootstrap-644.json]
 permissions:
+  actions: read
   contents: read
   issues: write
 concurrency:
@@ -22,9 +12,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   q3a_live:
-    if: github.run_attempt == '1' && github.repository == 'miahpenn/0-Cosmos-engine'
+    if: github.run_attempt == '1' && github.repository == 'miahpenn/0-Cosmos-engine' && github.actor_id == '80602700'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 110
     env:
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
@@ -33,20 +23,27 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Check exact review ref and complete launcher
+          fetch-depth: 2
+      - name: Require one new trigger over the reviewed parent
         env:
-          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
-          FINCH_KEY: ${{ inputs.finch_public_key }}
-          INPUTS_SHA256: ${{ inputs.launch_inputs_sha256 }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$REVIEWED_COMMIT" =~ ^[0-9a-f]{40}$ && "$REVIEWED_COMMIT" = "$GITHUB_SHA" ]]
-          [[ "$FINCH_KEY" =~ ^[0-9a-f]{64}$ && "$INPUTS_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
-          test -f research/a0_q3a/drive-reader-review/q3a_live.py || {
-            echo 'Held for review: live launcher is absent'
-            exit 1
-          }
+          dir=research/a0_q3a/drive-reader-review
+          f=$dir/bootstrap-644.json
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P)" = "$BEFORE"
+          test "$(git diff --name-status "$BEFORE" HEAD)" = "$(printf 'A\t%s' "$f")"
+          test -f "$f" && test ! -L "$f"
+          jq -e --arg parent "$BEFORE" '
+            keys == ["artifact","launcher","reviewed","sha256"] and
+            .reviewed == $parent and (.artifact | test("^[1-9][0-9]{0,19}$")) and
+            (.launcher | test("^[a-f0-9]{64}$")) and (.sha256 | test("^[a-f0-9]{64}$"))
+          ' "$f"
+          test "$(sha256sum "$dir/q3a_live.py" | cut -d" " -f1)" = "$(jq -r .launcher "$f")"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$(jq -r .artifact "$f")/zip" > "$RUNNER_TEMP/inputs.zip"
+          test "$(sha256sum "$RUNNER_TEMP/inputs.zip" | cut -d" " -f1)" = "$(jq -r .sha256 "$f")"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.13.18'
@@ -62,14 +59,17 @@ jobs:
           echo 'a5fa86b80fd24bcd1aff83ad23be44ea323de3f787be8f8b15d4a65621e25321  numpy-2.5.3-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl' > "$wheels/SHA256SUMS"
           (cd "$wheels" && sha256sum --check SHA256SUMS)
           "$py" -m pip install --no-deps "$wheels/numpy-2.5.3-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
-      - name: Announce, await exact approvals, then supervise one held read
+      - name: Publish boot plan and supervise one reader
         env:
-          Q3A_FINCH_PUBLIC_KEY: ${{ inputs.finch_public_key }}
-          Q3A_LAUNCH_INPUTS_SHA256: ${{ inputs.launch_inputs_sha256 }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           unset NPY_DISABLE_CPU_FEATURES NPY_ENABLE_CPU_FEATURES
-          "$RUNNER_TEMP/q3a-python/bin/python" -I -B research/a0_q3a/drive-reader-review/q3a_live.py \
-            --template research/a0_q3a/drive-reader-review/q3a-live-plan-template.json \
-            --mailbox 644 --job-key q3a_live
+          "$RUNNER_TEMP/q3a-python/bin/python" -I -B research/a0_q3a/drive-reader-review/q3a_live.py
+      - name: Retain journal and held evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q3a-held-${{ github.run_id }}
+          path: ${{ runner.temp }}/q3a-evidence/
+          if-no-files-found: warn
