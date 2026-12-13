@@ -107,6 +107,15 @@ def prepare():
                   adapter_manifest_sha256=sha(encode(w.PINS)), ab_reference_sha256=sha(encode(c.REFS)))
     for k in ("python_binary_sha256", "node_binary_sha256"):
         del frozen[k]
+    if runtime != frozen:
+        fields = sorted(k for k in runtime.keys() | frozen.keys()
+                        if k not in runtime or k not in frozen or runtime[k] != frozen[k])
+        save("runtime-stop.json", encode(dict(
+            schema="q3a-runtime-stop/1",
+            differing_fields=fields,
+            expected={k: frozen[k] for k in fields if k in frozen},
+            observed={k: runtime[k] for k in fields if k in runtime},
+        )))
     require(runtime == frozen, "reviewed runtime")
     runtime.update(python_binary_sha256=sha(Path(sys.executable).read_bytes()),
                    node_binary_sha256=sha(NODE.read_bytes()))
