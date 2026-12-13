@@ -1,0 +1,27 @@
+name: Q3a signed approval dummy
+on:
+  push:
+    branches: [review/q3a-signed-dummy-20261213]
+    paths: ['.github/workflows/q3a-signed-dummy.yml']
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: q3a-signed-dummy-20261213
+  cancel-in-progress: false
+jobs:
+  dummy:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a/dummy-hosted
+      - name: Run independent refusal controls
+        run: node --test research/a0_q3a/dummy-hosted/approval.test.mjs
+      - name: One GitHub issue to inert file round trip
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node research/a0_q3a/dummy-hosted/hosted.mjs
