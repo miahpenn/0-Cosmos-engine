@@ -1,0 +1,47 @@
+name: Q3a synthetic supervisor
+on:
+  push:
+    branches: [review/q3a-supervisor-synthetic-20261212]
+    paths:
+      - '.github/workflows/q3a-synthetic-supervisor.yml'
+      - 'research/a0_q3a/bridge_ci/**'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a
+      - name: Verify checkout and synthetic source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "$GITHUB_SHA"
+          sha256sum research/a0_q3a/bridge_ci/*.py
+          python3 -I -B research/a0_q3a/bridge_ci/bridge.py precheck
+      - name: Prepare NumPy for synthetic cases
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/q3a"
+          py="$RUNNER_TEMP/q3a/bin/python"
+          "$py" -m pip download --no-deps --only-binary=:all: numpy==2.3.5 -d "$RUNNER_TEMP/wheels"
+          echo "0d8163f43acde9a73c2a33605353a4f1bc4798745a8b1d73183b28e5b435ae28  $(echo "$RUNNER_TEMP"/wheels/*.whl)" | sha256sum -c -
+          "$py" -m pip install --no-deps --no-index "$RUNNER_TEMP"/wheels/*.whl
+      - name: Supervise stale challenge and two full clean attempts
+        run: |
+          set -euo pipefail
+          echo "b575369b1075ba1223803c3914ceadb96ba60020bc014edee8171c354e469748  research/a0_q3a/bridge_ci/supervised.py" | sha256sum -c -
+          rc=0
+          "$RUNNER_TEMP/q3a/bin/python" -I -B research/a0_q3a/bridge_ci/supervised.py > "$RUNNER_TEMP/supervised.out" 2> "$RUNNER_TEMP/supervised.err" || rc=$?
+          echo "supervisor exit=$rc"
+          cat "$RUNNER_TEMP/supervised.out" "$RUNNER_TEMP/supervised.err"
+          sha256sum "$RUNNER_TEMP/supervised.out" "$RUNNER_TEMP/supervised.err"
+          exit "$rc"
