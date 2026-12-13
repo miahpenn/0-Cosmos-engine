@@ -5,7 +5,9 @@ the existing reservation path. This module never reserves an attempt.
 """
 
 import hashlib
+import fcntl
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -26,14 +28,33 @@ def expected_approval(identity, ctx, request_pin, observation):
 
 
 class Verifier:
-    """Execute a pinned, local Node verifier without passing inherited credentials."""
+    """Execute the checked helper bytes with a sealed copy of the pinned Node."""
 
     def __init__(self, node, cli, pins, key, read_pin):
-        self.node = Path(node)
-        self.cli = Path(cli)
-        self.pins = dict(pins)
+        node, cli = Path(node), Path(cli)
         self.key = key
-        self.read_pin = read_pin
+        self.source = b"\n".join((
+            read_pin(str(cli.with_name("approval.mjs")), pins["verifier"]),
+            read_pin(str(cli), pins["cli"]),
+        ))
+        executable = read_pin(str(node), pins["node"])
+        fd = os.memfd_create("q3a-pinned-node", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+        try:
+            with os.fdopen(os.dup(fd), "wb") as output:
+                output.write(executable)
+            os.fchmod(fd, 0o500)
+            fcntl.fcntl(fd, fcntl.F_ADD_SEALS, fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW
+                        | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
+        except BaseException:
+            os.close(fd)
+            raise
+        self.fd = fd
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        os.close(self.fd)
 
     def __call__(self, raw, expected):
         if not isinstance(raw, bytes) or not 0 < len(raw) <= 4096:
@@ -42,13 +63,14 @@ class Verifier:
             wire = raw.decode("ascii")
         except UnicodeDecodeError:
             return False
-        for name, path in (("node", self.node), ("cli", self.cli),
-                           ("verifier", self.cli.with_name("approval.mjs"))):
-            self.read_pin(str(path), self.pins[name])
         data = json.dumps({"envelope": wire, "expected": expected, "key": self.key},
                           separators=(",", ":")).encode("ascii")
+        if len(data) > 16384:
+            return False
+        script = self.source + b"\nverifyInput(" + data + b");\n"
+        executable = f"/proc/self/fd/{self.fd}"
         result = subprocess.run(
-            [str(self.node), str(self.cli)], input=data, env={}, close_fds=True,
+            [executable, "--input-type=module", "-"], input=script, env={}, pass_fds=(self.fd,),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False,
         )
         return result.returncode == 0
@@ -94,5 +116,5 @@ def await_and_release(*, db, pipe, child, ctx, identity, request_pin, observatio
         ).rowcount
         if changed != 1:
             raise ValueError("signed observation was already consumed or replaced")
-    pipe.send_bytes(encode({"release": expected["observation"]}))
+    pipe.send_bytes(encode({"release": expected["observation"], "acceptance": sha(raw)}))
     return True
