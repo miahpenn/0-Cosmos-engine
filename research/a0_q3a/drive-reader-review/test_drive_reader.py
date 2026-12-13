@@ -59,7 +59,7 @@ def require(condition, reason):
 
 
 class InertReaderTest(unittest.TestCase):
-    def run_reader(self, accept):
+    def run_reader(self, accept, gate=None):
         map_bytes, files, pins = fixture()
         events = []
         pid = os.getpid()
@@ -72,6 +72,8 @@ class InertReaderTest(unittest.TestCase):
         def release(observation):
             self.assertEqual(observation, b"inert A/B")
             self.assertEqual(events, [])
+            if gate is not None:
+                gate(observation)
             if not accept:
                 raise PermissionError("synthetic refusal")
             events.append(("released", os.getpid()))
