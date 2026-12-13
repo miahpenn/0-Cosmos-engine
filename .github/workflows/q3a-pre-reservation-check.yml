@@ -1,0 +1,35 @@
+name: Q3a pre-reservation inert checks
+on:
+  push:
+    branches: [review/q3a-live-plan-20261213]
+    paths: ['.github/workflows/q3a-pre-reservation-check.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a/drive-reader-review
+      - name: Verify exact plan decisions and native scope evidence offline
+        working-directory: research/a0_q3a/drive-reader-review
+        run: |
+          set -euo pipefail
+          python3 -I -B test_pre_reservation.py
+          python3 -I -B - <<'PY'
+          import importlib.util
+          import json
+          from pathlib import Path
+          spec = importlib.util.spec_from_file_location('gate', 'pre-reservation.py')
+          gate = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(gate)
+          plan = json.loads(Path('q3a-live-plan-template.json').read_bytes())
+          request = plan['request']
+          scopes = gate.read_scope_evidence(Path('q3a-r2-independent-scopes.json').read_bytes(),
+                     request['scope_evidence_sha256'], request['expected_scope_sha256'],
+                     request['completion_sha256'])
+          print('Verified independent scope digests:', ', '.join(scopes))
+          PY
