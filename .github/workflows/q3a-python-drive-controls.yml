@@ -1,0 +1,23 @@
+name: Q3a Python post-release inert controls
+on:
+  push:
+    branches: [review/q3a-python-drive-20261213]
+    paths: ['.github/workflows/q3a-python-drive-controls.yml']
+permissions:
+  contents: read
+jobs:
+  controls:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a/drive-reader-review
+      - name: Run the mocked Drive requests and reader boundary controls
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sha256sum research/a0_q3a/drive-reader-review/*.py
+          python3 -I -B research/a0_q3a/drive-reader-review/test_drive_reader.py
