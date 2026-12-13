@@ -109,3 +109,8 @@ def read_bundle(directory, onset, completion_sha256):
         pairs.append((name, data))
     require(inventory(root) == before, 'directory changed')
     return MappingProxyType(dict(pairs)), raw
+
+def joined_inputs(directory, onset, completion_sha256):
+    """Bridge to joined.candidate's exact dict interface without copying payloads."""
+    view, completion = read_bundle(directory, onset, completion_sha256)
+    return dict(view), completion

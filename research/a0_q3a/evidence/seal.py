@@ -104,9 +104,11 @@ def reduce_row(row, expected, preflight, preflight_pin, replay, replay_pin):
         out.update(runtime='RECEIPTS_BOUND', scan='INCOMPLETE')
         scan = audit['result']
         if scan.get('first_ambiguity') is not None:
-            return dict(out, scan='AMBIGUOUS')
+            return dict(out, scan='AMBIGUOUS', first_ambiguity=scan['first_ambiguity'],
+                        mismatch_observed=scan.get('status') == 'MISMATCH',
+                        first_mismatch=scan.get('first') if scan.get('status') == 'MISMATCH' else None)
         if scan.get('status') == 'MISMATCH':
-            return dict(out, scan='MISMATCH')
+            return dict(out, scan='MISMATCH', mismatch_observed=True, first_mismatch=scan.get('first'))
         require(encode(scan) == encode(dict(status='LOCAL_BITS_AGREE', first_ambiguity=None,
                                            coverage=COVERAGE)), 'incomplete scan')
         out.update(scan='LOCAL_BITS_AGREE')

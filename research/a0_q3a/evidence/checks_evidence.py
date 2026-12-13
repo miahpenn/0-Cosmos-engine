@@ -182,6 +182,16 @@ class Seal(unittest.TestCase):
         self.rr['authorize_run'] = True
         self.assertNotIn('seal_bytes',self.report())
 
+    def test_two_scan_diagnostics(self):
+        self.scan.update(first_ambiguity={'tick': 10000}, status='MISMATCH',
+                         first={'tick': 13000, 'stage': 'kick1'})
+        self.rr['audit'] = digest(encode(self.row['audit']))
+        out = self.report()
+        self.assertNotIn('seal_bytes', out)
+        self.assertEqual(out['first_ambiguity']['tick'], 10000)
+        self.assertTrue(out['mismatch_observed'])
+        self.assertEqual(out['first_mismatch']['tick'], 13000)
+
     def test_scope(self):
         for key,value in [('face',800),('onset',80),('terminal',13999),('completion','0'*64)]:
             old = self.expected[key]
@@ -199,3 +209,36 @@ class Seal(unittest.TestCase):
             self.row[k] = v
             self.assertNotIn('seal_bytes',self.report())
             self.row[k] = old
+
+
+class SyntheticBridge(unittest.TestCase):
+    """Explicit full-size test only. Uses the parent manufactured fixture."""
+    def test_joined_stop(self):
+        import sys
+        with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[1]), *sys.path]):
+            import checks_joined as parent
+        bundle, cm, pair = parent.build('halo', onset=90.0)
+        trust, stdout = pair
+        trust['onset'] = 90
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'chunks').mkdir()
+            for name, raw in bundle.items():
+                (root / name).write_bytes(raw)
+            (root / imp.COMPLETION).write_bytes(cm)
+            del bundle
+            data, completion = imp.joined_inputs(root, 90, trust['completion'])
+        self.assertIs(type(data), dict)
+        self.assertEqual(completion, cm)
+        with (patch.dict(parent.receipt.FRESH, {90:trust['completion']}),
+              patch.object(parent.receipt, 'load', return_value=(trust,stdout)),
+              patch.object(parent.joined.fixed_c,'read') as c,
+              patch.object(parent.joined.reader_r,'read') as r,
+              patch.object(parent.e,'_trace') as trace):
+            row = parent.joined.candidate(data, completion, b'', b'', 90, 800)
+            for mock in (c, r, trace):
+                mock.assert_not_called()
+        fault = row['audit']['result']['first']
+        self.assertEqual((fault['stage'],fault['field'],fault['cell'],fault['tick']),
+                         ('force','D',801,14000))
+        self.assertFalse(row['admitted'])

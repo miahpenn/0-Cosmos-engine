@@ -5,7 +5,7 @@ No command opens a capture or runs a probe. The controls use temporary files,
 invented receipts and exact rational fixtures. From this directory run
 
     sha256sum -c SHA256SUMS
-    python -B -m unittest -v checks_evidence
+    python -B -m unittest -v checks_evidence.Inventory checks_evidence.Seal
 
 ## Import boundary
 
@@ -18,9 +18,9 @@ cannot recover paths already collapsed by an extractor.
 It checks the completion plus exactly 200 members, including the chunks directory,
 before building a read-only map. Unknown entries, markers, duplicate manifest
 paths or JSON fields, link aliases, wrong sizes, digests and observed changes
-block import. Any exception blocks the row. No fallback search. A future
-authorized caller can pass a shallow dict copy of the mapping and the returned
-completion bytes to joined.candidate. The original independent receipt checks
+block import. Any exception blocks the row. No fallback search. joined_inputs returns a shallow dict copy for
+joined.candidate with the same immutable bytes and completion. The external
+ruler must be an integer even though the writer stores 80.0 or 90.0. The original independent receipt checks
 and full-width scan still apply. This change supplies no live caller.
 
 ## Receipt contract for review
@@ -59,3 +59,14 @@ Keep the original envelope bytes, externally approved hashes, audit, trace
 and returned seal bytes together. The seal binds all of them by digest.
 Every outcome is INDETERMINATE. No seal grants access, scoring, comparison,
 cross-host equivalence, scientific admission or packet release.
+
+## Optional manufactured bridge check
+
+With the parent #636 files and NumPy 2.3.5 available, run
+`python -B -m unittest -v checks_evidence.SyntheticBridge` separately.
+Allow several GB of memory and temporary disk space for one full-size fixture.
+The test substitutes an invented receipt pair, reads the 200 generated files,
+and exercises the original reconstruction and oracle. A planted terminal
+halo fault must stop before C, R or the bound. It performs no engine evolution
+or runtime-equivalence probe. If a scan records both ambiguity and mismatch,
+the reducer retains both diagnostics and withholds the seal.
