@@ -1,0 +1,60 @@
+name: Package nine Q3a review inputs
+on:
+  push:
+    branches: [review/q3a-provision-644]
+    paths: [.github/workflows/q3a-provision-644.yml]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  package:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Publish single-job transport key and await encrypted input bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$RUNNER_TEMP/key" 2>/dev/null
+          pub=$(openssl pkey -in "$RUNNER_TEMP/key" -pubout -outform DER | base64 -w0)
+          gh api "repos/$GITHUB_REPOSITORY/issues/644/comments" -f body="Q3A_INPUT_TRANSPORT_V1 $GITHUB_RUN_ID $GITHUB_SHA $pub" --silent
+          for i in {1..120}; do
+            if gh api "repos/$GITHUB_REPOSITORY/contents/transport-$GITHUB_RUN_ID.txt?ref=review/q3a-provision-644" --jq .content 2>/dev/null | base64 -d > envelope; then
+              test -s envelope && break
+            fi
+            sleep 5
+          done
+          test -s envelope
+      - name: Verify exact ZIP and each member without executing inputs
+        run: |
+          set -euo pipefail
+          head -1 envelope | base64 -d | openssl pkeyutl -decrypt -inkey "$RUNNER_TEMP/key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 > "$RUNNER_TEMP/material"
+          material=$(xxd -p -c 48 "$RUNNER_TEMP/material")
+          tail -n+2 envelope | base64 -d | openssl enc -d -aes-256-cbc -K "${material:0:64}" -iv "${material:64:32}" -out inputs.zip
+          echo '49cbc71e1c3eb8de003732f8767861855445bbcc5600560a10d54b379a5c375f  inputs.zip' | sha256sum -c -
+          python3 -I -B - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from hashlib import sha256
+          pins = {"adapter_zip":"67efab51d5920b8c97207329dd017af2b762be656cf453b6e45fe79f9e8006c0","engine":"72cc3ead99ab1ec3878afe701524b85a22cdd452ec18d4a14f780495424eb767","gate":"0a653d1a3a74be2f3af13a789bea0b62f1d5856fb456f0461c8a8974b86de811","oracle":"44e1b4b102ccf752cce24be5348d988c1eeacff15bba8e06c8b047010f8863a4","pin":"3002469ff68df6c09b57133eed98e0e12021cd801d1dd01a276d61ab71f34901","spec":"a12da5e20afc912fd5dfa4c2d6237d9a1aefd62a77e6ee6c98a62744f680f0c1","original.md":"6b1519dc058cf6e8df784150544a4929eb4b68199e63895d8be81793d593cfce","index.json":"badfa9c6c8d0666fbb19caff1a2c02229525ffca9abf473cd7a46a4a8f82dd83","r6.zip":"574fdf57224878baab5f215b1dc2ea4ce60f9d1f2c06a5bda1017095f1f6eae2"}
+          Path("inputs").mkdir()
+          with ZipFile("inputs.zip") as z:
+              if sorted(z.namelist()) != sorted(pins):
+                  raise ValueError("inventory")
+              for name, pin in pins.items():
+                  raw = z.read(name)
+                  if sha256(raw).hexdigest() != pin:
+                      raise ValueError(name)
+                  print(name, pin)
+                  (Path("inputs") / name).write_bytes(raw)
+          PY
+      - name: Publish verified inputs only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q3a-inputs-644
+          path: inputs/
+          if-no-files-found: error
+          retention-days: 14
