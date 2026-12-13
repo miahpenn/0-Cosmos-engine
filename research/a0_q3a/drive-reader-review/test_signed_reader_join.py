@@ -30,12 +30,12 @@ def test_child(pipe, journal_path):
         frame = json.loads(pipe.recv_bytes(4096))
         if frame == {"stop": True}:
             raise PermissionError("synthetic refusal")
-        if frame != {"release": sha(observation)}:
-            raise ValueError("release binding")
         with sqlite3.connect(journal_path) as db:
             row = db.execute("SELECT state,obs,acc FROM runs WHERE id=?", (CONTEXT["launch"],)).fetchone()
         if not row or row[:2] != ("RELEASING", observation) or not row[2]:
-            raise ValueError("journal did not authorize release")
+            raise PermissionError("journal did not authorize release")
+        if frame != {"release": sha(observation), "acceptance": sha(row[2])}:
+            raise PermissionError("release binding")
 
     fixture = InertReaderTest()
     try:
@@ -65,7 +65,7 @@ console.log(JSON.stringify({key,envelope:'{"record":'+bytes+',"signature":"'+sig
 
 
 class SignedReaderJoinTest(unittest.TestCase):
-    def run_join(self, changed_binding=None):
+    def run_join(self, changed_binding=None, tamper_release=False, replace_verifier=False):
         node = str(Path(shutil.which("node")).resolve())
         cli = HERE / "check-approval-cli.mjs"
         root = HERE / "approval.mjs"
@@ -100,10 +100,25 @@ class SignedReaderJoinTest(unittest.TestCase):
                     field, value = changed_binding
                     signed_record[field] = value
                 key, envelope = create_envelope(signed_record, node)
-                result = await_and_release(db=db, pipe=pipe, child=child, ctx=CONTEXT, identity=IDENTITY,
-                                           request_pin=REQUEST, observation=obs, candidates=lambda: [envelope],
-                                           verify=Verifier(node, cli, pins, key, read_pin), boot_id=lambda: BOOT,
-                                           encode=encode, deadline=time.monotonic() + 1.5, poll=0.02)
+                cli_copy = Path(tmp) / cli.name
+                shutil.copyfile(cli, cli_copy)
+                shutil.copyfile(root, cli_copy.with_name(root.name))
+
+                class ReleasePipe:
+                    def send_bytes(self, message):
+                        frame = json.loads(message)
+                        frame["acceptance"] = "0" * 64
+                        pipe.send_bytes(encode(frame))
+
+                with Verifier(node, cli_copy, pins, key, read_pin) as verify:
+                    if replace_verifier:
+                        cli_copy.write_text("throw Error('replacement CLI executed');")
+                        cli_copy.with_name(root.name).write_text("throw Error('replacement helper executed');")
+                    result = await_and_release(
+                        db=db, pipe=ReleasePipe() if tamper_release else pipe, child=child, ctx=CONTEXT,
+                        identity=IDENTITY, request_pin=REQUEST, observation=obs, candidates=lambda: [envelope],
+                        verify=verify, boot_id=lambda: BOOT, encode=encode, deadline=time.monotonic() + 2.0, poll=0.02,
+                    )
                 self.assertEqual(result, changed_binding is None)
                 if not result:
                     pipe.send_bytes(encode({"stop": True}))
@@ -115,6 +130,9 @@ class SignedReaderJoinTest(unittest.TestCase):
                 row = db.execute("SELECT state,acc FROM runs WHERE id=?", (CONTEXT["launch"],)).fetchone()
                 if changed_binding is not None:
                     self.assertEqual(row, ("OBSERVED", None))
+                    self.assertEqual(report["state"], "REFUSED")
+                elif tamper_release:
+                    self.assertEqual(row, ("RELEASING", envelope))
                     self.assertEqual(report["state"], "REFUSED")
                 else:
                     self.assertEqual(row, ("RELEASING", envelope))
@@ -140,7 +158,12 @@ class SignedReaderJoinTest(unittest.TestCase):
     def test_valid_signature_for_stale_child_challenge_never_opens_fixture(self):
         self.run_join(("challenge", "e" * 64))
 
+    def test_child_refuses_release_with_wrong_journaled_acceptance_digest(self):
+        self.run_join(tamper_release=True)
+
+    def test_replacing_helper_paths_does_not_change_verified_program_bytes(self):
+        self.run_join(replace_verifier=True)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-
