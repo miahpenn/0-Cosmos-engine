@@ -27,7 +27,7 @@ R6 = "574fdf57224878baab5f215b1dc2ea4ce60f9d1f2c06a5bda1017095f1f6eae2"
 ORIGINAL = "6b1519dc058cf6e8df784150544a4929eb4b68199e63895d8be81793d593cfce"
 INDEX = "badfa9c6c8d0666fbb19caff1a2c02229525ffca9abf473cd7a46a4a8f82dd83"
 NODE = Path(shutil.which("node")).resolve()
-TRIGGER = HERE / "bootstrap-644.json"
+TRIGGER = HERE / "bootstrap-644-02.json"
 
 
 def module(name, path, raw):
@@ -272,7 +272,21 @@ def main():
     oracle = module("oracle", ROOT / "oracle.py", assets["oracle"])
     a, b, versions = held._observe(refs["wright-r5"]["rev5.txt"], assets,
                                   json.loads(refs["lumen-1"]["result.json"])["inputs"], oracle)
-    L.ab_compare(candidate, refs, a, b, versions)
+    try:
+        L.ab_compare(candidate, refs, a, b, versions)
+    except ValueError:
+        actual, _ = candidate.split_identity(candidate.full_identity(a, b, versions))
+        reference, _ = candidate.split_identity(json.loads(refs["lumen-1"]["result.json"])["reader_identity"])
+        require(sha(encode(reference)) == candidate.PROFILE, "reference identity")
+        changed = sorted(k for k in reference if encode(actual[k]) != encode(reference[k]))
+        report = dict(schema="q3a-profile-stop/1", plan=sha(plan), changed=changed,
+                      measured=actual, expected=reference, profile_sha256=sha(encode(actual)),
+                      expected_profile=candidate.PROFILE, expected_ab=candidate.AB_REF,
+                      measured_ab=sha(encode(candidate.ab_projection(a, b))),
+                      reserved=False, admitted=False, scoring=False)
+        save("profile-stop.json", encode(report))
+        print("Preflight refused, differing profile fields", changed)
+        raise
     require(candidate.instance(a)["boot_id"] == identity["boot"], "preflight boot")
     save("preflight.json", encode(dict(plan=sha(plan), A=a, B=b, versions=versions)))
     decisions(box, identity, plan, template, runtime, pre)
