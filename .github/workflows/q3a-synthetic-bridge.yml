@@ -1,0 +1,49 @@
+name: Q3a synthetic bridge
+on:
+  push:
+    branches: [review/q3a-synthetic-bridge-20261212]
+    paths:
+      - '.github/workflows/q3a-synthetic-bridge.yml'
+      - 'research/a0_q3a/bridge_ci/**'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a
+      - name: Verify checkout and synthetic source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "$GITHUB_SHA"
+          sha256sum research/a0_q3a/bridge_ci/*.py
+          python3 -I -B research/a0_q3a/bridge_ci/bridge.py precheck
+      - name: Prepare NumPy for synthetic cases
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/q3a"
+          py="$RUNNER_TEMP/q3a/bin/python"
+          "$py" -m pip download --no-deps --only-binary=:all: numpy==2.3.5 -d "$RUNNER_TEMP/wheels"
+          sha256sum "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -m pip install --no-deps --no-index "$RUNNER_TEMP"/wheels/*.whl
+      - name: Clean and terminal halo in fresh processes
+        run: |
+          set -euo pipefail
+          for case_name in clean halo; do
+            prefix="$RUNNER_TEMP/$case_name"
+            rc=0
+            "$RUNNER_TEMP/q3a/bin/python" -I -B research/a0_q3a/bridge_ci/bridge.py "$case_name" > "$prefix.out" 2> "$prefix.err" || rc=$?
+            echo "$case_name exit=$rc"
+            cat "$prefix.out" "$prefix.err"
+            sha256sum "$prefix.out" "$prefix.err"
+            if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          done
