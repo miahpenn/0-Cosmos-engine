@@ -27,7 +27,7 @@ R6 = "574fdf57224878baab5f215b1dc2ea4ce60f9d1f2c06a5bda1017095f1f6eae2"
 ORIGINAL = "6b1519dc058cf6e8df784150544a4929eb4b68199e63895d8be81793d593cfce"
 INDEX = "badfa9c6c8d0666fbb19caff1a2c02229525ffca9abf473cd7a46a4a8f82dd83"
 NODE = Path(shutil.which("node")).resolve()
-TRIGGER = HERE / "bootstrap-644-10.json"
+TRIGGER = HERE / "bootstrap-644-11.json"
 
 
 def module(name, path, raw):
