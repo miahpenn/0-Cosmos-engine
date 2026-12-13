@@ -1,0 +1,61 @@
+name: Publish approved Q5 inputs
+on:
+  push:
+    branches: [review/a0-q5-provision-20261213]
+    paths: [.github/workflows/a0-q5-input-publication.yml]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  publish:
+    if: github.run_attempt == '1' && github.repository == 'miahpenn/0-Cosmos-engine' && github.actor_id == '80602700'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Receive only the approved input ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/q5-publish"
+          mkdir -- "$d"
+          cd "$d"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out key 2>/dev/null
+          pub=$(openssl pkey -in key -pubout -outform DER | base64 -w0)
+          gh api "repos/$GITHUB_REPOSITORY/issues/644/comments" --silent -f body="Q5_INPUT_TRANSPORT_V1 $GITHUB_RUN_ID $GITHUB_SHA $pub"
+          for i in {1..100}; do
+            if gh api "repos/$GITHUB_REPOSITORY/contents/research/a0_q5/envelope-$GITHUB_RUN_ID.txt?ref=review/a0-q5-provision-20261213" --jq .content 2>/dev/null | base64 -d > envelope; then
+              test -s envelope && break
+            fi
+            sleep 5
+          done
+          test -s envelope
+          head -1 envelope | base64 -d | openssl pkeyutl -decrypt -inkey key -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 > material
+          test "$(wc -c < material)" = 48
+          material_hex=$(xxd -p -c 48 material)
+          tail -n+2 envelope | base64 -d | openssl enc -d -aes-256-cbc -K "${material_hex:0:64}" -iv "${material_hex:64:32}" -out input.zip
+          echo '7ca12fd3da7b222e2fd785b4456f5a81b880d3e5aa86493b4fe0cf4856f9743d  input.zip' | sha256sum -c -
+          python3 -I -B - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          from hashlib import sha256
+          pins = {"package.zip":"776e40f3287cc20839487a568701132207f5bca1abf764adb4b402d4539988e8","duet.json":"badfa9c6c8d0666fbb19caff1a2c02229525ffca9abf473cd7a46a4a8f82dd83","go.txt":"3615b89ce9426c6c8a85615f20bb3e5065104785fd22482a69d5124d4669e55d","requirements.lock":"41fee25c7f0f34faf6001a5a572974caca71f9471d9ebd6a92fed3e48c83f621"}
+          out = Path("approved")
+          out.mkdir()
+          with ZipFile("input.zip") as z:
+              if len(z.namelist()) != 4 or set(z.namelist()) != set(pins):
+                  raise ValueError("input ZIP inventory")
+              for name, pin in pins.items():
+                  raw = z.read(name)
+                  if sha256(raw).hexdigest() != pin:
+                      raise ValueError("member digest: " + name)
+                  (out / name).write_bytes(raw)
+          PY
+      - name: Publish the four approved files only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q5-inputs-r3-1
+          path: ${{ runner.temp }}/q5-publish/approved/
+          if-no-files-found: error
+          retention-days: 7
