@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: research/a0_q3a/drive-reader-review
-      - name: Verify inert signed supervisor to Python child join
+      - name: Verify inert join with sealed verifier and exact release digest
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
