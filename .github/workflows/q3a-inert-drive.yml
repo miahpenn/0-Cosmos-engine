@@ -1,0 +1,28 @@
+name: Q3a inert Drive download
+on:
+  push:
+    branches: [review/q3a-drive-stage-20261213]
+    paths: ['.github/workflows/q3a-inert-drive.yml']
+permissions:
+  contents: read
+concurrency:
+  group: q3a-inert-drive-20261213
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a/dummy-hosted
+      - name: Verify pinned inert probe and run transport controls
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --test research/a0_q3a/dummy-hosted/drive-stage.test.mjs
+      - name: Fetch and verify exactly one public 50-byte Drive fixture
+        run: node research/a0_q3a/dummy-hosted/drive-inert-probe.mjs
+
