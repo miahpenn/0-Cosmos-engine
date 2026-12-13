@@ -65,7 +65,7 @@ console.log(JSON.stringify({key,envelope:'{"record":'+bytes+',"signature":"'+sig
 
 
 class SignedReaderJoinTest(unittest.TestCase):
-    def run_join(self, wrong_observation):
+    def run_join(self, changed_binding=None):
         node = str(Path(shutil.which("node")).resolve())
         cli = HERE / "check-approval-cli.mjs"
         root = HERE / "approval.mjs"
@@ -95,13 +95,16 @@ class SignedReaderJoinTest(unittest.TestCase):
                 self.assertEqual(obs, b"inert A/B")
                 with db:
                     db.execute("UPDATE runs SET state='OBSERVED',obs=? WHERE id=?", (obs, CONTEXT["launch"]))
-                signed_obs = b"other observation" if wrong_observation else obs
-                key, envelope = create_envelope(expected_approval(IDENTITY, CONTEXT, REQUEST, signed_obs), node)
+                signed_record = expected_approval(IDENTITY, CONTEXT, REQUEST, obs)
+                if changed_binding is not None:
+                    field, value = changed_binding
+                    signed_record[field] = value
+                key, envelope = create_envelope(signed_record, node)
                 result = await_and_release(db=db, pipe=pipe, child=child, ctx=CONTEXT, identity=IDENTITY,
                                            request_pin=REQUEST, observation=obs, candidates=lambda: [envelope],
                                            verify=Verifier(node, cli, pins, key, read_pin), boot_id=lambda: BOOT,
                                            encode=encode, deadline=time.monotonic() + 1.5, poll=0.02)
-                self.assertEqual(result, not wrong_observation)
+                self.assertEqual(result, changed_binding is None)
                 if not result:
                     pipe.send_bytes(encode({"stop": True}))
                 self.assertTrue(pipe.poll(15))
@@ -110,7 +113,7 @@ class SignedReaderJoinTest(unittest.TestCase):
                 self.assertEqual(child.exitcode, 0)
                 self.assertEqual(report["pid"], child.pid)
                 row = db.execute("SELECT state,acc FROM runs WHERE id=?", (CONTEXT["launch"],)).fetchone()
-                if wrong_observation:
+                if changed_binding is not None:
                     self.assertEqual(row, ("OBSERVED", None))
                     self.assertEqual(report["state"], "REFUSED")
                 else:
@@ -126,11 +129,18 @@ class SignedReaderJoinTest(unittest.TestCase):
                 db.close()
 
     def test_signature_releases_same_python_child(self):
-        self.run_join(False)
+        self.run_join()
 
     def test_signature_for_other_observation_never_opens_fixture(self):
-        self.run_join(True)
+        self.run_join(("observation", sha(b"other observation")))
+
+    def test_valid_signature_for_other_run_attempt_never_opens_fixture(self):
+        self.run_join(("run_attempt", "2"))
+
+    def test_valid_signature_for_stale_child_challenge_never_opens_fixture(self):
+        self.run_join(("challenge", "e" * 64))
 
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
