@@ -27,7 +27,7 @@ R6 = "574fdf57224878baab5f215b1dc2ea4ce60f9d1f2c06a5bda1017095f1f6eae2"
 ORIGINAL = "6b1519dc058cf6e8df784150544a4929eb4b68199e63895d8be81793d593cfce"
 INDEX = "badfa9c6c8d0666fbb19caff1a2c02229525ffca9abf473cd7a46a4a8f82dd83"
 NODE = Path(shutil.which("node")).resolve()
-TRIGGER = HERE / "bootstrap-644-02.json"
+TRIGGER = HERE / "bootstrap-644-03.json"
 
 
 def module(name, path, raw):
@@ -270,8 +270,24 @@ def main():
     save("plan.json", plan)
     refs, _, assets, _, _ = inputs
     oracle = module("oracle", ROOT / "oracle.py", assets["oracle"])
-    a, b, versions = held._observe(refs["wright-r5"]["rev5.txt"], assets,
-                                  json.loads(refs["lumen-1"]["result.json"])["inputs"], oracle)
+    try:
+        a, b, versions = held._observe(refs["wright-r5"]["rev5.txt"], assets,
+                                      json.loads(refs["lumen-1"]["result.json"])["inputs"], oracle)
+    except ValueError as exc:
+        # Recover only the pinned gate's returned verdicts. Never run A or B twice.
+        frame = exc.__traceback__
+        while frame and frame.tb_frame.f_code is not held._observe.__code__:
+            frame = frame.tb_next
+        if frame and str(exc) in ("A", "B"):
+            observed = frame.tb_frame.f_locals
+            a = observed["a"]
+            host = candidate.select(a["A4_report"], "cpu_model cpu_flags_sha256")
+            verdicts = {k: a[k] for k in ("A1", "A2", "A3", "now")}
+            b = observed.get("b", {})
+            checks = {k: b[k] for k in ("B1", "B2", "B5") if k in b}
+            save("gate-stop.json", encode(dict(plan=sha(plan), gate=str(exc), host=host,
+                                                A=verdicts, B=checks, reserved=False)))
+        raise
     try:
         L.ab_compare(candidate, refs, a, b, versions)
     except ValueError:
