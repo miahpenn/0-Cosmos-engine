@@ -52,6 +52,13 @@ def expected_decisions(plan_bytes, current, finch_key):
             dict(binding, schema="q3a-owner-go/1"))
 
 
+def bind_pre_go_verifier(verifier):
+    """Bind a pinned pre-go verifier to the independently enrolled signing key."""
+    def verify(raw, expected, enrolled_key):
+        return verifier.key == enrolled_key and verifier(raw, expected) is True
+    return verify
+
+
 def check_pre_reservation(plan_bytes, current, finch_key, signed_pre_go, owner_body,
                           authenticated_owner_id, expected_owner_id, verify_pre_go):
     """Check distinct exact-plan decisions. This function cannot reserve or release."""
@@ -60,5 +67,5 @@ def check_pre_reservation(plan_bytes, current, finch_key, signed_pre_go, owner_b
           "owner go author identity")
     check(type(owner_body) is bytes and owner_body == encode(owner_go), "owner go plan binding")
     check(type(signed_pre_go) is bytes and 0 < len(signed_pre_go) <= 4096
-          and verify_pre_go(signed_pre_go, pre_go), "independent pre-go")
+          and verify_pre_go(signed_pre_go, pre_go, finch_key) is True, "independent pre-go")
     return dict(plan=pre_go["plan"], pre_go_sha256=sha(signed_pre_go), owner_go_sha256=sha(owner_body))
