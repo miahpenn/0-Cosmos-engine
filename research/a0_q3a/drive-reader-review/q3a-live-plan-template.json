@@ -1,0 +1,65 @@
+{
+  "schema": "q3a-live-plan-template/1",
+  "status": "REVIEW_DRAFT",
+  "workflow": {
+    "repository": "miahpenn/0-Cosmos-engine",
+    "path": ".github/workflows/q3a-live.yml",
+    "job_key": "q3a_live",
+    "ref": null,
+    "commit": null,
+    "run_id": null,
+    "run_attempt": null,
+    "boot_id": null
+  },
+  "runtime": {
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "glibc": "2.39",
+    "power_dispatch": "X86_V4",
+    "numpy_wheel_sha256": "a5fa86b80fd24bcd1aff83ad23be44ea323de3f787be8f8b15d4a65621e25321",
+    "python_binary_sha256": null,
+    "node_binary_sha256": null,
+    "launcher_sha256": null,
+    "launch_inputs_sha256": null,
+    "adapter_manifest_sha256": null
+  },
+  "reader": {
+    "transport": "anonymous-drive-after-journaled-release",
+    "local_source_fallback": false,
+    "source_exists_check": false,
+    "locator_map_sha256": "121803c44a270a1c9a991800d1c7e4f177612f9a07fa144c7788edf152b9662e",
+    "drive_loader_sha256": "c311a2c6ba32b3dec734d98cb9cce86df8a929afa47994a2d196e67823d398fb",
+    "worker_sha256": "230a5420945933c2fa128e7a4e97d9498447514e84b9d348760d58b0ddfdb39a",
+    "signed_supervisor_sha256": "21a52543728824d3568c445ae89bd30629ef13cc3b3fc199569357a1e4373ebe",
+    "approval_cli_sha256": "81a5e157c1010d68bc6e6a1f72f95ffafe0349d1bb20bc5316a8c36a3a1bd829",
+    "approval_verifier_sha256": "99430a009b8778dbb101550c7caacd603681a22077dc54c9ba8ac863769a93ad"
+  },
+  "request": {
+    "attempt": null,
+    "request_sha256": null,
+    "destination_directory_ids": null,
+    "rows": [[80, 300], [80, 800], [90, 300], [90, 800]],
+    "window": {"first_step": 10000, "last_step": 13999, "terminal_tick": 14000},
+    "completion_sha256": {
+      "80": "a11264d98d06cdf5928756099e218697300f3933dabe99ba998c2c40f7e6d287",
+      "90": "ceb1222d21e23f9cd39f4f66c12f3f481515bda2beb860f0cfb7405f1a224392"
+    },
+    "scope_evidence_sha256": null,
+    "expected_scope_sha256": {
+      "80/300": "fbf62d50ef641aa7eb65be42833f76dd3c296223df0f8c9bfdcd58af0d6e70eb",
+      "80/800": "b2482c05a8e513ebe718bd4738821cb5d8f1c714849d6641980fc23b286f92b4",
+      "90/300": "1aaf995ceb80614bde76f4deb8ef1b9f44fee41b733ba1334cd74db6e9a1d3cf",
+      "90/800": "fb5b91695614da8eba6dd252d4cc2575df279d98d0061d2a076f2d9a8fef2f43"
+    }
+  },
+  "authorization": {
+    "mailbox_issue": 644,
+    "owner_github_user_id": 80602700,
+    "finch_public_key": null,
+    "finch_pre_go": "exact boot-bound plan and fresh reviewer key before reservation",
+    "owner_go": "exact boot-bound plan before reservation",
+    "release": "q3a-signed-approval/1 after same-child A/B",
+    "require_journaled_acceptance_digest": true
+  },
+  "result": {"disposition": "HELD", "admission": false, "scoring": false, "q5": "HELD"}
+}
