@@ -1,0 +1,24 @@
+name: Q3a signed Python reader join controls
+on:
+  push:
+    branches: [review/q3a-signed-reader-join-20261213]
+    paths: ['.github/workflows/q3a-signed-reader-join.yml']
+permissions:
+  contents: read
+jobs:
+  controls:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a/drive-reader-review
+      - name: Verify inert signed supervisor to Python child join
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cd research/a0_q3a/drive-reader-review
+          sha256sum signed_supervisor.py check-approval-cli.mjs approval.mjs worker4-drive.py drive_source.py test_signed_reader_join.py
+          python3 -I -B test_signed_reader_join.py
