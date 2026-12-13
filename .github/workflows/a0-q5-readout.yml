@@ -1,0 +1,214 @@
+# REVIEW ONLY. Do not publish or dispatch until the exact plan, GO, and inputs
+# are reviewed. One operator / one trigger commit. GitHub reruns are not authorized.
+name: A0 Q5 held readout
+on:
+  push:
+    branches: [review/a0-q5-readout-20261213]
+    paths: [research/a0_q5/q5-bootstrap.json]
+
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: a0-q5-held-readout
+  cancel-in-progress: false
+
+jobs:
+  q5:
+    if: github.run_attempt == '1' && github.repository == 'miahpenn/0-Cosmos-engine' && github.actor_id == '80602700'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      Q5_HOME: /tmp/a0-q5-readout
+      Q5_PACKAGE_SHA: 776e40f3287cc20839487a568701132207f5bca1abf764adb4b402d4539988e8
+      Q5_MANIFEST_SHA: 956f40947345f1cfae9909654a275f79eddfcda0db0029b25d0ba8f953b64600
+      Q5_EVIDENCE_SHA: badfa9c6c8d0666fbb19caff1a2c02229525ffca9abf473cd7a46a4a8f82dd83
+    steps:
+      - name: Checkout the exact trigger commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: q5-review
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Checkout pinned verifier source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 295cbd3b0ec352b891277f2690f8ae8e0b59410c
+          path: q5-source
+          persist-credentials: false
+          sparse-checkout: research/a0_effective_v9
+      - name: Checkout pinned transport source and native Drive map
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3f69586709d01cce157203e46af2bbb0c5c99da1
+          path: q5-transport
+          persist-credentials: false
+          sparse-checkout: research/a0_q3a/drive-reader-review
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.18'
+          architecture: x64
+      - name: Verify GO, package and local inputs without capture access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          umask 077
+          rel=research/a0_q5/q5-bootstrap.json
+          f="q5-review/$rel"
+          test "$(git -C q5-review rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C q5-review show -s --format=%P)" = "$BEFORE"
+          test "$(git -C q5-review diff --name-status "$BEFORE" HEAD)" = "$(printf 'A\t%s' "$rel")"
+          test -f "$f" && test ! -L "$f"
+          jq -e --arg parent "$BEFORE" '
+            keys == ["artifact","attempt_id","go_sha256","reviewed","sha256"] and
+            all(.[]; type == "string") and .reviewed == $parent
+          ' "$f" >/dev/null
+          INPUT_ARTIFACT=$(jq -r .artifact "$f")
+          INPUT_SHA=$(jq -r .sha256 "$f")
+          export Q5_GO_SHA=$(jq -r .go_sha256 "$f")
+          export Q5_ATTEMPT=$(jq -r .attempt_id "$f")
+          [[ "$INPUT_ARTIFACT" =~ ^[1-9][0-9]{0,19}$ ]]
+          [[ "$INPUT_SHA" =~ ^[a-f0-9]{64}$ && "$Q5_GO_SHA" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$Q5_ATTEMPT" =~ ^[A-Za-z0-9][A-Za-z0-9-]{7,63}$ ]]
+          test "$(git -C q5-source rev-parse HEAD)" = 295cbd3b0ec352b891277f2690f8ae8e0b59410c
+          test "$(git -C q5-transport rev-parse HEAD)" = 3f69586709d01cce157203e46af2bbb0c5c99da1
+          mkdir -- "$Q5_HOME"
+          mkdir -- "$Q5_HOME/receipts"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$INPUT_ARTIFACT/zip" > "$Q5_HOME/inputs.zip"
+          echo "$INPUT_SHA  $Q5_HOME/inputs.zip" | sha256sum -c -
+          python3 -I -B - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path, PurePosixPath
+          import io, os, runpy, stat
+          from zipfile import ZipFile
+          home = Path(os.environ["Q5_HOME"])
+          def check(ok, what):
+              if not ok:
+                  raise ValueError(what)
+          def sha(raw):
+              return sha256(raw).hexdigest()
+          def checked(raw, env):
+              check(sha(raw) == os.environ[env], env)
+              return raw
+          expected = {"package.zip", "duet.json", "go.txt", "requirements.lock"}
+          with ZipFile(home / "inputs.zip") as z:
+              check(len(z.infolist()) == 4 and set(z.namelist()) == expected
+                    and sum(i.file_size for i in z.infolist()) < 1 << 20, "inputs inventory")
+              data = {name: z.read(name) for name in expected}
+          pkg = checked(data["package.zip"], "Q5_PACKAGE_SHA")
+          go_raw = checked(data["go.txt"], "Q5_GO_SHA")
+          checked(data["duet.json"], "Q5_EVIDENCE_SHA")
+          doc = home / "package"
+          doc.mkdir()
+          with ZipFile(io.BytesIO(pkg)) as z:
+              sums = checked(z.read("SHA256SUMS"), "Q5_MANIFEST_SHA")
+              pairs = [line.split("  ", 1) for line in sums.decode("ascii").splitlines()]
+              pins = {name: digest for digest, name in pairs}
+              expected_files = set(pins) | {"SHA256SUMS"}
+              allowed_dirs = {str(parent) + "/" for name in expected_files
+                              for parent in PurePosixPath(name).parents if parent != PurePosixPath(".")}
+              files = [entry.filename for entry in z.infolist() if not entry.is_dir()]
+              dirs = [entry.filename for entry in z.infolist() if entry.is_dir()]
+              check(len(pins) == len(pairs) and len(files) == len(set(files))
+                    and set(files) == expected_files and len(dirs) == len(set(dirs))
+                    and set(dirs) <= allowed_dirs
+                    and all(not stat.S_ISLNK(entry.external_attr >> 16) for entry in z.infolist()),
+                    "package inventory")
+              for name, pin in {**pins, "SHA256SUMS": sha(sums)}.items():
+                  p = PurePosixPath(name)
+                  check(not p.is_absolute() and ".." not in p.parts and str(p) == name
+                        and not stat.S_ISLNK(z.getinfo(name).external_attr >> 16), "package path")
+                  raw = z.read(name)
+                  check(sha(raw) == pin, "package member digest")
+                  path = doc / p
+                  path.parent.mkdir(parents=True, exist_ok=True)
+                  path.write_bytes(raw)
+          launcher = runpy.run_path(str(doc / "launch.py"))
+          lines = [line.split(":", 1) for line in go_raw.decode("utf8").splitlines() if ":" in line]
+          go = {k.strip(): v.strip() for k, v in lines}
+          check(len(go) == len(lines) and set(go) == set(launcher["FIELDS"]) and all(go.values()), "GO fields")
+          attempt = os.environ["Q5_ATTEMPT"]
+          expected_go = dict(operator="Dot", attempt_id=attempt,
+              evidence_sha256=os.environ["Q5_EVIDENCE_SHA"], package_manifest_sha256=sha(sums),
+              host_sha256=pins["research/a0_q5/host.py"], operator_sha256=pins["research/a0_q5/operator.py"],
+              capture_root=str(home / "captures"), source_dir=str(home / "source"),
+              out_dir=str(home / "receipts" / attempt), scope=launcher["SCOPE"],
+              **launcher["FRESH"], **launcher["DRIVE"])
+          check(all(go[k] == v for k, v in expected_go.items()), "GO invocation binding")
+          import re
+          lock_lines = data["requirements.lock"].decode("ascii").splitlines()
+          req = re.compile(r"(numpy|python-flint)==[0-9][0-9A-Za-z.+-]* --hash=sha256:[0-9a-f]{64}")
+          matches = [req.fullmatch(line) for line in lock_lines]
+          check(len(matches) == 2 and all(matches)
+                and {m.group(1) for m in matches} == {"numpy", "python-flint"}, "dependency lock")
+          for name in ("go.txt", "duet.json", "requirements.lock"):
+              (home / name).write_bytes(data[name])
+          PY
+          cp -a q5-source/research/a0_effective_v9 "$Q5_HOME/source"
+          python3 -m venv "$Q5_HOME/venv"
+          "$Q5_HOME/venv/bin/python" -I -B -m pip install --only-binary=:all: --no-deps --require-hashes -r "$Q5_HOME/requirements.lock"
+          printf 'Q5_GO_SHA=%s\nQ5_ATTEMPT=%s\n' "$Q5_GO_SHA" "$Q5_ATTEMPT" >> "$GITHUB_ENV"
+      - name: Stage only the two pinned capture bundles
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -I -B - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          import json, os, types
+          root = Path(os.environ["Q5_HOME"])
+          transport = Path("q5-transport/research/a0_q3a/drive-reader-review")
+          def sha(raw):
+              return sha256(raw).hexdigest()
+          code = (transport / "drive_source.py").read_bytes()
+          if sha(code) != "c311a2c6ba32b3dec734d98cb9cce86df8a929afa47994a2d196e67823d398fb":
+              raise ValueError("transport pin")
+          mod = types.ModuleType("pinned_q5_transport")
+          exec(compile(code, "drive_source.py", "exec"), mod.__dict__)
+          members = {"r.npy", "sig.npy", "run_record.json", "tick_row_sha256.txt", "SHA256SUMS"}
+          for name in ("trajectory", "q3_cache", "q3_drift"):
+              members.add(f"chunks/{name}.manifest.json")
+              members.update(f"chunks/{name}.chunk{i:04d}.bin" for i in range(64))
+          pins = {
+              "80": "a11264d98d06cdf5928756099e218697300f3933dabe99ba998c2c40f7e6d287",
+              "90": "ceb1222d21e23f9cd39f4f66c12f3f481515bda2beb860f0cfb7405f1a224392",
+          }
+          sources = mod.load_sources((transport / "Q3a-r2-drive-locators.json").read_bytes(),
+              "121803c44a270a1c9a991800d1c7e4f177612f9a07fa144c7788edf152b9662e", pins, members)
+          cap = root / "captures"
+          cap.mkdir()
+          raw_manifests = {onset: source.read(mod.COMPLETION)
+                           for onset, source in sources.items()}
+          manifests = {}
+          for onset, source in sources.items():
+              raw = raw_manifests[onset]
+              manifests[onset] = json.loads(raw, object_pairs_hook=mod.unique_pairs)
+              source.bind_manifest(raw, manifests[onset])
+          for onset, source in sources.items():
+              raw, manifest = raw_manifests[onset], manifests[onset]
+              dest = cap / f"onset{onset}"
+              (dest / "chunks").mkdir(parents=True)
+              for entry in manifest["files"]:
+                  path = entry["path"]
+                  with (dest / path).open("xb") as out:
+                      out.write(source.read(path))
+              (dest / mod.COMPLETION).write_bytes(raw)
+          PY
+      - name: Run the reviewed Q5 operator once
+        run: |
+          set -euo pipefail
+          cd "$Q5_HOME/package"
+          set +e
+          "$Q5_HOME/venv/bin/python" -I -B launch.py "$Q5_HOME/captures" "$Q5_HOME/duet.json" "$Q5_EVIDENCE_SHA"             "$Q5_HOME/source" "$Q5_HOME/go.txt" "$Q5_GO_SHA" "$Q5_HOME/receipts/$Q5_ATTEMPT"             >"$Q5_HOME/receipts/stdout.txt" 2>"$Q5_HOME/receipts/stderr.txt"
+          status=$?
+          printf '%s\n' "$status" > "$Q5_HOME/receipts/exit_status.txt"
+          exit "$status"
+      - name: Retain receipts or complete output, never staged captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: a0-q5-receipt-${{ github.run_id }}
+          path: /tmp/a0-q5-readout/receipts/
+          if-no-files-found: ignore
