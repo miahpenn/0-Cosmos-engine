@@ -1,0 +1,64 @@
+name: Q3a fresh synthetic AB
+on:
+  push:
+    branches: [review/q3a-fresh-ab-20261213]
+    paths: ['.github/workflows/q3a-fresh-ab.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: current
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/a0_q3a/fresh_ab.py
+            /research/a0_q3a/oracle.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: reference
+          ref: 295cbd3b0ec352b891277f2690f8ae8e0b59410c
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /research/q3a_dry_control/gate.py
+            /research/q3a_dry_control/spec.py
+      - name: Verify source
+        run: |
+          set -euo pipefail
+          test "$(git -C current rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C reference rev-parse HEAD)" = "295cbd3b0ec352b891277f2690f8ae8e0b59410c"
+          echo "$GITHUB_SHA"
+          echo 'fe3be4a728f7ac8fbf0ca8a75d8e5be8ecc327b1cb76bd7e2784ad18a65ac406  current/research/a0_q3a/fresh_ab.py' | sha256sum -c -
+          sha256sum current/research/a0_q3a/*.py reference/research/q3a_dry_control/*.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.18'
+          architecture: x64
+      - name: Prepare pinned runtime
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/ab"
+          py="$RUNNER_TEMP/ab/bin/python"
+          "$py" -m pip download --no-deps --only-binary=:all: numpy==2.5.3 -d "$RUNNER_TEMP/wheels"
+          sha256sum "$RUNNER_TEMP"/wheels/*.whl
+          "$py" -m pip install --no-index --no-deps "$RUNNER_TEMP"/wheels/*.whl
+      - name: One no-access synthetic check
+        run: |
+          set -euo pipefail
+          unset NPY_DISABLE_CPU_FEATURES NPY_ENABLE_CPU_FEATURES
+          rc=0
+          "$RUNNER_TEMP/ab/bin/python" -I -B current/research/a0_q3a/fresh_ab.py > ab.json 2> ab.err || rc=$?
+          echo "ab exit=$rc"
+          cat ab.json ab.err
+          sha256sum ab.json ab.err
+          exit "$rc"
