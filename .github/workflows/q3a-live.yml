@@ -2,7 +2,7 @@ name: Q3a one-read bootstrap
 on:
   push:
     branches: [review/q3a-live-plan-20261213]
-    paths: [research/a0_q3a/drive-reader-review/bootstrap-644.json]
+    paths: [research/a0_q3a/drive-reader-review/bootstrap-644-02.json]
 permissions:
   actions: read
   contents: read
@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           dir=research/a0_q3a/drive-reader-review
-          f=$dir/bootstrap-644.json
+          f=$dir/bootstrap-644-02.json
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git show -s --format=%P)" = "$BEFORE"
           test "$(git diff --name-status "$BEFORE" HEAD)" = "$(printf 'A\t%s' "$f")"
