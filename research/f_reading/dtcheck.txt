@@ -1,0 +1,2 @@
+off end t 1.6455000000000068 1.6455000000000346  alpha0 dt-difference -1.690e-09  K0 dt-difference -3.511e-12
+F end t 1.6455000000000068 1.6455000000000346  alpha0 dt-difference 3.572e-11  K0 dt-difference 1.856e-14

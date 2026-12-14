@@ -1,0 +1,6 @@
+off mf1 d alpha0 1.623e-06 d push 2.259e-04 d K0 2.249e-04
+off mf2 d alpha0 1.497e-11 d push 1.882e-11 d K0 1.874e-11
+F mf1 d alpha0 0.000e+00 d push 2.533e-16 d K0 2.533e-16
+F mf2 d alpha0 1.352e-13 d push 1.882e-11 d K0 1.874e-11
+off mf3 d alpha0 7.234e-12 d push 2.353e-10 d K0 2.299e-10
+F mf3 d alpha0 1.002e-12 d push 2.353e-10 d K0 2.299e-10
