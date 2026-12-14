@@ -196,6 +196,7 @@ def total_matter_projection(
     matter: V55MatterState,
     *,
     electromagnetic_projection: dict[str, np.ndarray] | None = None,
+    p4_zero_step=None,
 ) -> dict[str, np.ndarray]:
     """Combine canonical scalar/fluid stress with an optional normalized EM term.
 
@@ -207,7 +208,23 @@ def total_matter_projection(
     scalar_e, scalar_pr, scalar_pt, scalar_j = scalar_projection(
         g, s, scalar_fields
     )
-    fluid = total_fluid_projection(metric, matter)
+    if p4_zero_step is None:
+        fluid = total_fluid_projection(metric, matter)
+        p4 = None
+    else:
+        from .sd_p4_zero_step import _FrozenSource
+        if type(p4_zero_step) is not _FrozenSource or electromagnetic_projection is not None:
+            raise ValueError("P4 requires its own frozen projection; EM combination is unsupported")
+        p4 = p4_zero_step.stress(g, s, scalar_fields, matter)
+        # The frozen source verifies that the legacy dark lane is identically empty.
+        # Vacuum dust recovery is undefined, so do not recover that empty lane.
+        pieces = [
+            project_species(metric, matter.baryons, Species.BARYON),
+            project_species(metric, matter.radiation, Species.RADIATION),
+        ]
+        if matter.charged_dust is not None:
+            pieces.append(project_species(metric, matter.charged_dust, Species.BARYON))
+        fluid = {key: sum(piece[key] for piece in pieces) for key in ("rho", "pr", "pt", "j")}
     em = _electromagnetic_projection_or_zero(
         electromagnetic_projection, np.shape(scalar_e)
     )
@@ -230,6 +247,11 @@ def total_matter_projection(
         }
         if not all(np.all(np.isfinite(value)) for value in total.values()):
             raise ValueError("combined matter/EM projection is non-finite")
+
+    if p4 is not None:
+        total = {key: value + p4[key] for key, value in total.items()}
+        if not all(np.all(np.isfinite(value)) for value in total.values()):
+            raise ValueError("combined P4 matter projection is non-finite")
 
     return {
         **total,

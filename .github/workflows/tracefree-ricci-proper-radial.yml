@@ -161,6 +161,13 @@ jobs:
             ["engine/scalar_system.py"]="e2c2dae9a016b4d6454cf74a9eae8b0167d5733d"
             ["engine/production_kernel.py"]="1720615628a98a8d7cfc9fcadcc984fe28c88be1"
           )
+          # P4 Step 2: exact frozen zero-step adapter and consumer seam blobs only.
+          declare -A authorized_p4_zero_step_heads=(
+            ["engine/sd_p4_zero_step.py"]="65dddcf0f94f072770f1d7ec88158b8f589a7222"
+            ["engine/scalar_system.py"]="26f908fce2623f2bd239670da3e5b4fd3dd27492"
+            ["engine/v55_matter.py"]="b54f30923c0815c89a2a982ac49b129a5cddca97"
+            ["engine/v55_pirk_adapter.py"]="2d37b7e4f2661632b5faa21247ccf94ecd014586"
+          )
           for path in "${!blobs[@]}"; do
             expected="${blobs[$path]}"
             source_blob="$(git rev-parse "$SOURCE_COMMIT:$path")"
@@ -183,7 +190,7 @@ jobs:
             w1_supplied_slice_authorized="${authorized_w1_supplied_slice_heads[$path]:-}"
             eight_node_areal_authorized="${authorized_eight_node_areal_heads[$path]:-}"
             g1_volume_readout_authorized="${authorized_g1_volume_readout_heads[$path]:-}"
-            if [ "$head_blob" != "${authorized_n8_heads[$path]:-}" ] && [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
+            if [ "$head_blob" != "${authorized_p4_zero_step_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_n8_heads[$path]:-}" ] && [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
               printf 'Unapproved head blob for protected runtime path %s: %s\n' "$path" "$head_blob"
               exit 1
             fi
@@ -281,6 +288,11 @@ jobs:
           )
           for path in "${!authorized_quartic_wall_heads[@]}"; do
             if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_quartic_wall_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
+          for path in "${!authorized_p4_zero_step_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_zero_step_heads[$path]}" ]; then
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
