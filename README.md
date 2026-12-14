@@ -12,6 +12,8 @@ Canonical repository for the coupled GEAR/COSMOS research engine. The goal is a 
 6. **[Production-readiness task board](https://github.com/miahpenn/0-Cosmos-engine/issues/135)** — canonical task inventory, dependencies, PR state and exit criteria.
 7. **[Main-branch governance](https://github.com/miahpenn/0-Cosmos-engine/issues/112)** and [momentum-constraint propagation](https://github.com/miahpenn/0-Cosmos-engine/issues/4) — dedicated blocker threads.
 
+**[Opt-in, opt-out and reference modes](docs/OPT_IN_INDEX.md)** — defaults, selectors and which paths are wired, research-only or held.
+
 Use the status document for the verified engineering snapshot; use Issue #135 for task tracking; use Issue #5 for team coordination. Avoid creating parallel status lists or duplicate diagnostics when an existing task/artifact covers the same question.
 
 ## Project intent
