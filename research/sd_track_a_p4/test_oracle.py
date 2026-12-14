@@ -7,7 +7,7 @@ from fractions import Fraction
 from math import fsum, isfinite, nextafter, pi, sqrt
 from pathlib import Path
 import unittest
-from . import oracle as o
+from research.sd_track_a_p4 import oracle as o
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
