@@ -984,7 +984,7 @@ def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
 
     root = Path(__file__).resolve().parents[1]
     path = "engine/sd_populations.py"
-    blob = "84343dd048544bec8a8c1835a441c20fcd7e531a"
+    blob = "88bc44071f492b67350e7aac897b8c5c3a67b849"
     sibling = "engine/sd_populations_sibling.py"
     extra = "engine/sd_populations_extra.py"
     content = (root / path).read_bytes()

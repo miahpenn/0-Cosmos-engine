@@ -296,9 +296,11 @@ class SolverSpec:
 
 @dataclass(frozen=True)
 class Checkpoint:
+    """Accepted state bound to the adapter configuration that accepted it."""
     time: float
     steps: int
     state: State
+    binding: bytes
 
 
 @dataclass(frozen=True)
@@ -417,6 +419,11 @@ class Adapter:
         return evaluate_trial
 
     def checkpoint(self, time, steps, state, *, stage="endpoint"):
+        """Accept this state under this adapter, or explicitly start a new segment.
+
+        Reusing a state under different settings requires a deliberate call
+        here. Encoding or decoding an existing checkpoint cannot rebind it.
+        """
         time = _number(time)
         _require(type(steps) is int and steps >= 0, "invalid accepted step count")
         bg = self._active(state)
@@ -424,7 +431,7 @@ class Adapter:
                            *(tuple(Cohort(_number(c.weight), _number(c.q)) for c in group)
                              for group in (state.free_s, state.cold_d, state.hot_d)))
         self.evaluate(normalized, stage=stage, time=time)
-        return Checkpoint(time, steps, normalized)
+        return Checkpoint(time, steps, normalized, _canonical(self._binding()))
 
     def _binding(self):
         _require(self.enabled, "active checkpoint requires opt-in")
@@ -436,9 +443,15 @@ class Adapter:
 
     def encode(self, checkpoint):
         _require(type(checkpoint) is Checkpoint, "expected active checkpoint")
+        # Check the captured identity before any state validation under this
+        # encoder. A valid state alone cannot prove which adapter accepted it.
+        _require(type(checkpoint.binding) is bytes
+                 and checkpoint.binding == _canonical(self._binding()),
+                 "checkpoint encoder binding mismatch")
         c = self.checkpoint(checkpoint.time, checkpoint.steps, checkpoint.state)
+        _require(checkpoint.binding == c.binding, "checkpoint encoder binding mismatch")
         s = c.state
-        body = dict(binding=self._binding(), time=c.time, steps=c.steps,
+        body = dict(binding=json.loads(checkpoint.binding), time=c.time, steps=c.steps,
                     background=s.background, held=[(h.weight, h.J) for h in s.held],
                     **{name: [(x.weight, x.q) for x in getattr(s, name)]
                        for name in ("free_s", "cold_d", "hot_d")})

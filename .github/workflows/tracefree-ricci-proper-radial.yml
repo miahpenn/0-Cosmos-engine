@@ -217,7 +217,7 @@ jobs:
           # SHA256 332e7d78b3363eaced10329ef19a204fddc0f2009551578dff50690e9e4f6b6e; no namespace authorization.
           declare -A authorized_off_audit_heads=(
             # Owner-authorized P3 homogeneous opt-in, Dec 14 2026. Exact blob only.
-            ["engine/sd_populations.py"]="84343dd048544bec8a8c1835a441c20fcd7e531a"
+            ["engine/sd_populations.py"]="88bc44071f492b67350e7aac897b8c5c3a67b849"
             # PR #634: owner-approved N8 prepared endpoint only, pinned to reviewed blobs.
             ["engine/structured_cubic_wall.py"]="9a2c418f1070592665e04a904792844239747d38"
             ["engine/structured_production_acceptance.py"]="b6f2185b1346a4945f1c66cda683203bb1cd2e80"

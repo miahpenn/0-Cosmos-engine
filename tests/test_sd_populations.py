@@ -232,6 +232,36 @@ class PopulationAdapterTest(unittest.TestCase):
                 self.assertIsInstance(got.exception, sd.CoverageStop)
                 self.assertEqual(got.exception.stage, "restore")
 
+    def test_checkpoint_encoder_rejects_different_solver_settings(self):
+        original = _active()
+        wrong = replace(original, solver=replace(SPEC, max_step=.25))
+        c = original.checkpoint(0., 0, _today(original, .5))
+        raw = original.encode(c)
+        self.assertEqual(replace(original).encode(c), raw)
+        # The same state is valid under either solver. That does not allow
+        # encode to relabel an accepted checkpoint from the first solver.
+        wrong.evaluate(c.state)
+        with self.assertRaisesRegex(sd.PopulationError, "encoder binding mismatch"):
+            wrong.encode(c)
+        self.assertIs(type(c.binding), bytes)
+        self.assertEqual(original.encode(c), raw)
+        explicit = wrong.checkpoint(c.time, 0, c.state)
+        self.assertNotEqual(explicit.binding, c.binding)
+        self.assertEqual(wrong.decode(wrong.encode(explicit)), explicit)
+        with self.assertRaisesRegex(sd.PopulationError, "encoder binding mismatch"):
+            original.encode(explicit)
+
+    def test_checkpoint_encoder_rejects_different_cosmos_params(self):
+        original = _active()
+        c = original.checkpoint(0., 0, _today(original, .5))
+        raw = original.encode(c)
+        wrong = replace(original, params=replace(original.params, V0=original.params.V0*1.01))
+        wrong.evaluate(c.state)
+        with self.assertRaisesRegex(sd.PopulationError, "encoder binding mismatch"):
+            wrong.encode(c)
+        self.assertEqual(original.decode(raw), c)
+        self.assertEqual(original.encode(c), raw)
+
     def test_initial_energy_and_independent_signed_ownership(self):
         a = _active()
         y = cosmos.state_vector(cosmos.construct_present_day(a.params), a.params)
