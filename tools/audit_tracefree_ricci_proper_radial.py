@@ -277,6 +277,8 @@ def _git(*args: str) -> str:
 # Owner authorization 2026-11-30: exact reviewed I5 research runner only.
 # SHA256 332e7d78b3363eaced10329ef19a204fddc0f2009551578dff50690e9e4f6b6e; no namespace authorization.
 AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
+    # Owner-authorized P3 homogeneous opt-in, Dec 14 2026. No live caller wiring.
+    "engine/sd_populations.py": "84343dd048544bec8a8c1835a441c20fcd7e531a",
     # PR #634: owner-approved N8 prepared endpoint only, pinned to reviewed blobs.
     "engine/structured_cubic_wall.py": "9a2c418f1070592665e04a904792844239747d38",
     "engine/structured_production_acceptance.py": "b6f2185b1346a4945f1c66cda683203bb1cd2e80",
