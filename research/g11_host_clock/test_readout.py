@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from .readout import readout, ReadoutError
+from research.g11_host_clock.readout import readout, ReadoutError
 
 
 def fixture(count=43, *, step=math.tau/16, phase0=-.2, slope=.02):
