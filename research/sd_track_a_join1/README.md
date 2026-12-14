@@ -16,6 +16,8 @@ interpolated energy. E, its first derivatives, and P join continuously on
 the cell, but no continuity of P's slope is claimed. There is no branch
 recognition from P or a table exit and no inference of physical stability.
 
+The seam preserves first derivatives of E but changes its curvature, so the measured growth in sublinearity beyond the join may depend on the interpolation.
+
 ## Repeat without evolution
 
 Download the three original ZIPs (leave the bulk histories in Drive):
