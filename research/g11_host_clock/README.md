@@ -41,10 +41,12 @@ The input is one JSON object with:
 - `samples`: synchronized accepted rows in order, each containing
   `ln_proper_volume`, unwrapped `phase` in radians, `phase_resolved: true`,
   and the cumulative proper times `tau_centre` and `tau_wall` in the same
-  units. Use accepted production `tau` for the centre when applicable;
-  supply wall proper time from the specified wall worldline. A verified
-  wall-anchored chart may provide it, but coordinate time is not a fallback.
-  A proper-volume mean lapse is not the wall lapse.
+  units. Phase is the **held S fundamental** (ω); a D harmonic at 2ω
+  would halve the reading. Centre time is the centre worldline proper time
+  (∫α(0) dt in the stationary-centre lattice chart); use accepted production
+  `tau` when applicable. Supply wall proper time from the specified wall
+  worldline. A verified wall-anchored chart may provide it, but coordinate
+  time is not a fallback. Neither clock uses a volume-averaged lapse.
 
 Supply a contiguous segment with independently checked phase coverage and no
 cycle slips. The reader refuses unresolved rows, nonincreasing clocks, and
