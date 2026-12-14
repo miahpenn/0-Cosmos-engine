@@ -970,3 +970,77 @@ def test_quartic_wall_off_audit_authorization_is_exact():
     assert drop([path], lambda _: blob[:-1] + "b") == [path]
     other = "engine/production_kernel.py"
     assert drop([other], lambda _: blob) == [other]
+
+
+def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
+    """Run the actual Python and workflow scoped-path filters on committed fixtures."""
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
+        NATIVE_CANDIDATE_PATHS,
+        SOURCE_BLOBS,
+        _drop_authorized_off_audit_paths,
+        _unexpected_source_pinned_paths,
+    )
+
+    root = Path(__file__).resolve().parents[1]
+    path = "engine/sd_populations.py"
+    blob = "88bc44071f492b67350e7aac897b8c5c3a67b849"
+    sibling = "engine/sd_populations_sibling.py"
+    extra = "engine/sd_populations_extra.py"
+    content = (root / path).read_bytes()
+    assert AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS[path] == blob
+    assert path not in SOURCE_BLOBS and path not in NATIVE_CANDIDATE_PATHS
+
+    workflow = (root / ".github/workflows/tracefree-ricci-proper-radial.yml").read_text()
+    begin = '          changed="$(git diff --name-only "$SOURCE_COMMIT" HEAD -- engine vendor .gitmodules requirements.txt)"'
+    end = "          for path in engine/native_geometry/__init__.py"
+    assert workflow.count(begin) == 1 and workflow.count(end) == 1
+    # Exercise the workflow's real regex, exact-blob maps, filters and rejection,
+    # without entering its independent baseline checks or numerical diagnostic.
+    scoped = workflow[workflow.index(begin):workflow.index(end)]
+    shell = 'set -euo pipefail\nSOURCE_COMMIT="$1"\n' + scoped
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=P3 Fixture", "-c", "user.email=fixture@example.invalid",
+             "-c", "commit.gpgsign=false", *args],
+            cwd=tmp_path, text=True,
+        ).strip()
+
+    git("init", "--quiet", "--object-format=sha1")
+    git("commit", "--quiet", "--allow-empty", "-m", "Fixture baseline")
+    source = git("rev-parse", "HEAD")
+    mutated = bytes((content[0] ^ 1,)) + content[1:]
+    cases = (
+        ("approved path and blob", {path: content}, []),
+        ("one byte changed at approved path", {path: mutated}, [path]),
+        ("approved blob at sibling path", {sibling: content}, [sibling]),
+        ("approved blob plus extra file", {path: content, extra: b"not authorized\n"}, [extra]),
+    )
+    for label, files, expected in cases:
+        git("checkout", "--quiet", "--detach", source)
+        for name, data in files.items():
+            target = tmp_path / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        git("add", "--", *files)
+        git("commit", "--quiet", "-m", label)
+        if path in files:
+            assert (git("rev-parse", f"HEAD:{path}") == blob) == (files[path] == content), label
+        if sibling in files:
+            assert git("rev-parse", f"HEAD:{sibling}") == blob, label
+        changed = git("diff", "--name-only", source, "HEAD", "--",
+                      "engine", "vendor", ".gitmodules", "requirements.txt").splitlines()
+        remaining = _drop_authorized_off_audit_paths(
+            changed, lambda candidate: git("rev-parse", f"HEAD:{candidate}")
+        )
+        assert _unexpected_source_pinned_paths(remaining, set()) == expected, label
+
+        check = subprocess.run(
+            ["bash", "-c", shell, "p3-workflow-scope", source],
+            cwd=tmp_path, text=True, capture_output=True, check=False,
+        )
+        assert check.stderr == "", (label, check.stderr)
+        assert check.returncode == (1 if expected else 0), (label, check.stdout)
+        want = ["Unexpected production/vendor/dependency changes:", *expected] if expected else []
+        assert check.stdout.splitlines() == want, label
