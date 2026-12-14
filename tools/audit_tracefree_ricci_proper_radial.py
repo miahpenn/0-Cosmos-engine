@@ -193,6 +193,16 @@ AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS = {
 AUTHORIZED_N8_HEAD_BLOBS = {"engine/production_kernel.py": "9854eabc594d5c2bf4db909c4791e0cc8339cb15"}
 
 
+# P4 Step 2: exact frozen zero-step adapter and three explicit consumer seams.
+# Historical source blobs and default runtime routing are unchanged.
+AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS = {
+    "engine/sd_p4_zero_step.py": "65dddcf0f94f072770f1d7ec88158b8f589a7222",
+    "engine/scalar_system.py": "26f908fce2623f2bd239670da3e5b4fd3dd27492",
+    "engine/v55_matter.py": "b54f30923c0815c89a2a982ac49b129a5cddca97",
+    "engine/v55_pirk_adapter.py": "2d37b7e4f2661632b5faa21247ccf94ecd014586",
+}
+
+
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
         blob for blob in (
@@ -215,6 +225,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_EIGHT_NODE_AREAL_HEAD_BLOBS.get(path),
             AUTHORIZED_N8_HEAD_BLOBS.get(path),
             AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
         ) if blob is not None
     }
 AUTHORIZED_RUNTIME_PATHS = (
@@ -355,6 +366,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
     for path in changed_paths:
         exact = {blob for blob in (
             AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
             AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS.get(path),
         ) if blob is not None}

@@ -210,7 +210,7 @@ def cosmos_potential_prime(phi):
 
 
 def scalar_rhs_arrays(grid, geometry, fields, beta_dm=BETA_DM,
-                      rho_dm=None):
+                      rho_dm=None, *, p4_zero_step=None):
     """Return d_t(S,PS,D,PD,phi,Pi) for the frozen V5.5 scalar system."""
     r = np.asarray(grid.centers)
     invr = geometry.X**2 / geometry.a
@@ -256,6 +256,13 @@ def scalar_rhs_arrays(grid, geometry, fields, beta_dm=BETA_DM,
     if rho_dm is not None:
         # Pi is a normal derivative, so coordinate-time evolution carries alpha.
         Pit = Pit + geometry.alpha * beta_dm * rho_dm
+    if p4_zero_step is not None:
+        from .sd_p4_zero_step import _FrozenSource
+        if type(p4_zero_step) is not _FrozenSource:
+            raise ValueError("P4 requires its own frozen scalar source")
+        Pit = Pit + geometry.alpha * p4_zero_step.scalar_charge(grid, geometry, fields, rho_dm)
+        if not np.all(np.isfinite(Pit)):
+            raise ValueError("non-finite P4 scalar RHS")
     return ScalarFields(St, PSt, Dt, Pdt, phit, Pit)
 
 

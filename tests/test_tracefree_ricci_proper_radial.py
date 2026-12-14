@@ -1044,3 +1044,95 @@ def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
         assert check.returncode == (1 if expected else 0), (label, check.stdout)
         want = ["Unexpected production/vendor/dependency changes:", *expected] if expected else []
         assert check.stdout.splitlines() == want, label
+
+
+def test_p4_zero_step_authorizes_only_four_exact_paths(tmp_path):
+    """Check both gate implementations without fetching or running the Ricci diagnostic."""
+    import os
+    import shlex
+    import textwrap
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS,
+        SOURCE_BLOBS,
+        _drop_authorized_off_audit_paths,
+        _source_blob_matches,
+        _unexpected_source_pinned_paths,
+    )
+
+    root = Path(__file__).resolve().parents[1]
+    expected = {
+        "engine/sd_p4_zero_step.py": "65dddcf0f94f072770f1d7ec88158b8f589a7222",
+        "engine/scalar_system.py": "26f908fce2623f2bd239670da3e5b4fd3dd27492",
+        "engine/v55_matter.py": "b54f30923c0815c89a2a982ac49b129a5cddca97",
+        "engine/v55_pirk_adapter.py": "2d37b7e4f2661632b5faa21247ccf94ecd014586",
+    }
+    assert AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS == expected
+    assert set(expected) & set(SOURCE_BLOBS) == {
+        "engine/scalar_system.py", "engine/v55_matter.py", "engine/v55_pirk_adapter.py"
+    }
+    workflow = (root / ".github/workflows/tracefree-ricci-proper-radial.yml").read_text()
+    guard = workflow.split("      - name: Fail closed on source/vendor drift and physics edits\n",1)[1]
+    guard = textwrap.dedent(guard.split("        run: |\n",1)[1].split(
+        "\n      - name: Run full repository regression suite",1)[0])
+    block = guard.split("declare -A authorized_p4_zero_step_heads=(\n",1)[1].split("\n)",1)[0]
+    assert dict(re.findall(r'\["([^"]+)"\]="([0-9a-f]{40})"',block)) == expected
+    mock = r'''
+git() {
+  case "$1" in
+    fetch) return 0 ;;
+    diff) printf '%s\n' "$CHANGED_PATHS" ;;
+    rev-parse)
+      local path="${2#*:}"
+      if [[ "$path" == vendor/bb-palatini-unified-r0 ]]; then
+        printf '%s\n' "$VENDOR_COMMIT"
+      elif [[ "$2" == HEAD:* && -n "${fixture_heads[$path]:-}" ]]; then
+        printf '%s\n' "${fixture_heads[$path]}"
+      else
+        printf '%s\n' "${blobs[$path]:-}"
+      fi ;;
+    *) return 99 ;;
+  esac
+}
+'''
+    def check_workflow(heads, changed):
+        fixtures = "declare -A fixture_heads=(\n" + "".join(
+            f"[{shlex.quote(path)}]={shlex.quote(blob)}\n" for path,blob in heads.items()
+        ) + ")\n"
+        return subprocess.run(
+            ["bash","-c",fixtures+mock+guard], text=True, capture_output=True, check=False,
+            env=dict(os.environ,SOURCE_COMMIT="fixture-baseline",VENDOR_COMMIT="fixture-vendor",
+                     CHANGED_PATHS="\n".join(sorted(changed))),
+        )
+
+    def python_unexpected(heads, changed):
+        for path,base in SOURCE_BLOBS.items():
+            if not _source_blob_matches(path,base,base,heads.get(path,base)):
+                return [path]
+        remaining = _drop_authorized_off_audit_paths(changed,heads.__getitem__)
+        return _unexpected_source_pinned_paths(remaining,set())
+
+    approved = check_workflow(expected,expected)
+    assert approved.returncode == 0 and approved.stderr == "", approved.stdout+approved.stderr
+    assert python_unexpected(expected,list(expected)) == []
+
+    for path,blob in expected.items():
+        raw = (root/path).read_bytes()
+        assert subprocess.check_output(["git","hash-object",str(root/path)],text=True).strip() == blob
+        original = tmp_path/Path(path).name
+        original.write_bytes(bytes((raw[0]^1,))+raw[1:])
+        mutation = subprocess.check_output(["git","hash-object",str(original)],text=True).strip()
+        assert mutation != blob
+        sibling = path.removesuffix(".py")+"_unlisted_sibling.py"
+        extra = "engine/p4_zero_step_unlisted_extra.py"
+        other_hash = next(b for p,b in expected.items() if p != path)
+        cases = (
+            ({path:mutation}, [path], path),
+            ({path:other_hash}, [path], path),
+            ({sibling:blob}, [sibling], sibling),
+            ({path:blob,extra:mutation}, [path,extra], extra),
+        )
+        for heads,changed,rejected in cases:
+            assert python_unexpected(heads,changed) == [rejected]
+            result = check_workflow(heads,changed)
+            assert result.returncode == 1 and result.stderr == "", result.stdout+result.stderr
+            assert rejected in result.stdout, result.stdout

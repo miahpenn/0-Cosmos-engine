@@ -42,12 +42,17 @@ class V55KernelSlice:
 
 
 def primary_l3_with_matter(
-    grid, geometry, fields, matter, *, electromagnetic_projection=None
+    grid, geometry, fields, matter, *, electromagnetic_projection=None, p4_zero_step=None
 ):
     _, vacuum, _ = vendor_modules()
     out = vacuum.primary_l3_rhs(grid, geometry)
     metric = vm.metric_slice_from_q(grid, geometry)
-    if electromagnetic_projection is None:
+    if p4_zero_step is not None:
+        total = vm.total_matter_projection(
+            grid, geometry, fields, matter,
+            electromagnetic_projection=electromagnetic_projection, p4_zero_step=p4_zero_step,
+        )
+    elif electromagnetic_projection is None:
         total = vm.total_matter_projection(grid, geometry, fields, matter)
     else:
         total = vm.total_matter_projection(
@@ -71,10 +76,15 @@ def primary_l3_with_matter(
 
 def lambda_l3_with_matter(
     grid, geometry, fields, matter, lambda_m=2.0, *,
-    electromagnetic_projection=None,
+    electromagnetic_projection=None, p4_zero_step=None,
 ):
     _, vacuum, _ = vendor_modules()
-    if electromagnetic_projection is None:
+    if p4_zero_step is not None:
+        total = vm.total_matter_projection(
+            grid, geometry, fields, matter,
+            electromagnetic_projection=electromagnetic_projection, p4_zero_step=p4_zero_step,
+        )
+    elif electromagnetic_projection is None:
         total = vm.total_matter_projection(grid, geometry, fields, matter)
     else:
         total = vm.total_matter_projection(
@@ -94,7 +104,7 @@ def lambda_l3_with_matter(
 def geometry_stage_terms(
     grid, geometry, fields, matter, lambda_m=2.0, *,
     electromagnetic_projection=None,
-    explicit_rhs_override=None,
+    explicit_rhs_override=None, p4_zero_step=None,
 ):
     """Return geometry stage blocks with an optional bounded explicit RHS.
 
@@ -115,7 +125,16 @@ def geometry_stage_terms(
                 + ", ".join(sorted(missing))
             )
     l2 = vacuum.primary_l2_rhs(grid, geometry)
-    if electromagnetic_projection is None:
+    if p4_zero_step is not None:
+        l3 = primary_l3_with_matter(
+            grid, geometry, fields, matter,
+            electromagnetic_projection=electromagnetic_projection, p4_zero_step=p4_zero_step,
+        )
+        ll3 = lambda_l3_with_matter(
+            grid, geometry, fields, matter, lambda_m=lambda_m,
+            electromagnetic_projection=electromagnetic_projection, p4_zero_step=p4_zero_step,
+        )
+    elif electromagnetic_projection is None:
         l3 = primary_l3_with_matter(grid, geometry, fields, matter)
         ll3 = lambda_l3_with_matter(
             grid, geometry, fields, matter, lambda_m=lambda_m
