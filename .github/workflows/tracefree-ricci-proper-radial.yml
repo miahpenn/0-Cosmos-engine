@@ -296,6 +296,16 @@ jobs:
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
+          declare -A authorized_p3_node_caller_heads=(
+            ["engine/sd_populations.py"]="6875b6118e6fec5723a7fc83d3ce137eaa55bc04"
+            ["engine/sd_held_node.py"]="76b3605b54ad2a3fea5fdac0231f2edcb37fa266"
+            ["engine/cosmos_lane_run.py"]="3f6e4a232dbad7516e60ef703be370f226cb6807"
+          )
+          for path in "${!authorized_p3_node_caller_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p3_node_caller_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
           if [ -n "$unexpected" ]; then
             printf 'Unexpected production/vendor/dependency changes:\n%s\n' "$unexpected"
             exit 1

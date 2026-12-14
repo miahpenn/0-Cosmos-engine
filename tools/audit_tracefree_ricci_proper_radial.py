@@ -360,12 +360,21 @@ AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS = {
 }
 
 
+# Bounded, opt-in P3 node caller; not part of the frozen Ricci run.
+AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS = {
+    "engine/sd_populations.py": "6875b6118e6fec5723a7fc83d3ce137eaa55bc04",
+    "engine/sd_held_node.py": "76b3605b54ad2a3fea5fdac0231f2edcb37fa266",
+    "engine/cosmos_lane_run.py": "3f6e4a232dbad7516e60ef703be370f226cb6807",
+}
+
+
 def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> list[str]:
     """Remove changed paths whose head blob is the exact authorized off-audit repair blob."""
     remaining = []
     for path in changed_paths:
         exact = {blob for blob in (
             AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.get(path),
+            AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
             AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS.get(path),
