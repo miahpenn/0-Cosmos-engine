@@ -1,0 +1,8 @@
+{
+  "readback_sha256": "dcd7c0dde85e444d1976681325503a5359719a64619dfd0dbea1b551c03caf2c",
+  "checks": 143,
+  "failure": [
+    "C.exchange_Sr",
+    "D.exchange_Sr"
+  ]
+}

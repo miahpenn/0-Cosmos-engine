@@ -1,0 +1,18 @@
+{
+  "base": "e88d21a819d1119ca078ba58089b695ca18ce76b",
+  "blobs": {
+    "research/sd_track_a_join1/table.py": "ccb64b55bef957b6b8522324a6f001d8cfbe9fc2",
+    "engine/v55_matter.py": "0ee3c51fac7dc46c63feba2747a750542bcee3d0",
+    "engine/matter_rhs.py": "0153c232ee15b5a9d3dbac37ea858e4d2d730011",
+    "research/sd_x2_held/law.py": "d31dc915fd05c6026a141060d54a718b49ae67bc",
+    "engine/valencia.py": "03ed86398f424c03d9d6a3e646da9222a34fac5c",
+    "engine/v55_pirk_adapter.py": "be28ceea63fa1b59efc5cc5c460b9df19ae1cbc3",
+    "engine/native_v1_adapter.py": "f746c33b02901515d04f74bb429f65b1776ec5df",
+    "research/sd_track_a_join1/right.json": "f727f4f19b70e803cb8f3b39123770544e426eff",
+    "engine/matter_system.py": "30995d2a879b9131b38e644bb83d9295bd2b9a0a",
+    "engine/production_kernel.py": "9854eabc594d5c2bf4db909c4791e0cc8339cb15",
+    "engine/scalar_system.py": "fdfe3003142eadd53d6736e9447cf294c6276f63",
+    "research/sd_x2_held/knots.json": "b836135162c24ec19841194bf4008fa160ab223d",
+    "engine/native_v1_contract.py": "8285e5b9bb675d81298afe32f0b3903af0610768"
+  }
+}

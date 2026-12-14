@@ -1,0 +1,504 @@
+{
+  "face": {
+    "narrow": {
+      "-1": [
+        "-27/800",
+        "-27/400",
+        "-27/320",
+        "81/1600"
+      ],
+      "1": [
+        "27/800",
+        "27/400",
+        "27/320",
+        "81/1600"
+      ],
+      "donors": [
+        "L",
+        "R"
+      ]
+    },
+    "wide": {
+      "-1": [
+        "-27/320",
+        "-27/160",
+        "-27/128",
+        "81/320"
+      ],
+      "1": [
+        "27/320",
+        "27/160",
+        "27/128",
+        "81/320"
+      ],
+      "donors": [
+        "L",
+        "R"
+      ]
+    }
+  },
+  "ledger": {
+    "anti": true,
+    "closed_refused": true,
+    "counts": [
+      2,
+      2
+    ],
+    "distinct_mass_number": true,
+    "duplicate": true,
+    "invalid_inflow": true,
+    "owner_count": 2,
+    "recommit_refused": true,
+    "unchanged": true
+  },
+  "point": {
+    "A": {
+      "geometry": {
+        "Aa_rate": -0.24,
+        "K_rate": 0.68,
+        "Pr": 0.01432394487827058,
+        "Pt": 0.0,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": 0.0,
+        "Sr": 0.0,
+        "Sr_flux": 0.36,
+        "exchange_E": 0.0,
+        "exchange_Sr": -0.0
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.0,
+        "Ft": 0.0,
+        "Pr": 0.36,
+        "Pt": 0.0,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.0,
+        "exchange_Sr": 0.0,
+        "force": -0.0256
+      }
+    },
+    "B": {
+      "geometry": {
+        "Aa_rate": -0.21333333333333335,
+        "K_rate": 0.66,
+        "Pr": 0.012732395447351628,
+        "Pt": 0.0,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": 0.0,
+        "Sr": 0.0,
+        "Sr_flux": 0.32,
+        "exchange_E": 0.0,
+        "exchange_Sr": -0.0
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.0,
+        "Ft": 0.0,
+        "Pr": 0.32,
+        "Pt": 0.0,
+        "Sh": 0.0,
+        "charge": -0.0272,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.0,
+        "exchange_Sr": 0.0,
+        "force": -0.0272
+      }
+    },
+    "C": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": -4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": 0.13824,
+        "exchange_Sr": 0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.048,
+        "Ft": -0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.13824,
+        "exchange_Sr": -0.2304,
+        "force": -0.0384
+      }
+    },
+    "C.Pi": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": -4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": -0.13824,
+        "exchange_Sr": 0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.048,
+        "Ft": -0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": 0.13824,
+        "exchange_Sr": -0.2304,
+        "force": -0.0384
+      }
+    },
+    "C.phi_r": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": -4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": 0.13824,
+        "exchange_Sr": -0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.048,
+        "Ft": -0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.13824,
+        "exchange_Sr": 0.2304,
+        "force": -0.0384
+      }
+    },
+    "C.shift": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": 4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": 0.13824,
+        "exchange_Sr": 0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.048,
+        "Ft": -0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.13824,
+        "exchange_Sr": -0.2304,
+        "force": -0.0384
+      }
+    },
+    "D": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": -4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": 0.13824,
+        "exchange_Sr": 0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": -0.048,
+        "Ft": 0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.13824,
+        "exchange_Sr": -0.2304,
+        "force": -0.0384
+      }
+    },
+    "D.Pi": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": -4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": -0.13824,
+        "exchange_Sr": 0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": -0.048,
+        "Ft": 0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": 0.13824,
+        "exchange_Sr": -0.2304,
+        "force": -0.0384
+      }
+    },
+    "D.phi_r": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": -4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": 0.13824,
+        "exchange_Sr": -0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": -0.048,
+        "Ft": 0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.13824,
+        "exchange_Sr": 0.2304,
+        "force": -0.0384
+      }
+    },
+    "D.shift": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 1.02,
+        "Pr": 0.00477464829275686,
+        "Pt": 0.00477464829275686,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": 4.5,
+        "Sr": 0.0,
+        "Sr_flux": 3.2399999999999998,
+        "exchange_E": 0.13824,
+        "exchange_Sr": 0.2304
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": -0.048,
+        "Ft": 0.024,
+        "Pr": 0.12,
+        "Pt": 0.12,
+        "Sh": 0.0,
+        "charge": -0.0256,
+        "rest": 0.8
+      },
+      "scalar": {
+        "exchange_E": -0.13824,
+        "exchange_Sr": -0.2304,
+        "force": -0.0384
+      }
+    },
+    "empty": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 0.0,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "j": 0.0,
+        "rho": 0.0
+      },
+      "matter": {
+        "E_flux": 0.0,
+        "Sr": 0.0,
+        "Sr_flux": 0.0,
+        "exchange_E": -0.0,
+        "exchange_Sr": 0.0
+      },
+      "raw": {
+        "E": 0.0,
+        "Fr": 0.0,
+        "Ft": 0.0,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "Sh": 0.0,
+        "charge": 0.0,
+        "rest": 0.0
+      },
+      "scalar": {
+        "exchange_E": -0.0,
+        "exchange_Sr": -0.0,
+        "force": 0.0
+      }
+    },
+    "species0": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 0.5,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": 0.0,
+        "Sr": 0.0,
+        "Sr_flux": 0.0,
+        "exchange_E": 0.0,
+        "exchange_Sr": -0.0
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.0,
+        "Ft": 0.0,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "Sh": 0.0,
+        "charge": -0.04,
+        "rest": 1.0
+      },
+      "scalar": {
+        "exchange_E": -0.0,
+        "exchange_Sr": 0.0,
+        "force": -0.04
+      }
+    },
+    "species1": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 0.5,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": 0.0,
+        "Sr": 0.0,
+        "Sr_flux": 0.0,
+        "exchange_E": 0.0,
+        "exchange_Sr": -0.0
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.0,
+        "Ft": 0.0,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "Sh": 0.0,
+        "charge": -0.035,
+        "rest": 1.0
+      },
+      "scalar": {
+        "exchange_E": -0.0,
+        "exchange_Sr": 0.0,
+        "force": -0.035
+      }
+    },
+    "species2": {
+      "geometry": {
+        "Aa_rate": -0.0,
+        "K_rate": 0.5,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "j": 0.0,
+        "rho": 0.039788735772973836
+      },
+      "matter": {
+        "E_flux": 0.0,
+        "Sr": 0.0,
+        "Sr_flux": 0.0,
+        "exchange_E": 0.0,
+        "exchange_Sr": -0.0
+      },
+      "raw": {
+        "E": 1.0,
+        "Fr": 0.0,
+        "Ft": 0.0,
+        "Pr": 0.0,
+        "Pt": 0.0,
+        "Sh": 0.0,
+        "charge": -0.03,
+        "rest": 1.0
+      },
+      "scalar": {
+        "exchange_E": -0.0,
+        "exchange_Sr": 0.0,
+        "force": -0.03
+      }
+    }
+  }
+}

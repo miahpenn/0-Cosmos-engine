@@ -1,0 +1,16 @@
+{
+ "scope":"synthetic ledger only",
+ "ownership_key":["domain","cell","stream_id"],
+ "state_record":["representation","species","J_if_held","number_density","canonical_radial_momentum","L_squared"],
+ "ownership_rule":"One owner per key at a frozen stage. Representation is a value, never part of the uniqueness key. Track a material partition across field, legacy and resolved records before constructing bins.",
+ "face_key":["domain","stage","face_id","donor_cell","stream_id","direction"],
+ "rates":["particle_number","mass_current","energy","covariant_radial_momentum"],
+ "exchange_rule":"Exactly one of kinetic accounting or fluid source update per material partition. Zero transitions.",
+ "rows":[
+   {"domain":"interior","cell":4,"stream_id":"D/1","representation":"resolved","species":"hot_d","N":"1/2","p":"1","L2":"0"},
+   {"domain":"interior","cell":4,"stream_id":"D/2","representation":"resolved","species":"hot_d","N":"1/2","p":"1","L2":"0"}
+ ],
+ "negative_cases":["repeat D/1 unchanged","reuse D/1 with representation field","submit one internal transfer twice","apply exchange twice"],
+ "positive_cases":["keep D/1 and D/2 distinct","allow D/1 in an adjacent cell","allow a new stage with the same face and stream"],
+ "limits":"No automatic mapping from fields to stream IDs. A trusted population registry must define which material partitions overlap. Birth, splitting, remap and checkpoint lineage require separate design."
+}

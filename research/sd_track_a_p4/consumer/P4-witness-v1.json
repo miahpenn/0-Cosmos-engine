@@ -1,0 +1,12 @@
+{
+  "status": "paper reference only, no execution authorized",
+  "base": "e88d21a819d1119ca078ba58089b695ca18ce76b",
+  "units": "raw engine, common volume removed, local orthonormal frame, off centre",
+  "quantities": ["D","E","S_hat","P_r","P_t_per_direction","trace_factor"],
+  "source": "same mass, same scalar log coupling b, purely radial cold streams",
+  "stream_columns": ["Eulerian_energy","signed_speed"],
+  "A": {"streams":[["1/2","3/5"],["1/2","-3/5"]],"expected":["4/5","1","0","9/25","0","16/25"]},
+  "B": {"streams":[["1/2","0"],["1/4","4/5"],["1/4","-4/5"]],"expected":["4/5","1","0","8/25","0","17/25"]},
+  "A_minus_B": {"P_r":"1/25","charge_coefficient_of_b":"-1/25","K_rate_over_lapse":"1/50","Aa_rate_over_lapse":"-2/75","Lambda_matter_rate":"0"},
+  "requirement": "A and B must remain distinguishable. Refusal records missing representation support and is not a projection pass."
+}
