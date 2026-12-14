@@ -40,3 +40,32 @@ by a³; no band changed. The first check stopped at C3, before C2/C6 below it.
 Final additional controls: compare hot pressure and scalar charge against
 each saved midpoint, check worst cumulative (not only endpoint) energy
 closure against A4 bands, and reject the reversed birth credit.
+
+## Review supplement for 2155f05
+
+Exploratory replay already revealed coarse coordinate errors and an
+undetected zero scalar credit. Keep all original gates and record these
+additional regression criteria before scoring this revision.
+
+* Start once per grid from the matched present state. Carry midpoint()
+  with transfers off for T=1. Compare the nine mapped values after each
+  step to legacy midpoint without resetting populations. Record maximum
+  |difference| / (1e-18 + 1e-10 |reference|) and misses at each N.
+  Require ratios 3–5 on successive doublings 16 through 128, and no
+  misses at 128. This separate convergence test has known coarse misses.
+  Require unchanged comoving populations and no spontaneous transitions.
+* Independently calculate signed medium and expansion rates from input
+  weights, momenta and fixed-action energy on a mixed fixture with
+  both signs of Pi. Require original A3 absolute and relative bands for
+  each ledger entry. Cross-check held charge by centered fixed-J
+  differentiation with the same step and band as finite momentum.
+  Require rejection of omission, reversal and duplication for each
+  entry, including scalar credit, and balanced duplication of each
+  medium exchange with its matching credit. Check aggregate credit
+  against the sector transfers in the archived X2 midpoint loop too.
+* A step leaving the supported action interval must raise ValueError.
+  No static-fold release, conversion or extrapolation. No new physics.
+
+Implementation note. The first supplement run stopped before the ledger
+fixture because the projected loop had reused x as a tuple. Retain the
+original mixed State separately. No thresholds or cases changed.

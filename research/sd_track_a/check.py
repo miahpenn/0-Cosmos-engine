@@ -7,6 +7,7 @@ from math import exp, isfinite, sqrt
 from pathlib import Path
 import re
 
+from .supplement import recovery, signed_checks, stop_at_boundary
 from research.sd_exchange.pinned import load_sources
 from research.sd_track_a.model import (
     Cohort,Held,State,evaluate,from_legacy,midpoint,project_legacy,supplied_mixture,
@@ -69,6 +70,7 @@ def main():
     # Independent phase-space oracle: direct fixed-q differentiation of E.
     x=State((1.4,H,.12,t,b,r,z),free_s=(Cohort(2e-6,0.),),
             cold_d=(Cohort(4e-6,0.),),hot_d=(Cohort(3e-6,1.2),Cohort(2e-6,.6)))
+    mixed_fixture = x
     g=evaluate(cos,x,p,enabled=True)
     a,_,f,pi,*_=x.background
     eps=1e-5
@@ -205,6 +207,12 @@ def main():
                 same(v,w)
             bounded+=1
 
+    carried = recovery(cos, p, legacy, step, require)
+    mixed = replace(mixed_fixture, held=y0.held)
+    faults = [signed_checks(cos, p, replace(mixed, background=(1.4,H,.12,sign*t,b,r,z)),
+                            same, require) for sign in (-1, 1)]
+    boundary = stop_at_boundary(cos, p, y0, require)
+
     cases=[]
     for saved in receipt['runs']:
         ref=saved['X2']['summary']
@@ -216,6 +224,7 @@ def main():
             y,start,mid,end=midpoint(cos,y,p,1/N,x2_clock=1.)
             row=saved['X2']['steps'][j]['mid']
             legs=mid.ledger()
+            same(legs['scalar_credit'], -sum(legs[k][0] for k in mid.sectors))
             vol=mid.a**3
             expected={'held_x2':-weight*row['P']/vol,'d_birth_x2':weight*row['P']/vol}
             for k in expected:
@@ -245,7 +254,7 @@ def main():
         hot_err=abs(hot-credit-red-mass)/credit
         require(worst<=(2e-8 if N==128 else 1e-6) and (N!=128 or hot_err<1e-6),'bounded ledger')
         cases.append(dict(steps=N,energy_relative=err,worst_energy_relative=worst,hot_relative=hot_err,faults=flags))
-    result=dict(A3=ncase,matched_steps=bounded,composition=chart,non_equivalence_shift=shift,archive_means=report,X2=cases)
+    result=dict(carried=carried, signed_faults_by_pi=faults, boundary=boundary, A3=ncase,matched_steps=bounded,composition=chart,non_equivalence_shift=shift,archive_means=report,X2=cases)
     print(json.dumps(result,indent=2,allow_nan=False))
 
 

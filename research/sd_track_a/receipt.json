@@ -1,4 +1,50 @@
 {
+  "carried": [
+    {
+      "steps": 16,
+      "worst_band_units": 42.55028120104246,
+      "step_slot": [
+        16,
+        9
+      ],
+      "slot_misses": 45
+    },
+    {
+      "steps": 32,
+      "worst_band_units": 10.632176847109122,
+      "step_slot": [
+        32,
+        9
+      ],
+      "slot_misses": 61,
+      "ratio": 4.002029105884543
+    },
+    {
+      "steps": 64,
+      "worst_band_units": 2.6573720616116168,
+      "step_slot": [
+        64,
+        9
+      ],
+      "slot_misses": 81,
+      "ratio": 4.00101175168562
+    },
+    {
+      "steps": 128,
+      "worst_band_units": 0.6642746794421438,
+      "step_slot": [
+        128,
+        9
+      ],
+      "slot_misses": 0,
+      "ratio": 4.000411492190657
+    }
+  ],
+  "signed_faults_by_pi": [
+    31,
+    31
+  ],
+  "boundary": "stopped outside table",
   "A3": 54,
   "matched_steps": 240,
   "composition": [

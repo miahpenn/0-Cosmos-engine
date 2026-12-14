@@ -36,3 +36,22 @@ composition range overlap, so those archived cells cannot identify
 the held fraction. Four bounded X2 resolutions reproduce the saved A4
 endpoint and cohort moments to the stated tolerances. Failure cases
 exercise the research reader and guards, not production mutations.
+
+### Interpreting the two recovery tests
+
+The original 240 projected steps use the same nine coordinates in both
+integrators. The review supplement also carries physical populations
+without rebuilding them. Midpoint integration need not commute with a
+nonlinear coordinate change. The latter test records every coarse-grid
+miss and requires second-order convergence and finest-grid agreement.
+Its ratio to tolerance uses the absolute floor even for near-zero slots.
+
+### R1 safeguard
+
+The static family minimum and the initial action gap cannot certify
+release or rescue. The [R1 reversal and dwell study](https://docs.google.com/document/d/1lZKprH4mO4SUdV-tuBnaAkapFR94jLJn/edit)
+reports delayed dispersal and sensitivity to preparation in a forced
+flat toy. Keep field history for a separately qualified dynamical
+handoff. On unsupported input or step, stop at the last accepted state
+and report missing coverage. Never use a lookup failure as authority
+to delete the held bin or create a free population.
