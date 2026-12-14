@@ -1,0 +1,2326 @@
+{
+ "checker_sha256": "e50d143e71ac48ff4641e3848c6de34092866bff6ec6d3ab35337838bf655fa9",
+ "face_table_sha256": "efc9f8bac4fc7340648993a53a2185f8f4f1a385d37f287a73c86fc2d9536569",
+ "inputs": {
+  "P4-angular-witness-v1.json": "2e15b5e1adcdb940856d7c4044a210435825a4620d606c82fbbf0bb5a9becd31",
+  "P4-species-witness-v1.json": "3fe394c17eb57e4929a4863cc9f2bf3f60e455d905002caeed2714d78acbd5bd",
+  "P4-witness-v1.json": "53fe0656cbc59ac7aad0935b19909338703c9d95a61ba09c3b730b853459f34a",
+  "contract.md": "2981637729b0bbbfb00466775140727d80616a288e0083bbb49837c65c5ba24b",
+  "identity.json": "7667f75c3d851d9e03b8c8f2ac59d91e620fa072280fcc5703847b4c0367102d"
+ },
+ "python": "3.13.18",
+ "rows": [
+  {
+   "case": "1.A",
+   "expected": "4/5",
+   "field": "D",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "4/5"
+  },
+  {
+   "case": "1.A",
+   "expected": "1",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1"
+  },
+  {
+   "case": "1.A",
+   "expected": "0",
+   "field": "S",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "1.A",
+   "expected": "9/25",
+   "field": "Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "9/25"
+  },
+  {
+   "case": "1.A",
+   "expected": "0",
+   "field": "Pt",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "1.A",
+   "expected": "16/25",
+   "field": "trace",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "16/25"
+  },
+  {
+   "case": "1.A",
+   "expected": "0",
+   "field": "S_covariant",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "1.A",
+   "expected": "9/25",
+   "field": "stream_spread",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "9/25"
+  },
+  {
+   "case": "1.A",
+   "expected": "True",
+   "field": "spread_positive",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "1.A",
+   "field": "single_dust_closure",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: multi-stream, single dust unsupported"
+  },
+  {
+   "case": "1.B",
+   "expected": "4/5",
+   "field": "D",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "4/5"
+  },
+  {
+   "case": "1.B",
+   "expected": "1",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1"
+  },
+  {
+   "case": "1.B",
+   "expected": "0",
+   "field": "S",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "1.B",
+   "expected": "8/25",
+   "field": "Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "8/25"
+  },
+  {
+   "case": "1.B",
+   "expected": "0",
+   "field": "Pt",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "1.B",
+   "expected": "17/25",
+   "field": "trace",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "17/25"
+  },
+  {
+   "case": "1.B",
+   "expected": "0",
+   "field": "S_covariant",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "1.B",
+   "expected": "8/25",
+   "field": "stream_spread",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "8/25"
+  },
+  {
+   "case": "1.B",
+   "expected": "True",
+   "field": "spread_positive",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "1.B",
+   "field": "single_dust_closure",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: multi-stream, single dust unsupported"
+  },
+  {
+   "case": "1.AB",
+   "expected": "True",
+   "field": "dust_recovery_identical",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "1.AB",
+   "expected": "1/25",
+   "field": "dPr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1/25"
+  },
+  {
+   "case": "1.AB",
+   "expected": "-1/25",
+   "field": "charge_coefficient_of_b",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-1/25"
+  },
+  {
+   "case": "1.AB",
+   "expected": "1/50",
+   "field": "K_rate_over_lapse",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1/50"
+  },
+  {
+   "case": "1.AB",
+   "expected": "-2/75",
+   "field": "Aa_rate_over_lapse",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-2/75"
+  },
+  {
+   "case": "1.AB",
+   "expected": "0",
+   "field": "Lambda_matter_rate",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "1.AB",
+   "expected": "0.02",
+   "field": "K_rate_float",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.02"
+  },
+  {
+   "case": "2.C",
+   "expected": "1.0",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.0"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.0",
+   "field": "Sr_covariant",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "5.551115123125783e-17"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.12",
+   "field": "Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.12000000000000001"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.12",
+   "field": "Pt_each",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.11999999999999998"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.64",
+   "field": "trace",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.64"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.048",
+   "field": "radial_pressure_flux",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.04799999999999999"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.024",
+   "field": "tangential_pressure_flux",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.024000000000000004"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.12",
+   "field": "momentum_flux_Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.12000000000000001"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.0256",
+   "field": "charge",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.0256"
+  },
+  {
+   "case": "2.C",
+   "expected": "-4.5",
+   "field": "F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-4.499999999999999"
+  },
+  {
+   "case": "2.C",
+   "expected": "3.24",
+   "field": "F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.2399999999999998"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.13824",
+   "field": "E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13824"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.2304",
+   "field": "S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2304"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.0384",
+   "field": "Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.0",
+   "field": "scalar_energy_leg_plus_matter",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "2.C",
+   "expected": "4.5",
+   "field": "flip_shift.F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "4.5"
+  },
+  {
+   "case": "2.C",
+   "expected": "3.24",
+   "field": "flip_shift.F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.240000000000001"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.13824",
+   "field": "flip_shift.E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13824"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.2304",
+   "field": "flip_shift.S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2304"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.0384",
+   "field": "flip_shift.Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.C",
+   "expected": "-4.5",
+   "field": "flip_Pi.F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-4.499999999999999"
+  },
+  {
+   "case": "2.C",
+   "expected": "3.24",
+   "field": "flip_Pi.F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.2399999999999998"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.13824",
+   "field": "flip_Pi.E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.13824"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.2304",
+   "field": "flip_Pi.S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2304"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.0384",
+   "field": "flip_Pi.Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.C",
+   "expected": "-4.5",
+   "field": "flip_dphi.F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-4.499999999999999"
+  },
+  {
+   "case": "2.C",
+   "expected": "3.24",
+   "field": "flip_dphi.F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.2399999999999998"
+  },
+  {
+   "case": "2.C",
+   "expected": "0.13824",
+   "field": "flip_dphi.E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13824"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.2304",
+   "field": "flip_dphi.S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.2304"
+  },
+  {
+   "case": "2.C",
+   "expected": "-0.0384",
+   "field": "flip_dphi.Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.D",
+   "expected": "1.0",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.0"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.0",
+   "field": "Sr_covariant",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-5.551115123125783e-17"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.12",
+   "field": "Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.12000000000000001"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.12",
+   "field": "Pt_each",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.11999999999999998"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.64",
+   "field": "trace",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.64"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.048",
+   "field": "radial_pressure_flux",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.04799999999999999"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.024",
+   "field": "tangential_pressure_flux",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.024000000000000004"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.12",
+   "field": "momentum_flux_Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.12000000000000001"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.0256",
+   "field": "charge",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.0256"
+  },
+  {
+   "case": "2.D",
+   "expected": "-4.5",
+   "field": "F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-4.5"
+  },
+  {
+   "case": "2.D",
+   "expected": "3.24",
+   "field": "F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.240000000000001"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.13824",
+   "field": "E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13824"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.2304",
+   "field": "S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2304"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.0384",
+   "field": "Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.0",
+   "field": "scalar_energy_leg_plus_matter",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "2.D",
+   "expected": "4.5",
+   "field": "flip_shift.F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "4.499999999999999"
+  },
+  {
+   "case": "2.D",
+   "expected": "3.24",
+   "field": "flip_shift.F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.2399999999999998"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.13824",
+   "field": "flip_shift.E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13824"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.2304",
+   "field": "flip_shift.S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2304"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.0384",
+   "field": "flip_shift.Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.D",
+   "expected": "-4.5",
+   "field": "flip_Pi.F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-4.5"
+  },
+  {
+   "case": "2.D",
+   "expected": "3.24",
+   "field": "flip_Pi.F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.240000000000001"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.13824",
+   "field": "flip_Pi.E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.13824"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.2304",
+   "field": "flip_Pi.S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2304"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.0384",
+   "field": "flip_Pi.Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.D",
+   "expected": "-4.5",
+   "field": "flip_dphi.F_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-4.5"
+  },
+  {
+   "case": "2.D",
+   "expected": "3.24",
+   "field": "flip_dphi.F_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "3.240000000000001"
+  },
+  {
+   "case": "2.D",
+   "expected": "0.13824",
+   "field": "flip_dphi.E_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13824"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.2304",
+   "field": "flip_dphi.S_exchange",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.2304"
+  },
+  {
+   "case": "2.D",
+   "expected": "-0.0384",
+   "field": "flip_dphi.Pi_forcing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.038400000000000004"
+  },
+  {
+   "case": "2.CD",
+   "expected": "0.096",
+   "field": "radial_pressure_flux_diff",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.09599999999999997"
+  },
+  {
+   "case": "2.CD",
+   "expected": "-0.096",
+   "field": "rate_per_gradient",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.09599999999999997"
+  },
+  {
+   "case": "3.fS=0",
+   "expected": "0.0",
+   "field": "N_S",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "3.fS=0",
+   "expected": "0.7071067811865475",
+   "field": "N_D",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.7071067811865475"
+  },
+  {
+   "case": "3.fS=0",
+   "expected": "-0.04",
+   "field": "charge",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.04"
+  },
+  {
+   "case": "3.fS=0",
+   "expected": "1.0",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.0"
+  },
+  {
+   "case": "3.fS=1/2",
+   "expected": "0.25",
+   "field": "N_S",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.25"
+  },
+  {
+   "case": "3.fS=1/2",
+   "expected": "0.35355339059327373",
+   "field": "N_D",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.35355339059327373"
+  },
+  {
+   "case": "3.fS=1/2",
+   "expected": "-0.035",
+   "field": "charge",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.035"
+  },
+  {
+   "case": "3.fS=1/2",
+   "expected": "1.0",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.0"
+  },
+  {
+   "case": "3.fS=1",
+   "expected": "0.5",
+   "field": "N_S",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.5"
+  },
+  {
+   "case": "3.fS=1",
+   "expected": "0.0",
+   "field": "N_D",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "3.fS=1",
+   "expected": "-0.03",
+   "field": "charge",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.03"
+  },
+  {
+   "case": "3.fS=1",
+   "expected": "1.0",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.0"
+  },
+  {
+   "case": "3",
+   "expected": "0",
+   "field": "family_lookups",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "3",
+   "expected": "0.01",
+   "field": "pure_S_minus_pure_D",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.010000000000000002"
+  },
+  {
+   "case": "3.empty",
+   "expected": "0.0",
+   "field": "dark_E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "3.empty",
+   "expected": "0.0",
+   "field": "dark_Sr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "3.empty",
+   "expected": "0.0",
+   "field": "dark_Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "3.empty",
+   "expected": "0.0",
+   "field": "dark_Pt",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "3.empty",
+   "expected": "0.0",
+   "field": "dark_C",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "3.empty",
+   "expected": "True",
+   "field": "other_unchanged",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "4.gauss2",
+   "expected": "0.375",
+   "field": "N_absolute",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.375"
+  },
+  {
+   "case": "4.gauss2",
+   "expected": "0.6026309504995574",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.6026309504995574"
+  },
+  {
+   "case": "4.gauss2",
+   "expected": "0.04375345719987106",
+   "field": "Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.043753457199871074"
+  },
+  {
+   "case": "4.gauss2",
+   "expected": "0.04375345719987106",
+   "field": "Pt_each",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.04375345719987104"
+  },
+  {
+   "case": "4.gauss3",
+   "expected": "0.375",
+   "field": "N_absolute",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.375"
+  },
+  {
+   "case": "4.gauss3",
+   "expected": "0.6026309504995574",
+   "field": "E",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.6026309504995574"
+  },
+  {
+   "case": "4.gauss3",
+   "expected": "0.04375345719987106",
+   "field": "Pr",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.04375345719987106"
+  },
+  {
+   "case": "4.gauss3",
+   "expected": "0.04375345719987106",
+   "field": "Pt_each",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.04375345719987106"
+  },
+  {
+   "case": "4.jacobian_G=4.0,H=9.0",
+   "expected": "1.7671458676442584",
+   "field": "momentum_ball_volume",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.7671458676442586"
+  },
+  {
+   "case": "4.jacobian_G=2.5,H=7.0",
+   "expected": "9.2027720799157",
+   "field": "momentum_ball_volume",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "9.202772079915702"
+  },
+  {
+   "case": "4",
+   "expected": "1033/400",
+   "field": "measure_eps2",
+   "kind": "analytic",
+   "ok": true,
+   "value": "1033/400"
+  },
+  {
+   "case": "5",
+   "expected": "2",
+   "field": "keep_D1_D2_distinct",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "2"
+  },
+  {
+   "case": "5",
+   "field": "repeat_D1_unchanged",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: duplicate owner ('interior', 4, 'D/1')"
+  },
+  {
+   "case": "5",
+   "field": "reuse_D1_with_representation_field",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: duplicate owner ('interior', 4, 'D/1')"
+  },
+  {
+   "case": "5",
+   "expected": "True",
+   "field": "D1_in_adjacent_cell_allowed",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "5",
+   "field": "submit_internal_transfer_twice",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: duplicate transfer ('interior', 1, 'f45', 4, 'D/1', 'out')"
+  },
+  {
+   "case": "5",
+   "field": "apply_exchange_twice",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: exchange applied twice ('interior', 1, 4, 'D/1')"
+  },
+  {
+   "case": "5",
+   "field": "inflow_without_external_donor",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: inflow needs an explicit external donor"
+  },
+  {
+   "case": "5",
+   "expected": "True",
+   "field": "internal_transfer_opposite",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "5",
+   "expected": "-1/4",
+   "field": "mass_current_booked_opposite",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-1/4"
+  },
+  {
+   "case": "5",
+   "expected": "1/4",
+   "field": "mass_current_receiver",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1/4"
+  },
+  {
+   "case": "5",
+   "expected": "True",
+   "field": "mass_current_differs_from_number",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "5",
+   "expected": "True",
+   "field": "boundary_rows_separate",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "5",
+   "expected": "0.25",
+   "field": "mass_flux_separate_from_number",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.25"
+  },
+  {
+   "case": "5",
+   "expected": "True",
+   "field": "new_stage_same_face_stream_allowed",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "5",
+   "expected": "True",
+   "field": "rejected_trial_publishes_nothing",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "6.[0,1/4]",
+   "expected": "0",
+   "field": "flux_minus_source",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "6.[0,1/4]",
+   "expected": "1/128",
+   "field": "flux",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1/128"
+  },
+  {
+   "case": "6.[1/4,3/4]",
+   "expected": "0",
+   "field": "flux_minus_source",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0"
+  },
+  {
+   "case": "6.[1/4,3/4]",
+   "expected": "1/16",
+   "field": "flux",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1/16"
+  },
+  {
+   "case": "6.centre",
+   "expected": "True",
+   "field": "mirrored_radial_accepted",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "True"
+  },
+  {
+   "case": "6.centre",
+   "field": "L2_positive_refused",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: L^2 > 0 at the centre"
+  },
+  {
+   "case": "6.centre",
+   "field": "unmirrored_refused",
+   "kind": "refusal",
+   "ok": true,
+   "value": "refused: radial bins not mirrored at the centre"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=0",
+   "expected": "1.25",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.25"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=0",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=1",
+   "expected": "0.3333333333333333",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.33333333333333337"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=1",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=2",
+   "expected": "0.4166666666666667",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.4166666666666667"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=2",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=3",
+   "expected": "0.2",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2"
+  },
+  {
+   "case": "7.z=-5/4,b=0,k=3",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=0,k=0",
+   "expected": "1.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.0"
+  },
+  {
+   "case": "7.z=-1,b=0,k=0",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=0,k=1",
+   "expected": "0.3333333333333333",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.33333333333333337"
+  },
+  {
+   "case": "7.z=-1,b=0,k=1",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=0,k=2",
+   "expected": "0.3333333333333333",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.3333333333333333"
+  },
+  {
+   "case": "7.z=-1,b=0,k=2",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=0,k=3",
+   "expected": "0.2",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.19999999999999998"
+  },
+  {
+   "case": "7.z=-1,b=0,k=3",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=0",
+   "expected": "0.765625",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.7656250000000001"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=0",
+   "expected": "-0.015625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.015625"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=1",
+   "expected": "0.3190104166666667",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.3190104166666667"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=1",
+   "expected": "0.014322916666666666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.014322916666666668"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=2",
+   "expected": "0.26318359375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.26318359375"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=2",
+   "expected": "-0.01318359375",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.013183593750000002"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=3",
+   "expected": "0.1878173828125",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.18781738281250002"
+  },
+  {
+   "case": "7.z=-3/4,b=0,k=3",
+   "expected": "0.0121826171875",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.012182617187500001"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=0",
+   "expected": "0.390625",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.39062500000000006"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=0",
+   "expected": "-0.140625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.140625"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=1",
+   "expected": "0.22786458333333334",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.22786458333333337"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=1",
+   "expected": "0.10546875",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.10546875000000003"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=2",
+   "expected": "0.16682942708333334",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.16682942708333337"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=2",
+   "expected": "-0.08349609375",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.08349609375000001"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=3",
+   "expected": "0.1312255859375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13122558593750003"
+  },
+  {
+   "case": "7.z=-1/4,b=0,k=3",
+   "expected": "0.0687744140625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.06877441406250002"
+  },
+  {
+   "case": "7.z=0,b=0,k=0",
+   "expected": "0.25",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.25"
+  },
+  {
+   "case": "7.z=0,b=0,k=0",
+   "expected": "-0.25",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.25"
+  },
+  {
+   "case": "7.z=0,b=0,k=1",
+   "expected": "0.16666666666666666",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.16666666666666666"
+  },
+  {
+   "case": "7.z=0,b=0,k=1",
+   "expected": "0.16666666666666666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.16666666666666666"
+  },
+  {
+   "case": "7.z=0,b=0,k=2",
+   "expected": "0.125",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.125"
+  },
+  {
+   "case": "7.z=0,b=0,k=2",
+   "expected": "-0.125",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.125"
+  },
+  {
+   "case": "7.z=0,b=0,k=3",
+   "expected": "0.1",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.09999999999999999"
+  },
+  {
+   "case": "7.z=0,b=0,k=3",
+   "expected": "0.1",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.09999999999999999"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=0",
+   "expected": "0.140625",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.140625"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=0",
+   "expected": "-0.390625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.39062500000000006"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=1",
+   "expected": "0.10546875",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.10546875000000003"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=1",
+   "expected": "0.22786458333333334",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.22786458333333337"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=2",
+   "expected": "0.08349609375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.08349609375000001"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=2",
+   "expected": "-0.16682942708333334",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.16682942708333337"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=3",
+   "expected": "0.0687744140625",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.06877441406250002"
+  },
+  {
+   "case": "7.z=1/4,b=0,k=3",
+   "expected": "0.1312255859375",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.13122558593750003"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=0",
+   "expected": "0.015625",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.015625"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=0",
+   "expected": "-0.765625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.7656250000000001"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=1",
+   "expected": "0.014322916666666666",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.014322916666666668"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=1",
+   "expected": "0.3190104166666667",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.3190104166666667"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=2",
+   "expected": "0.01318359375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.013183593750000002"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=2",
+   "expected": "-0.26318359375",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.26318359375"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=3",
+   "expected": "0.0121826171875",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.012182617187500001"
+  },
+  {
+   "case": "7.z=3/4,b=0,k=3",
+   "expected": "0.1878173828125",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.18781738281250002"
+  },
+  {
+   "case": "7.z=1,b=0,k=0",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=0,k=0",
+   "expected": "-1.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-1.0"
+  },
+  {
+   "case": "7.z=1,b=0,k=1",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=0,k=1",
+   "expected": "0.3333333333333333",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.33333333333333337"
+  },
+  {
+   "case": "7.z=1,b=0,k=2",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=0,k=2",
+   "expected": "-0.3333333333333333",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.3333333333333333"
+  },
+  {
+   "case": "7.z=1,b=0,k=3",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=0,k=3",
+   "expected": "0.2",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.19999999999999998"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=0",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=0",
+   "expected": "-1.25",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-1.25"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=1",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=1",
+   "expected": "0.3333333333333333",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.33333333333333337"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=2",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=2",
+   "expected": "-0.4166666666666667",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.4166666666666667"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=3",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=0,k=3",
+   "expected": "0.2",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.2"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=0",
+   "expected": "1.4166666666666667",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.4166666666666667"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=0",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=1",
+   "expected": "0.5416666666666666",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.5416666666666666"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=1",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=2",
+   "expected": "0.5166666666666667",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.5166666666666667"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=2",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=3",
+   "expected": "0.325",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.325"
+  },
+  {
+   "case": "7.z=-5/4,b=1/2,k=3",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=0",
+   "expected": "1.1666666666666667",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "1.1666666666666667"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=0",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=1",
+   "expected": "0.5",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.5"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=1",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=2",
+   "expected": "0.43333333333333335",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.43333333333333324"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=2",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=3",
+   "expected": "0.3",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.29999999999999993"
+  },
+  {
+   "case": "7.z=-1,b=1/2,k=3",
+   "expected": "0.0",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=0",
+   "expected": "0.9251302083333334",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.9251302083333334"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=0",
+   "expected": "-0.008463541666666666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.008463541666666668"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=1",
+   "expected": "0.4506022135416667",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.4506022135416667"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=1",
+   "expected": "0.007731119791666667",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.007731119791666668"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=2",
+   "expected": "0.35709228515625",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.35709228515625"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=2",
+   "expected": "-0.00709228515625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.007092285156250001"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=3",
+   "expected": "0.26846720377604166",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.26846720377604166"
+  },
+  {
+   "case": "7.z=-3/4,b=1/2,k=3",
+   "expected": "0.006532796223958333",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.006532796223958335"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=0",
+   "expected": "0.5045572916666666",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.5045572916666667"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=0",
+   "expected": "-0.087890625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.08789062500000001"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=1",
+   "expected": "0.311279296875",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.31127929687500006"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=1",
+   "expected": "0.063720703125",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.063720703125"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=2",
+   "expected": "0.23244222005208334",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.23244222005208337"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=2",
+   "expected": "-0.04910888671875",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.04910888671875001"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=3",
+   "expected": "0.185394287109375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.18539428710937503"
+  },
+  {
+   "case": "7.z=-1/4,b=1/2,k=3",
+   "expected": "0.039605712890625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.039605712890625006"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=0",
+   "expected": "0.3333333333333333",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.3333333333333333"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=0",
+   "expected": "-0.16666666666666666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.16666666666666669"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=1",
+   "expected": "0.22916666666666666",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.22916666666666666"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=1",
+   "expected": "0.10416666666666667",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.10416666666666667"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=2",
+   "expected": "0.175",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.175"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=2",
+   "expected": "-0.075",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.075"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=3",
+   "expected": "0.14166666666666666",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.14166666666666664"
+  },
+  {
+   "case": "7.z=0,b=1/2,k=3",
+   "expected": "0.058333333333333334",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.05833333333333333"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=0",
+   "expected": "0.193359375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.193359375"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=0",
+   "expected": "-0.2766927083333333",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.27669270833333337"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=1",
+   "expected": "0.147216796875",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.14721679687500003"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=1",
+   "expected": "0.14444986979166666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.14444986979166666"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=2",
+   "expected": "0.11788330078125",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.11788330078125"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=2",
+   "expected": "-0.10121663411458333",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.10121663411458336"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=3",
+   "expected": "0.097943115234375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.09794311523437502"
+  },
+  {
+   "case": "7.z=1/4,b=1/2,k=3",
+   "expected": "0.077056884765625",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.07705688476562501"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=0",
+   "expected": "0.022786458333333332",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.022786458333333336"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=0",
+   "expected": "-0.6061197916666666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.6061197916666667"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=1",
+   "expected": "0.020914713541666668",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.020914713541666668"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=1",
+   "expected": "0.18741861979166666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.18741861979166669"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=2",
+   "expected": "0.01927490234375",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.019274902343750004"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=2",
+   "expected": "-0.16927490234375",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.16927490234375003"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=3",
+   "expected": "0.017832438151041668",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.017832438151041668"
+  },
+  {
+   "case": "7.z=3/4,b=1/2,k=3",
+   "expected": "0.10716756184895833",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.10716756184895833"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=0",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=0",
+   "expected": "-0.8333333333333334",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.8333333333333334"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=1",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=1",
+   "expected": "0.16666666666666666",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.16666666666666669"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=2",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=2",
+   "expected": "-0.23333333333333334",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.23333333333333334"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=3",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=1,b=1/2,k=3",
+   "expected": "0.1",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.1"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=0",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=0",
+   "expected": "-1.0833333333333333",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-1.0833333333333335"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=1",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=1",
+   "expected": "0.125",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.12500000000000006"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=2",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=2",
+   "expected": "-0.31666666666666665",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.3166666666666667"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=3",
+   "expected": "0.0",
+   "field": "mu_gt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.z=5/4,b=1/2,k=3",
+   "expected": "0.075",
+   "field": "mu_lt_z",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.07500000000000001"
+  },
+  {
+   "case": "7.upwind",
+   "expected": "0.25",
+   "field": "out_uses_donor_trace",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.25"
+  },
+  {
+   "case": "7.upwind",
+   "expected": "-0.16666666666666666",
+   "field": "in_uses_neighbour_trace",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-0.16666666666666669"
+  },
+  {
+   "case": "7.beams",
+   "expected": "0.0",
+   "field": "zero_speed_beam_out",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "0.0"
+  },
+  {
+   "case": "7.beams",
+   "expected": "-1.0",
+   "field": "zero_speed_beam_in",
+   "kind": "independent synthetic",
+   "ok": true,
+   "value": "-1.0"
+  }
+ ],
+ "scope": "independent synthetic zero-step only; no engine slots compared"
+}

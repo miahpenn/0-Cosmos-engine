@@ -1,0 +1,13 @@
+{
+ "status":"analytic local control only, no execution authorized",
+ "base":"e88d21a819d1119ca078ba58089b695ca18ce76b",
+ "u":"1", "beta_D":"-1/25", "held_bins":0, "family_lookups":0,
+ "frame":"Eulerian, raw engine units, species at rest",
+ "common":{"rest_density":"1","energy":"1","radial_momentum":"0","radial_stress":"0","each_transverse_stress":"0"},
+ "rows":[
+  {"free_S_energy_fraction":"0","N_S":"0","N_D":"1/sqrt(2)","charge":"-1/25"},
+  {"free_S_energy_fraction":"1/2","N_S":"1/4","N_D":"1/(2 sqrt(2))","charge":"-7/200"},
+  {"free_S_energy_fraction":"1","N_S":"1/2","N_D":"0","charge":"-3/100"}
+ ],
+ "pure_S_minus_pure_D_charge":"1/100"
+}
