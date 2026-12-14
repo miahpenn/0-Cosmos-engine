@@ -1,0 +1,8 @@
+B1: push rate off -9.49e-15 +- 4.9e-15 | F -2.30e-18 +- 2.3e-18 -> N1 PASS
+      centre |H| max off 4.173e-11 F 2.960e-13; end off 7.025e-12 F 7.847e-14 -> N2 PASS
+      K[0] end off -1.690511e-02 F -1.690511e-02 diff -2.70e-13; alpha[0] diff -1.80e-09; centre K spread end off 1.46e-14 F 1.73e-17
+      F holds: 186  (80 kinds)
+B2: push rate off -3.79e-15 +- 4.1e-15 | F -3.05e-19 +- 8.5e-19 -> N1 PASS
+      centre |H| max off 8.296e-11 F 2.960e-13; end off 8.296e-11 F 2.361e-15 -> N2 PASS
+      K[0] end off -1.690511e-02 F -1.690511e-02 diff -3.80e-12; alpha[0] diff -3.53e-09; centre K spread end off 9.11e-15 F 6.94e-18
+      F holds: 7640  (57 kinds)
