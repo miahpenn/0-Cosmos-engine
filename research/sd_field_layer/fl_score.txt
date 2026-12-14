@@ -1,0 +1,9 @@
+g 0: ring-out P 6.6461e-04 (vs 6.20e-4: +7.19%)  start flux/steady 0.955  ledger drift 5.02e-04  steady flux@40 6.5840e-04  E_in(0) 180.099
+g 0.001: ring-out P 6.0896e-04 (vs 6.20e-4: -1.78%)  start flux/steady 1.032  ledger drift 5.27e-04  steady flux@40 6.0694e-04  E_in(0) 179.443
+      r*chi@60 mean 0.00917 vs 0.01059 (-13.41%), t0 0.01059, ptp 1.03e-03; chi(0) 4.8150e-03 -> 4.7309e-03
+g 0.01: ring-out P 1.5214e-03 (vs 6.20e-4: +145.39%)  start flux/steady 0.762  ledger drift 1.89e-02  steady flux@40 8.6629e-04  E_in(0) 173.903
+      r*chi@60 mean 0.05560 vs 0.10589 (-47.50%), t0 0.10589, ptp 7.35e-02; chi(0) 4.8150e-02 -> 4.2371e-02
+DIAGNOSTICS (designed after output; no verdicts)
+R=200 edge, g=0: P 6.377e-4 (+2.9%), start flux/steady 0.989, ledger 5.0e-4  -> the R=120 C0 miss is edge return
+R=200 edge, g=1e-3: P 5.899e-4 (-7.5% vs g=0 R=200); r*chi@60 0.894 of prediction; profile falls linearly in r (same slope as R=120)
+Enclosed time-averaged chi source (t 300-400, R=120, g=1e-3): 0.988 of prediction at every r from 10 to 100 (stone charge holds, compact)

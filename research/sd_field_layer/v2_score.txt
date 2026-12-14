@@ -1,0 +1,9 @@
+arm A: windows r*chi@60/pred: [np.float64(0.9652), np.float64(0.8611), np.float64(0.8558), np.float64(0.8735), np.float64(0.8873), np.float64(0.8895), np.float64(0.8842), np.float64(0.8814), np.float64(0.881), np.float64(0.8817), np.float64(0.8819)]
+   T1 mean t900-1200 0.8815  (|v-1| 0.118, |v-0.988| 0.106)  ledger 5.23e-04
+   drain P 6.1290e-04  E_in 179.44->178.68  chi(0) 4.8150e-03->4.7210e-03
+   end profile r*chi/pred at r 10,30,60,100,150: [np.float64(0.968), np.float64(0.9335), np.float64(0.8813), np.float64(0.8127), np.float64(0.726)]
+arm B: windows r*chi@60/pred: [np.float64(0.9811), np.float64(0.9376), np.float64(0.9337), np.float64(0.9346), np.float64(0.9254), np.float64(0.9035), np.float64(0.9056), np.float64(0.9063), np.float64(0.8997), np.float64(0.8898), np.float64(0.8923)]
+   T1 mean t900-1200 0.8940  (|v-1| 0.106, |v-0.988| 0.094)  ledger 5.17e-04
+   drain P 6.1169e-04  E_in 179.44->178.68  chi(0) 4.8150e-03->4.7234e-03
+   end profile r*chi/pred at r 10,30,60,100,150: [np.float64(0.9697), np.float64(0.9389), np.float64(0.8924), np.float64(0.8313), np.float64(0.7517)]
+DIAGNOSTIC: edge-shell chi charge (R120, g1e-3, t300-400 avg): last cells r>115 carry -0.2414 Q at r 119.3; predicted interior slope -0.00202/unit r vs observed ~-0.0021. Cause: D edge ghost pinned at sqrt2, not sqrt(2u_edge).

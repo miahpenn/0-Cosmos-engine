@@ -1,0 +1,6 @@
+base      drain 6.1439e-04  period 3.31399  ledger 5.01e-04  injector power 0.000e+00  amp 1.5511->1.5995
+mirror    drain 6.1021e-04  period 3.31405  ledger 5.02e-04  injector power 1.261e-04  amp 1.5502->1.6002
+inverted  drain 6.0502e-04  period 3.31394  ledger 5.03e-04  injector power 1.682e-04  amp 1.5520->1.5985
+B0 base drain vs v3 6.13e-4: +0.24%
+mirror: drain change -0.7%, period change +0.002% -> NO RESOLVED EFFECT
+inverted: drain change -1.5%, period change -0.002% -> NO RESOLVED EFFECT

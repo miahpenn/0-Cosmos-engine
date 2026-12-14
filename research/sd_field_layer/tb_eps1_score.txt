@@ -1,0 +1,2 @@
+mirror eps1: drain 5.8818e-04 (-4.3%), period +0.004%, ledger 5.06e-04, injector power 5.476e-04, uptake +4.8% -> NO RESOLVED EFFECT
+inverted eps1: drain 5.8556e-04 (-4.7%), period -0.003%, ledger 5.08e-04, injector power 6.300e-04, uptake +4.6% -> NO RESOLVED EFFECT
