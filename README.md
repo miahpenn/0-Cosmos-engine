@@ -38,6 +38,7 @@ Implementation progress, diagnostic closure, and scientific validation are track
 ### Matter, scalar fields and stress-energy
 - `engine/scalar_system.py` — S/D/COSMOS scalar evolution and projections.
 - `engine/cosmos.py` — archive homogeneous COSMOS lane, radiation and shear semantics.
+- [`engine/sd_populations.py`](engine/sd_populations.py) — separate homogeneous S/D populations (P3), off by default and not called by the production campaign.
 - `engine/local.py` — PROVENANCE ONLY: reduced GEAR-03 S/D lane with the retired GEAR-63/65 cubic barrier (DECISION-map-row-5, Nov 11 2026).
 - `engine/valencia.py` — conservative/primitive identities and tensor-source contraction.
 - `engine/matter_system.py` — conservative spherical dust/radiation transport.
@@ -46,13 +47,15 @@ Implementation progress, diagnostic closure, and scientific validation are track
 
 ### Geometry, evolution and observables
 - `vendor/bb-palatini-unified-r0` — pinned reference-metric spherical BSSN/PIRK kernel.
-- `engine/v55_pirk_adapter.py` and `engine/production_kernel.py` — geometry adapter and coupled state evolution.
+- [`engine/v55_pirk_adapter.py`](engine/v55_pirk_adapter.py) and [`engine/production_kernel.py`](engine/production_kernel.py) — coupled spatial evolution; see [production kernel provenance](docs/PRODUCTION_KERNEL.md) for the current native/vendor split.
 - `engine/v55_initial.py` — production initial-data mapping.
 - `engine/production_contract.py` — production capability contract.
 - `engine/worldtube.py` — areal radius, Misner–Sharp mass and current diagnostics.
 - `engine/invariant_diagnostics.py` — numerical invariant witnesses.
 - `engine/run_controls.py` — low-cost controls.
 - `engine/run_production.py` — canonical production campaign runner.
+
+[`research/`](research/) holds bounded tests and saved-evidence readers, including [Track A S/D](research/sd_track_a/README.md), [JOIN1](research/sd_track_a_join1/README.md), and [G-11](research/g11_host_clock/README.md). Their presence does not enable them in a campaign.
 
 Historical/reference modules remain for provenance; consult the status and test contracts before treating one as an active production entry point.
 
