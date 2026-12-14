@@ -55,8 +55,12 @@ def divide(x,y):
 def check_births(tape, arm):
     last=arm["last"]
     es,losses,end=[],[],[]
+    previous_u = None
     for row in csv.DictReader(io.StringIO(tape.decode())):
         a,u,w,h,n,q=(float(row[k]) for k in ("birth_a","birth_u","omega","h","weight","q"))
+        need((previous_u is None or previous_u < u) and .98 <= u <= U_HI,
+             "saved birth u ordering or support")
+        previous_u = u
         need(min(a,u,w,h,n,q)>0 and math.isclose(q*q/a**2+2*u,4*w*w,rel_tol=1e-13),
              "birth mass shell")
         es.append(2*n*w)
@@ -142,7 +146,12 @@ def verify(on1, qual, cont):
              len(arm["stations"])==41,"horizon stop")
         for j,x in enumerate(arm["stations"]):
             need(abs(x["a"]/(ref["y0"][0]*(1+j/200))-1)<=2e-14,"station matching")
-        for state in [arm["first_join"],arm["last"]]:
+        stations=arm["stations"]
+        need(all(l["u"] < r["u"] for l,r in itertools.pairwise(stations)),
+             "saved station u ordering")
+        need(stations[22]["u"] < arm["first_join"]["u"] <= stations[23]["u"]
+             and stations[-1]["u"] == arm["last"]["u"], "saved join ordering")
+        for state in [arm["first_join"],arm["last"],*stations[23:]]:
             need(J_LO<=state["J"]<=J_HI and U_SEAM<state["u"]<=U_HI,"recorded JOIN1 coverage")
         need(max(arm["peakStep"],arm["peakTotal"])<=(2e-8 if g==3 else 1e-6),
              "total energy")
@@ -175,10 +184,16 @@ def verify(on1, qual, cont):
         count+=1
         if s==100 and (c1,c0)==(2,.5) and j==40:
             final[obs]=[v,lo,hi]
+    ppm={}
+    for share in SHARES:
+        on=arms[share,1,3]["stations"][-1]
+        off=arms[share,None,3]["stations"][-1]
+        ppm[str(share)]={key:(on[key]-off[key])/off[key]*1e6 for key in ("H","phi")}
     last=[a["last"] for a in arms.values()]
     return dict(on1_clock1_100_at_1p11_ppm=anchors, on1_births=prior_births,
                 histories=len(arms),births=births,
                 post_join_stations=len(post),sublinear_intervals=count,final_A=1.2,
+                final_clock1_ppm=ppm,
                 final_J_min=min(a["J"] for a in last),final_u=[min(a["u"] for a in last),
                 max(a["u"] for a in last)],finest_peak_energy=peak,final_100_ratio_2_over_0p5=final)
 
