@@ -1,3 +1,25 @@
+# Engineering status
+
+## Verified snapshot — 2026-12-14
+
+Source checked at [`819ccec8`](https://github.com/miahpenn/0-Cosmos-engine/commit/819ccec8d6825042bdf0857bf3533273ddcfb18f) (the opt-in index merge). Use [live main](https://github.com/miahpenn/0-Cosmos-engine/commits/main/) for the latest source, [Issue #135](https://github.com/miahpenn/0-Cosmos-engine/issues/135) for active gates and ownership, and the [opt-in index](OPT_IN_INDEX.md) for defaults and entry points. This snapshot records durable changes, not a complete PR or run log.
+
+**Scientific admission remains false.** Neither `scientific_admission` nor `acceptance_oracle_satisfied` was promoted. Software verification and a merge do not activate a research path.
+
+| Area | Verified state and remaining boundary |
+| --- | --- |
+| Spatial engine | The ordinary run still starts from the background with the lattice wall and wall clock i. The coupled S/D quartic and φ coupling are present. Transported dark matter remains the one-fluid S/D split that follows φ. See [production provenance](PRODUCTION_KERNEL.md) and [units](UNITS_CONVENTION.md). |
+| Production readouts and step | [#621](https://github.com/miahpenn/0-Cosmos-engine/pull/621) adds proper-cell volume e-folds and `H_cell` beside the local `H_eff`. [#622](https://github.com/miahpenn/0-Cosmos-engine/pull/622) adds the rate-aware step limit, with `CampaignConfig.omega_courant=0.05` by default. Neither selects a physical clock. |
+| S/D exchange research | [#645](https://github.com/miahpenn/0-Cosmos-engine/pull/645) establishes bounded signed X2 debit/credit and hot-D cohort accounting. [#647](https://github.com/miahpenn/0-Cosmos-engine/pull/647) preserves portable held-field and return trials. [#648](https://github.com/miahpenn/0-Cosmos-engine/pull/648) separates held/free S and hot/cold D on the research path. None installs release, return, or cooling in production. |
+| Bounded family and chart-clock runs | [#650](https://github.com/miahpenn/0-Cosmos-engine/pull/650) and [#652](https://github.com/miahpenn/0-Cosmos-engine/pull/652) pin the JOIN1 extension and saved readback. The continuation reached its declared horizon, not release. Numerical sublinearity holds in the saved test; its post-seam change is not separated from table construction. Clock 1 is the chart convention, not a physically selected clock. |
+| Host clock and F | [#649](https://github.com/miahpenn/0-Cosmos-engine/pull/649) is an offline clock reader, not a live observer or host qualification. [#646](https://github.com/miahpenn/0-Cosmos-engine/pull/646) archives F lapse precision results and failed controls; it does not enable F. |
+| P3 homogeneous adapter | [#653](https://github.com/miahpenn/0-Cosmos-engine/pull/653) merged as `1b6a456e`. It is off by default, has no campaign caller, and carries no X2 or other transitions. The corrected checkpoint refuses cross-encoder relabeling. All five workflows passed on reviewed head `6706c770`, including actual [Native V1 frozen replay](https://github.com/miahpenn/0-Cosmos-engine/actions/runs/49396345700) and [Ricci witnesses](https://github.com/miahpenn/0-Cosmos-engine/actions/runs/49396345618). |
+| Q3a / P4 / activation | [#641](https://github.com/miahpenn/0-Cosmos-engine/pull/641) is held/offline Q3a import and seal infrastructure, not live authorization or scoring. P4's directional reference is separate standalone work and was not merged in this snapshot. Spatial population wiring and scientific admission remain separate decisions. |
+
+## Historical readiness records
+
+The following dated overlays are retained for provenance. Statements such as “current main,” “default,” and “next step” within them describe their original snapshot unless this December summary confirms them.
+
 # LIVE readiness overlay — reconciled 18 November 2026 UTC after PR #523
 
 > **Header pointer (2026-11-22):** main is now at PR #558 (923b4ec). This overlay was reconciled after #523 and has not been re-reconciled for #524-#558; the "Current main" line below is that snapshot, not today's main. For later results see results/research/README.md (#555-#558), the results/ folders of #524-#554, and the coordination log (Drive 1xj250uqmn2YnZXgH2M1LDME4eZUBsFz2TQEKy_LzlZk). Flagged by Duet's 2026-11-19 audit (C2).

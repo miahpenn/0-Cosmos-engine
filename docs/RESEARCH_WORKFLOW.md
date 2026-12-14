@@ -60,6 +60,7 @@ Never erase a negative result. If new evidence supersedes a claim, post a correc
 
 - Use a descriptive branch and one coherent scope per PR. Start from verified current `main`; if a candidate is intentionally source-pinned to an older snapshot, explain why and do not present old-source evidence as current-main evidence.
 - Mark research/diagnostic work draft until the independent review and stated exit gate are complete. Declare stacked dependencies; do not promote a child before its parent is resolved.
+- If the PR changes a selector, default, caller, or admission boundary, update [the opt-in index](OPT_IN_INDEX.md) in the same PR. State separately whether the code is present, wired and authorized.
 - Fill in `.github/pull_request_template.md`: lane claim, overlap, source hashes, exact-head checks/artifacts, limits, and next gate.
 - Re-run applicable checks after the final commit. Paste exact run URLs rather than saying only “CI green.”
 - Do not merge because a branch is green or reported mergeable. Scientific admission stays separate. Issue [#112](https://github.com/miahpenn/0-Cosmos-engine/issues/112) is the governance gate: actual branch protection, required exact-head contexts, independent review, and the blocked-merge negative test require owner/admin verification. Do not claim those are enforced until evidence proves it.

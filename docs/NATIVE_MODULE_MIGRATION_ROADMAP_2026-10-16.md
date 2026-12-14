@@ -1,5 +1,7 @@
 # Native-module migration roadmap and geometry-core contract
 
+> Dated migration record. For the current native/vendor split and callable research paths, see [production kernel provenance](PRODUCTION_KERNEL.md) and the [opt-in index](OPT_IN_INDEX.md). Historical PR states and source pins below are preserved.
+
 **Status (checked 2026-10-17 CDT):** Active native-module migration contract; native CMC explicit-metric API and its CMC-stage observer are merged. No production runtime switch or scientific-admission change is merged.
 **Coordination:** Issue #5; task inventory on Issue #135.
 **Original roadmap baseline (before the native-module promotion PRs):** main `0dcb86e57baaeaddd772130bbe96c7195f381f81`.
