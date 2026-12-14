@@ -1,0 +1,150 @@
+{
+  "carried": [
+    {
+      "steps": 16,
+      "worst_band_units": 42.55028120104246,
+      "step_slot": [
+        16,
+        9
+      ],
+      "slot_misses": 45
+    },
+    {
+      "steps": 32,
+      "worst_band_units": 10.632176847109122,
+      "step_slot": [
+        32,
+        9
+      ],
+      "slot_misses": 61,
+      "ratio": 4.002029105884543
+    },
+    {
+      "steps": 64,
+      "worst_band_units": 2.6573720616116168,
+      "step_slot": [
+        64,
+        9
+      ],
+      "slot_misses": 81,
+      "ratio": 4.00101175168562
+    },
+    {
+      "steps": 128,
+      "worst_band_units": 0.6642746794421438,
+      "step_slot": [
+        128,
+        9
+      ],
+      "slot_misses": 0,
+      "ratio": 4.000411492190657
+    }
+  ],
+  "signed_faults_by_pi": [
+    31,
+    31
+  ],
+  "boundary": "stopped outside table",
+  "A3": 54,
+  "matched_steps": 240,
+  "composition": [
+    {
+      "held_fraction": 0.0,
+      "Pi_shift": 0.0,
+      "coupled_fraction": 0.7699888618299076
+    },
+    {
+      "held_fraction": 0.5,
+      "Pi_shift": 5.401158244607467e-09,
+      "coupled_fraction": 0.7647667186533911
+    },
+    {
+      "held_fraction": 1.0,
+      "Pi_shift": 1.0802316489214934e-08,
+      "coupled_fraction": 0.7595445754768746
+    }
+  ],
+  "non_equivalence_shift": 1.0745783368544364e-08,
+  "archive_means": {
+    "u_x20_cold.npz": [
+      0.7592,
+      0.7588,
+      0.76,
+      0.7569,
+      0.757,
+      0.7576
+    ],
+    "u16_x20_cold.npz": [
+      0.7621,
+      0.7619,
+      0.7635,
+      0.7558,
+      0.7558,
+      0.7564
+    ],
+    "u36_x20_cold.npz": [
+      0.7584,
+      0.7579,
+      0.7591,
+      0.7571,
+      0.7572,
+      0.7578
+    ],
+    "ui_x20_cold.npz": [
+      0.7589,
+      0.7585,
+      0.7597,
+      0.7573,
+      0.7574,
+      0.758
+    ],
+    "u_x15_cold.npz": [
+      0.7679,
+      0.7681,
+      0.7705,
+      0.7618,
+      0.7622,
+      0.7637
+    ],
+    "f_x20.npz": [
+      0.7618,
+      0.7616,
+      0.7631
+    ],
+    "f_x15.npz": [
+      0.7682,
+      0.7684,
+      0.7711
+    ]
+  },
+  "X2": [
+    {
+      "steps": 16,
+      "energy_relative": 1.1398154883931849e-11,
+      "worst_energy_relative": 1.1398154883931849e-11,
+      "hot_relative": 2.2455446200510382e-08,
+      "faults": 4
+    },
+    {
+      "steps": 32,
+      "energy_relative": 2.8756198784255913e-12,
+      "worst_energy_relative": 2.8756198784255913e-12,
+      "hot_relative": 5.615137259665422e-09,
+      "faults": 4
+    },
+    {
+      "steps": 64,
+      "energy_relative": 7.2251157984685e-13,
+      "worst_energy_relative": 7.2251157984685e-13,
+      "hot_relative": 1.4039437754064147e-09,
+      "faults": 4
+    },
+    {
+      "steps": 128,
+      "energy_relative": 1.8033147442694018e-13,
+      "worst_energy_relative": 1.8033147442694018e-13,
+      "hot_relative": 3.510054151717269e-10,
+      "faults": 4
+    }
+  ]
+}
