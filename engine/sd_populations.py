@@ -309,9 +309,12 @@ class Adapter:
     params: cosmos.CosmosParams = cosmos.CosmosParams()
     enabled: bool = False
     solver: SolverSpec | None = None
+    family_version: str = "join1"
 
     def __post_init__(self):
         _require(type(self.enabled) is bool, "explicit boolean mode required")
+        _require(type(self.family_version) is str and self.family_version in ("join1", "node"),
+                 "unknown held family")
         if self.enabled:
             _parameter_data(self.params)
             _require(self.params.f_D is None and self.params.beta == self.params.beta_D,
@@ -319,7 +322,14 @@ class Adapter:
             _require(type(self.solver) is SolverSpec, "active mode requires solver settings")
             self.solver.identity()
         else:
-            _require(self.solver is None, "inactive mode does not accept active settings")
+            _require(self.solver is None and self.family_version == "join1",
+                     "inactive mode does not accept active settings")
+
+    def _family(self, J, u):
+        if self.family_version == "node":
+            from .sd_held_node import family as node_family
+            return node_family(J, u)
+        return family(J, u)
 
     def _active(self, state):
         _require(self.enabled and type(state) is State, "active state requires explicit opt-in")
@@ -346,7 +356,7 @@ class Adapter:
         held_density, held_charge = [], []
         for i, held in enumerate(state.held):
             try:
-                energy, _, eu, _ = family(held.J, u)
+                energy, _, eu, _ = self._family(held.J, u)
             except CoverageStop as exc:
                 raise CoverageStop(exc.J, exc.u, exc.bounds, stage=stage,
                                    bin_index=i, time=time) from exc
@@ -396,7 +406,7 @@ class Adapter:
             j = _number(J)
             _require(j > 0, "invalid held action")
             try:
-                energy, _, _, _ = family(j, u)
+                energy, _, _, _ = self._family(j, u)
             except CoverageStop as exc:
                 raise CoverageStop(exc.J, exc.u, exc.bounds, stage="initialize", bin_index=0) from exc
             held = (Held(volume*density_s*share/energy, j),)
@@ -435,11 +445,16 @@ class Adapter:
 
     def _binding(self):
         _require(self.enabled, "active checkpoint requires opt-in")
-        return dict(schema="sd-populations/1", mode="resolved-transitions-off",
+        binding = dict(schema="sd-populations/1", mode="resolved-transitions-off",
                     params_sha256=_digest(_parameter_data(self.params)),
                     family_data_sha256=_digest((_SLICES, _RIGHT)),
                     adapter_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
                     solver=self.solver.identity())
+        if self.family_version == "node":
+            from .sd_held_node import identity
+            binding["family_version"] = "node"
+            binding["node_table_sha256"] = identity()
+        return binding
 
     def encode(self, checkpoint):
         _require(type(checkpoint) is Checkpoint, "expected active checkpoint")

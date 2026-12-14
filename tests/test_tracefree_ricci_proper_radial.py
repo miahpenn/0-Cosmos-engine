@@ -972,10 +972,11 @@ def test_quartic_wall_off_audit_authorization_is_exact():
     assert drop([other], lambda _: blob) == [other]
 
 
-def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
+def test_p3_node_caller_authorizes_only_exact_paths_and_blobs(tmp_path):
     """Run the actual Python and workflow scoped-path filters on committed fixtures."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS,
+        AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS,
         NATIVE_CANDIDATE_PATHS,
         SOURCE_BLOBS,
         _drop_authorized_off_audit_paths,
@@ -983,13 +984,18 @@ def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
     )
 
     root = Path(__file__).resolve().parents[1]
-    path = "engine/sd_populations.py"
-    blob = "88bc44071f492b67350e7aac897b8c5c3a67b849"
-    sibling = "engine/sd_populations_sibling.py"
-    extra = "engine/sd_populations_extra.py"
-    content = (root / path).read_bytes()
-    assert AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS[path] == blob
-    assert path not in SOURCE_BLOBS and path not in NATIVE_CANDIDATE_PATHS
+    reviewed = {
+        "engine/sd_populations.py": "6875b6118e6fec5723a7fc83d3ce137eaa55bc04",
+        "engine/sd_held_node.py": "76b3605b54ad2a3fea5fdac0231f2edcb37fa266",
+        "engine/cosmos_lane_run.py": "3f6e4a232dbad7516e60ef703be370f226cb6807",
+    }
+    assert AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS == reviewed
+    historical_path = "engine/sd_populations.py"
+    historical_blob = "88bc44071f492b67350e7aac897b8c5c3a67b849"
+    assert AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS[historical_path] == historical_blob
+    assert _drop_authorized_off_audit_paths([historical_path], lambda _: historical_blob) == []
+    assert not set(reviewed) & (set(SOURCE_BLOBS) | set(NATIVE_CANDIDATE_PATHS))
+    contents = {path: (root / path).read_bytes() for path in reviewed}
 
     workflow = (root / ".github/workflows/tracefree-ricci-proper-radial.yml").read_text()
     begin = '          changed="$(git diff --name-only "$SOURCE_COMMIT" HEAD -- engine vendor .gitmodules requirements.txt)"'
@@ -998,6 +1004,7 @@ def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
     # Exercise the workflow's real regex, exact-blob maps, filters and rejection,
     # without entering its independent baseline checks or numerical diagnostic.
     scoped = workflow[workflow.index(begin):workflow.index(end)]
+    assert f'["{historical_path}"]="{historical_blob}"' in scoped
     shell = 'set -euo pipefail\nSOURCE_COMMIT="$1"\n' + scoped
 
     def git(*args):
@@ -1010,13 +1017,18 @@ def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
     git("init", "--quiet", "--object-format=sha1")
     git("commit", "--quiet", "--allow-empty", "-m", "Fixture baseline")
     source = git("rev-parse", "HEAD")
-    mutated = bytes((content[0] ^ 1,)) + content[1:]
-    cases = (
-        ("approved path and blob", {path: content}, []),
-        ("one byte changed at approved path", {path: mutated}, [path]),
-        ("approved blob at sibling path", {sibling: content}, [sibling]),
-        ("approved blob plus extra file", {path: content, extra: b"not authorized\n"}, [extra]),
-    )
+    extra = "engine/p3_node_unlisted_extra.py"
+    cases = [("all approved paths and blobs", contents, [])]
+    for path, content in contents.items():
+        mutated = bytes((content[0] ^ 1,)) + content[1:]
+        sibling = path.removesuffix(".py") + "_unlisted_sibling.py"
+        other = next(p for p in reviewed if p != path)
+        cases.extend((
+            (f"mutated {path}", {**contents, path: mutated}, [path]),
+            (f"wrong approved blob at {path}", {**contents, path: contents[other]}, [path]),
+            (f"approved blob at {sibling}", {**contents, sibling: content}, [sibling]),
+        ))
+    cases.append(("approved paths plus extra file", {**contents, extra: b"not authorized\n"}, [extra]))
     for label, files, expected in cases:
         git("checkout", "--quiet", "--detach", source)
         for name, data in files.items():
@@ -1025,10 +1037,10 @@ def test_p3_off_audit_authorizes_only_the_reviewed_path_and_blob(tmp_path):
             target.write_bytes(data)
         git("add", "--", *files)
         git("commit", "--quiet", "-m", label)
-        if path in files:
-            assert (git("rev-parse", f"HEAD:{path}") == blob) == (files[path] == content), label
-        if sibling in files:
-            assert git("rev-parse", f"HEAD:{sibling}") == blob, label
+        for path, approved in reviewed.items():
+            assert (git("rev-parse", f"HEAD:{path}") == approved) == (
+                files[path] == contents[path]
+            ), label
         changed = git("diff", "--name-only", source, "HEAD", "--",
                       "engine", "vendor", ".gitmodules", "requirements.txt").splitlines()
         remaining = _drop_authorized_off_audit_paths(
