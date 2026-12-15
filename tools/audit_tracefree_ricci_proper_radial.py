@@ -372,6 +372,7 @@ AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS = {
 AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS = {
     "engine/sd_p4_step.py": "f567dc715a96ad6e9a5046150f7a3956df36857a",
     "engine/sd_p4_force_step.py": "91fd79b31f2e795d24c415e70077a52607a5e30c",
+    "engine/sd_p4_centre_step.py": "4fd7452afdb190d5ba555b7596115b2d195c80af",
 }
 
 

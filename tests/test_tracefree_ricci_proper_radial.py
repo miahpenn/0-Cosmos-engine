@@ -1152,6 +1152,7 @@ git() {
 @pytest.mark.parametrize(("stem", "pinned"), [
     ("sd_p4_step", "f567dc715a96ad6e9a5046150f7a3956df36857a"),
     ("sd_p4_force_step", "91fd79b31f2e795d24c415e70077a52607a5e30c"),
+    ("sd_p4_centre_step", "4fd7452afdb190d5ba555b7596115b2d195c80af"),
 ])
 def test_p4_frozen_stepper_guard_is_exact(tmp_path, stem, pinned):
     """Run both off-audit filters with real Git blobs, not the Ricci simulation."""
@@ -1168,6 +1169,7 @@ def test_p4_frozen_stepper_guard_is_exact(tmp_path, stem, pinned):
     assert AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS == {
         "engine/sd_p4_step.py": "f567dc715a96ad6e9a5046150f7a3956df36857a",
         "engine/sd_p4_force_step.py": "91fd79b31f2e795d24c415e70077a52607a5e30c",
+        "engine/sd_p4_centre_step.py": "4fd7452afdb190d5ba555b7596115b2d195c80af",
     }
     assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
     data = (root / path).read_bytes()
