@@ -211,6 +211,13 @@ AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS = {
 }
 
 
+# Exact opt-in P4 native no-step caller, preserving historical pins.
+AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS = {
+    "engine/production_kernel.py": "b6853ab6c0c0b4f9b1e22e6760fd340fa6c5832f",
+    "engine/sd_p4_stage_source.py": "62935d0de5ba2ac45bf44b03c13236c98576f8cc",
+}
+
+
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
         blob for blob in (
@@ -235,6 +242,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS.get(path),
         ) if blob is not None
     }
 AUTHORIZED_RUNTIME_PATHS = (
@@ -398,6 +406,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
             AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS.get(path),
             AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
             AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS.get(path),
         ) if blob is not None}
