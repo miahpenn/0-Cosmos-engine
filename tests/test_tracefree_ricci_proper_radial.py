@@ -1153,6 +1153,7 @@ git() {
     ("sd_p4_step", "f567dc715a96ad6e9a5046150f7a3956df36857a"),
     ("sd_p4_force_step", "91fd79b31f2e795d24c415e70077a52607a5e30c"),
     ("sd_p4_centre_step", "4fd7452afdb190d5ba555b7596115b2d195c80af"),
+    ("sd_p4_open_step", "12879d71fe78b52c9f09dc767a7bbebb4fd22eb1"),
 ])
 def test_p4_frozen_stepper_guard_is_exact(tmp_path, stem, pinned):
     """Run both off-audit filters with real Git blobs, not the Ricci simulation."""
@@ -1170,6 +1171,7 @@ def test_p4_frozen_stepper_guard_is_exact(tmp_path, stem, pinned):
         "engine/sd_p4_step.py": "f567dc715a96ad6e9a5046150f7a3956df36857a",
         "engine/sd_p4_force_step.py": "91fd79b31f2e795d24c415e70077a52607a5e30c",
         "engine/sd_p4_centre_step.py": "4fd7452afdb190d5ba555b7596115b2d195c80af",
+        "engine/sd_p4_open_step.py": "12879d71fe78b52c9f09dc767a7bbebb4fd22eb1",
     }
     assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
     data = (root / path).read_bytes()
