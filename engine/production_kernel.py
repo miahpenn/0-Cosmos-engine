@@ -317,8 +317,12 @@ class V55ProductionKernel:
         return electromagnetic.stress_projection(grid, geometry)
 
     def _solve_lapse_for_state(
-        self, grid, geometry, scalars, matter, electromagnetic
+        self, grid, geometry, scalars, matter, electromagnetic, *, p4_zero_step=None
     ):
+        if p4_zero_step is not None:
+            if _wall.is_lattice_wall(grid) or electromagnetic is not None:
+                raise ValueError("P4 diagnostic CMC does not admit wall or EM")
+            return solve_cmc_lapse(grid, geometry, scalars, matter, p4_zero_step=p4_zero_step)
         projection = self._electromagnetic_projection(
             grid, geometry, electromagnetic
         )
@@ -331,9 +335,11 @@ class V55ProductionKernel:
         )
 
     def _geometry_stage_terms(
-        self, grid, geometry, scalars, matter, electromagnetic
+        self, grid, geometry, scalars, matter, electromagnetic, *, p4_zero_step=None
     ):
         """Use native CMC a/b/X RHS; retain pinned primary/Lambda/source blocks."""
+        if p4_zero_step is not None and (_wall.is_lattice_wall(grid) or electromagnetic is not None):
+            raise ValueError("P4 diagnostic geometry does not admit wall or EM")
         projection = self._electromagnetic_projection(
             grid, geometry, electromagnetic
         )
@@ -366,6 +372,8 @@ class V55ProductionKernel:
         }
         if projection is not None:
             adapter_kwargs["electromagnetic_projection"] = projection
+        if p4_zero_step is not None:
+            adapter_kwargs["p4_zero_step"] = p4_zero_step
         return adapter.geometry_stage_terms(
             grid, geometry, scalars, matter, **adapter_kwargs
         )
@@ -402,7 +410,22 @@ class V55ProductionKernel:
             electromagnetic_projection=projection,
         )
 
-    def _rhs(self, state: ProductionState):
+    def _rhs(self, state: ProductionState, *, p4_zero_step=None):
+        if p4_zero_step is not None:
+            if (_wall.is_lattice_wall(state.grid) or state.electromagnetic is not None
+                    or state.matter.charged_dust is not None):
+                raise ValueError("P4 diagnostic RHS does not admit wall, EM or charged dust")
+            grid, q, f = state.grid, state.geometry, state.scalars
+            p4_zero_step._check(grid, q, f, state.matter)
+            # Never recover or flux the empty legacy dark lane on this path.
+            srhs = scalar_rhs_arrays(grid, q, f, p4_zero_step=p4_zero_step)
+            metric = metric_slice_from_q(grid, q)
+            md = geometry_metric_derivatives(metric, lambda values, parity: self._d1(grid, values, parity))
+            ordinary_rhs = {
+                name: species_rhs(metric, md, getattr(state.matter, name), species)
+                for name, species in (("baryons", Species.BARYON), ("radiation", Species.RADIATION))
+            }
+            return srhs, ordinary_rhs, md
         if _wall.is_lattice_wall(state.grid):
             return self._wall_rhs(state)
         metric = metric_slice_from_q(state.grid, state.geometry)
@@ -494,7 +517,7 @@ class V55ProductionKernel:
 
     @staticmethod
     def _apply_outer_light_boundary(
-        grid, geometry, scalars, matter, *, electromagnetic_projection=None
+        grid, geometry, scalars, matter, *, electromagnetic_projection=None, p4_zero_step=None
     ) -> None:
         """Apply the pinned R0 incoming-light constraint at the finite radius.
 
@@ -504,11 +527,18 @@ class V55ProductionKernel:
         On the lattice wall nothing is prescribed (W3): the interior equations evolve the last cell.
         """
         if _wall.is_lattice_wall(grid):
+            if p4_zero_step is not None:
+                raise ValueError("P4 diagnostic boundary does not admit a lattice wall")
             return None
         adapter.vendor_modules()
         from bssn_characteristic_boundary import apply_light_constraint_boundary
 
-        if electromagnetic_projection is None:
+        if p4_zero_step is not None:
+            total = assemble_total_stress_energy(
+                grid, geometry, scalars, matter,
+                electromagnetic_projection=electromagnetic_projection, p4_zero_step=p4_zero_step,
+            )
+        elif electromagnetic_projection is None:
             total = assemble_total_stress_energy(
                 grid, geometry, scalars, matter
             )
@@ -520,6 +550,67 @@ class V55ProductionKernel:
         apply_light_constraint_boundary(
             grid, geometry, total.rho, total.j
         )
+
+    def observe_p4_no_step(self, state: ProductionState, roster, *,
+                           active_cells, frame, enabled=False):
+        """Probe native source dispatch on disposable open-edge trial slices.
+
+        The flat physical geometry and fields remain frozen. Only the trial
+        outer Aa and normalized lapse can change. No packet advance, dark
+        fluid RHS, evolution, clock redefinition or state installation.
+        """
+        from .sd_p4_stage_source import prepare_stage
+
+        if enabled is not True:
+            raise ValueError("P4 native observation requires explicit opt-in")
+        if state.electromagnetic is not None or _wall.is_lattice_wall(state.grid):
+            raise ValueError("P4 native observation does not admit EM or a lattice wall")
+
+        grid, f, m = state.grid, state.scalars.copy(), state.matter.copy()
+        initial_geometry = state.geometry.copy()
+        initial = prepare_stage(grid, initial_geometry, f, m, roster,
+                                active_cells=active_cells, frame=frame,
+                                enabled=True, beta=BETA_DM)
+        boundary_geometry = initial_geometry.copy()
+        boundary_input = initial._rebind_gauge_only(
+            grid, boundary_geometry, f, m, transition="outer_Aa",
+        )
+        self._apply_outer_light_boundary(
+            grid, boundary_geometry, f, m, p4_zero_step=boundary_input._source,
+        )
+        # The writer just invalidated its bound token. Rebind against the
+        # independent unmodified baseline, not against that writer token.
+        after_boundary = initial._rebind_gauge_only(
+            grid, boundary_geometry, f, m, transition="outer_Aa",
+        )
+        alpha, pre_lapse_kdot = self._solve_lapse_for_state(
+            grid, boundary_geometry, f, m, None, p4_zero_step=after_boundary._source,
+        )
+        endpoint_geometry = boundary_geometry.copy()
+        alpha = np.asarray(alpha)
+        if alpha.shape != endpoint_geometry.alpha.shape or alpha.dtype != endpoint_geometry.alpha.dtype:
+            raise ValueError("P4 trial CMC lapse has a mismatched shape or dtype")
+        endpoint_geometry.alpha[:] = alpha
+        endpoint = after_boundary._rebind_gauge_only(
+            grid, endpoint_geometry, f, m, transition="cmc_alpha",
+        )
+        token = endpoint._source
+        trial = ProductionState(grid, endpoint_geometry, f, m)
+        scalar_rhs, ordinary_rhs, _ = self._rhs(trial, p4_zero_step=token)
+        geom_terms = self._geometry_stage_terms(grid, endpoint_geometry, f, m, None,
+                                                p4_zero_step=token)
+        total = assemble_total_stress_energy(grid, endpoint_geometry, f, m, p4_zero_step=token)
+        raw = adapter.geometry_constraints(grid, endpoint_geometry)
+        from .cmc_gauge import target_kdot
+        endpoint_kdot = target_kdot(grid, endpoint_geometry, f, m, p4_zero_step=token)
+        token._check(grid, endpoint_geometry, f, m)
+        return dict(alpha=endpoint_geometry.alpha.copy(), outer_Aa=float(endpoint_geometry.Aa[-1]),
+                    pre_lapse_kdot=pre_lapse_kdot, kdot=endpoint_kdot, stress=total,
+                    hamiltonian=raw["hamiltonian"]-16*math.pi*total.rho,
+                    momentum=raw["momentum"]-8*math.pi*total.j,
+                    scalar_rhs=scalar_rhs, ordinary_matter_rhs=ordinary_rhs, geometry_rhs=geom_terms,
+                    exchange=endpoint.shell_exchange, roster=endpoint.roster,
+                    legacy_fluid_clock=None)
 
     @staticmethod
     def _add_matter(base: ConservedSpecies, rhs, factor: float) -> ConservedSpecies:

@@ -1058,7 +1058,7 @@ def test_p3_node_caller_authorizes_only_exact_paths_and_blobs(tmp_path):
         assert check.stdout.splitlines() == want, label
 
 
-def _check_p4_exact_permits(tmp_path, expected, shell_map):
+def _check_p4_exact_permits(tmp_path, expected, shell_map, *, current_heads=None):
     """Exercise the full workflow's two gate checks with exact byte-derived hashes."""
     import os
     import shlex
@@ -1118,7 +1118,8 @@ git() {
 
     for path,blob in expected.items():
         raw = (root/path).read_bytes()
-        assert subprocess.check_output(["git","hash-object",str(root/path)],text=True).strip() == blob
+        current = (current_heads or {}).get(path, blob)
+        assert subprocess.check_output(["git","hash-object",str(root/path)],text=True).strip() == current
         original = tmp_path/Path(path).name
         original.write_bytes(bytes((raw[0]^1,))+raw[1:])
         mutation = subprocess.check_output(["git","hash-object",str(original)],text=True).strip()
@@ -1181,7 +1182,34 @@ def test_p4_stage_consumer_authorizes_only_three_exact_paths(tmp_path):
     historical = SOURCE_BLOBS[path]
     assert _source_blob_matches(path, historical, historical,
                                 AUTHORIZED_CMC_CENTRE_ROW_HEAD_BLOBS[path])
-    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_stage_consumer_heads")
+    # Continue to probe the old allow-list while verifying the bytes present on
+    # this head for the single superseded stage-source path.
+    _check_p4_exact_permits(
+        tmp_path, expected, "authorized_p4_stage_consumer_heads",
+        current_heads={"engine/sd_p4_stage_source.py": "62935d0de5ba2ac45bf44b03c13236c98576f8cc"},
+    )
+
+
+def test_p4_native_caller_authorizes_only_two_exact_paths(tmp_path):
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_N8_HEAD_BLOBS,
+        AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS,
+        SOURCE_BLOBS,
+        _source_blob_matches,
+    )
+
+    expected = {
+        "engine/production_kernel.py": "b6853ab6c0c0b4f9b1e22e6760fd340fa6c5832f",
+        "engine/sd_p4_stage_source.py": "62935d0de5ba2ac45bf44b03c13236c98576f8cc",
+    }
+    assert AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS == expected
+    path = "engine/production_kernel.py"
+    assert set(expected) & set(SOURCE_BLOBS) == {path}
+    historical = SOURCE_BLOBS[path]
+    assert _source_blob_matches(path, historical, historical, expected[path])
+    assert _source_blob_matches(path, historical, historical, AUTHORIZED_N8_HEAD_BLOBS[path])
+    assert not _source_blob_matches(path, historical, expected[path], expected[path])
+    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_native_caller_heads")
 
 
 @pytest.mark.parametrize(("stem", "pinned"), [

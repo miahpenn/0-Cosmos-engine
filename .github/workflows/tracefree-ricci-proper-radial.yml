@@ -173,6 +173,10 @@ jobs:
             ["engine/stress_energy.py"]="c28aeb13dbe6d3ceaa0c6b3b0d5f793b96ead112"
             ["engine/sd_p4_stage_source.py"]="571d9f07f5877d5bdf6c77a425388a9e4c607c5e"
           )
+          declare -A authorized_p4_native_caller_heads=(
+            ["engine/production_kernel.py"]="b6853ab6c0c0b4f9b1e22e6760fd340fa6c5832f"
+            ["engine/sd_p4_stage_source.py"]="62935d0de5ba2ac45bf44b03c13236c98576f8cc"
+          )
           for path in "${!blobs[@]}"; do
             expected="${blobs[$path]}"
             source_blob="$(git rev-parse "$SOURCE_COMMIT:$path")"
@@ -195,7 +199,7 @@ jobs:
             w1_supplied_slice_authorized="${authorized_w1_supplied_slice_heads[$path]:-}"
             eight_node_areal_authorized="${authorized_eight_node_areal_heads[$path]:-}"
             g1_volume_readout_authorized="${authorized_g1_volume_readout_heads[$path]:-}"
-            if [ "$head_blob" != "${authorized_p4_stage_consumer_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_zero_step_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_n8_heads[$path]:-}" ] && [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
+            if [ "$head_blob" != "${authorized_p4_native_caller_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_stage_consumer_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_zero_step_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_n8_heads[$path]:-}" ] && [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
               printf 'Unapproved head blob for protected runtime path %s: %s\n' "$path" "$head_blob"
               exit 1
             fi
@@ -303,6 +307,11 @@ jobs:
           done
           for path in "${!authorized_p4_stage_consumer_heads[@]}"; do
             if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_stage_consumer_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
+          for path in "${!authorized_p4_native_caller_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_native_caller_heads[$path]}" ]; then
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done

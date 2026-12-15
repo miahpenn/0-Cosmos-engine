@@ -44,7 +44,7 @@ class ShellExchange:
 
 @dataclass(frozen=True, slots=True)
 class FrozenStageSource:
-    """A single source for three existing consumers of this exact frozen slice."""
+    """A single source for the P4 consumers of this exact frozen slice."""
 
     _source: _FrozenSource = field(repr=False)
     active_cells: int
@@ -52,6 +52,7 @@ class FrozenStageSource:
     roster: tuple[RosterEntry, ...]
     centre_densitized_exchange: tuple[ExchangeLeg, ...]
     shell_exchange: tuple[ShellExchange, ...]
+    _beta: float = field(repr=False)
 
     def observe(self, grid, geometry, fields, matter, *, lambda_m=2.0):
         """Read matter, scalar, and geometry terms; no transport or solver step."""
@@ -73,6 +74,29 @@ class FrozenStageSource:
         if _volumes(grid, self.active_cells) != self.volumes:
             raise ValueError("P4 source grid measure changed")
         return result
+
+    def _rebind_gauge_only(self, grid, geometry, fields, matter, *, transition):
+        """Copy-only native diagnostic seam, not a general metric admission."""
+        old = self._source.geometry
+        self._source._check(grid, old, fields, matter)
+        if geometry is old or _volumes(grid, self.active_cells) != self.volumes:
+            raise ValueError("P4 gauge rebind requires a distinct slice and the same shell measure")
+        if transition not in ("outer_Aa", "cmc_alpha"):
+            raise ValueError("unsupported P4 gauge rebind transition")
+        for name in ("a", "b", "X", "alpha", "beta", "Aa", "K", "Lambda", "B"):
+            a, b = np.asarray(getattr(old, name)), np.asarray(getattr(geometry, name))
+            if a.shape != b.shape or a.dtype != b.dtype or not np.all(np.isfinite(b)):
+                raise ValueError(f"P4 gauge rebind changed shape, dtype or finiteness: {name}")
+            if name == "alpha" and transition == "cmc_alpha":
+                if not np.all(b > 0) or b[-1] != 1:
+                    raise ValueError("P4 CMC trial lapse must be positive and normalized at the outer cell")
+            elif name == "Aa" and transition == "outer_Aa":
+                if a[:-1].tobytes() != b[:-1].tobytes():
+                    raise ValueError("P4 boundary trial changed interior Aa")
+            elif a.tobytes() != b.tobytes():
+                raise ValueError(f"P4 gauge rebind changed an unowned field: {name}")
+        return _bind_roster(grid, geometry, fields, matter, self.roster, self.volumes,
+                            self.active_cells, self._beta)
 
     def charge_density(self, grid, geometry, fields, *, rho_dm=None):
         self._source._check(grid, geometry, fields)
@@ -147,6 +171,11 @@ def prepare_stage(grid, geometry, fields, matter, roster, *, active_cells, frame
         ids.add(row.packet_id)
         records.append(RosterEntry(row.packet_id, row.cell, row.species, count, p_r, L2))
     records.sort(key=lambda row: (row.cell, row.packet_id))
+    return _bind_roster(grid, geometry, fields, matter, tuple(records), vol, active_cells, beta)
+
+
+def _bind_roster(grid, geometry, fields, matter, records, vol, active_cells, beta):
+    """Bind only a previously validated immutable roster; never compute faces."""
     streams = tuple(Stream(row.cell, row.packet_id, _SPECIES[row.species],
                            row.count / vol[row.cell], row.p_r, row.L2)
                     for row in records)
@@ -171,4 +200,4 @@ def prepare_stage(grid, geometry, fields, matter, roster, *, active_cells, frame
     source._check(grid, geometry, fields, matter)
     if _volumes(grid, active_cells) != vol:
         raise ValueError("P4 source grid measure changed")
-    return FrozenStageSource(source, active_cells, vol, tuple(records), densitized, tuple(shell))
+    return FrozenStageSource(source, active_cells, vol, records, densitized, tuple(shell), beta)
