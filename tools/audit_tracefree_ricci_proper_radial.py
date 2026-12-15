@@ -203,6 +203,14 @@ AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS = {
 }
 
 
+# Exact frozen P4 stage source and dormant CMC/stress consumer heads.
+AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS = {
+    "engine/cmc_gauge.py": "41079b97f44a4366ef1fc06e3511a0604d91dd44",
+    "engine/stress_energy.py": "c28aeb13dbe6d3ceaa0c6b3b0d5f793b96ead112",
+    "engine/sd_p4_stage_source.py": "571d9f07f5877d5bdf6c77a425388a9e4c607c5e",
+}
+
+
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
         blob for blob in (
@@ -226,6 +234,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_N8_HEAD_BLOBS.get(path),
             AUTHORIZED_G1_VOLUME_READOUT_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),
         ) if blob is not None
     }
 AUTHORIZED_RUNTIME_PATHS = (
@@ -388,6 +397,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
             AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),
             AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
             AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS.get(path),
         ) if blob is not None}
