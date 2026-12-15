@@ -17,7 +17,9 @@ See PREDECLARATION.md for pointwise checks. The first two commands verify the in
 * face evaluates given left and right traces in one common metric. Each signed rate tuple contains particle count, mass, Eulerian energy and covariant radial momentum per coordinate time and solid angle. shared_face_updates returns opposite signed integral contributions, without division by volume. At a physical boundary keep incoming and outgoing records separately. This does not implement reconstruction, a time update, a boundary condition or a stability criterion.
 * centre_partner is for radial ghost parity only. No nonzero angular momentum may reach the origin at finite energy. Point refuses a singular metric. flat_shell checks the analytic cancellation for constant isotropic stress. No central bin averaging, turning-point algorithm or curved-grid regularization has been qualified.
 
-## Finch’s integration sequence
+## Original integration sequence (historical)
+
+The reference and readbacks in this directory remain standalone evidence. For the subsequently merged zero-step and bounded transport entry points, see the [current opt-in index](../../docs/OPT_IN_INDEX.md#research-only-models-readers-and-held-work). They do not replace the production dark fluid or activate live coupling.
 
 1. Review only this research folder. Reproduce independent analytic targets before changing an engine file. If a fixture changes, version it and retain its predecessor.
 2. In a separately approved zero-step comparison, feed the same raw point and bins to an independent consumer. Compare individual species and signed legs before totals. A/B must separate second moments. C/D must separate third moments despite matched geometry. The two-species control must separate charge at matched stress. A refusal is diagnostic, never a successful projection.
@@ -32,7 +34,7 @@ The files in `raw/` are the frozen analytic inputs, not observed oracle outputs.
 The Finch package keeps its own byte-identical inputs to preserve its frozen
 replay and checksums. For the older, failed consumer pass, see `consumer/first/`.
 These are synthetic checks only: no engine caller, time stepping, guard change,
-or production activation is tested or enabled by this PR.
+or production activation is tested or enabled by the original research PR.
 
 From the checkout root, in addition to the reference tests above:
 
