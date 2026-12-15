@@ -306,6 +306,14 @@ jobs:
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
+          declare -A authorized_p4_frozen_stepper_heads=(
+            ["engine/sd_p4_step.py"]="f567dc715a96ad6e9a5046150f7a3956df36857a"
+          )
+          for path in "${!authorized_p4_frozen_stepper_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_frozen_stepper_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
           if [ -n "$unexpected" ]; then
             printf 'Unexpected production/vendor/dependency changes:\n%s\n' "$unexpected"
             exit 1
