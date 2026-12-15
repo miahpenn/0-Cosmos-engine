@@ -1,0 +1,153 @@
+name: P3 node hosted attempt
+'on':
+  workflow_call:
+    inputs:
+      attempt:
+        required: true
+        type: number
+    outputs:
+      result:
+        value: ${{ jobs.attempt.outputs.result }}
+permissions:
+  contents: read
+jobs:
+  attempt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      result: ${{ steps.solve.outputs.result }}
+    env:
+      SOURCE_HEAD: 68ce8940e90800408f9405a2cb577a2c50eff390
+      NPY_DISABLE_CPU_FEATURES: AVX512_SPR,AVX512_ICL,AVX512_CLX,AVX512_CNL,AVX512_SKX
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Check one-shot launch and CPU
+        id: cpu
+        shell: bash
+        env:
+          PREVIOUS_HEAD: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/finch/p3-node-hosted-20261215
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$PREVIOUS_HEAD" = "$SOURCE_HEAD"
+          mkdir -p "$RUNNER_TEMP/p3-node"
+          lscpu > "$RUNNER_TEMP/p3-node/cpu.txt"
+          flags=$(grep -m1 '^flags[[:space:]]*:' /proc/cpuinfo)
+          if [[ " $flags " == *' avx512f '* && " $flags " == *' avx512cd '* ]]; then
+            echo 'qualified=yes' >> "$GITHUB_OUTPUT"
+          else
+            echo 'qualified=no' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cpu.outputs.qualified == 'yes'
+        with:
+          ref: ${{ env.SOURCE_HEAD }}
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: steps.cpu.outputs.qualified == 'yes'
+        with:
+          python-version: '3.13.5'
+      - name: Install pinned runtime
+        if: steps.cpu.outputs.qualified == 'yes'
+        run: python -m pip install numpy==2.3.5 scipy==1.17.0 sympy==1.14.0 mpmath==1.3.0
+      - name: Qualify and run the two arms once
+        id: solve
+        shell: bash
+        env:
+          CPU_QUALIFIED: ${{ steps.cpu.outputs.qualified }}
+          P3_RULER_ATTEMPT: ${{ inputs.attempt }}
+        run: |
+          set -euo pipefail
+          if [ "$CPU_QUALIFIED" = no ]; then
+            echo 'result=runner-profile-miss' >> "$GITHUB_OUTPUT"
+            echo 'runner-profile-miss' > "$RUNNER_TEMP/p3-node/status.txt"
+            exit 0
+          fi
+          test "$CPU_QUALIFIED" = yes
+          test "$(git rev-parse HEAD)" = "$SOURCE_HEAD"
+          test -z "$(git --no-optional-locks status --porcelain --untracked-files=all)"
+          python - <<'PY'
+          import json
+          import math
+          import os
+          from pathlib import Path
+          from tools.native_v1_runtime_preflight import inspect_runtime
+
+          out = Path(os.environ["RUNNER_TEMP"]) / "p3-node"
+          profile = inspect_runtime("historical")
+          (out / "runtime.json").write_text(json.dumps(profile, indent=2) + "\n")
+          hardware = {
+              "NumPy AVX2 unavailable",
+              "NumPy AVX-512 targets expected ['AVX512CD', 'AVX512F']",
+              "numpy OpenBLAS core expected SkylakeX",
+              "scipy OpenBLAS core expected SkylakeX",
+          }
+          def status(value):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                  f.write(f"result={value}\n")
+              (out / "status.txt").write_text(value + "\n")
+          if profile["issues"]:
+              if set(profile["issues"]) <= hardware:
+                  status("runner-profile-miss")
+                  raise SystemExit(0)
+              raise RuntimeError("Runtime inspection failed: " + "; ".join(profile["issues"]))
+          from engine import cosmos, cosmos_lane_run as lane, sd_populations as sd
+
+          params = cosmos.CosmosParams()
+          y0 = cosmos.state_vector(cosmos.construct_present_day(params), params)
+          J = 90.42731203321492
+          stations = tuple(y0[0] * a for a in (1., 1.05, 1.11, 1.2, 1.35, 1.5,
+                                               1.75, 2., 2.25, 2.5, 3., 3.5, 4.))
+          reports = []
+          for arm, spec in enumerate(((1e-11, 1e-18, 4.), (1e-12, 1e-20, 2.)), 1):
+              solver = sd.SolverSpec(*spec)
+              adapter = sd.Adapter(params, True, solver, "node")
+              run = lane.run(params, y0, 600., solver, adapter=adapter, held_share=1.,
+                             J=J, sample_a=stations, stop_at_node=True)
+              end = run.accepted
+              rows = [{"t": s.time, "a": s.background[0], "H": s.background[1],
+                       "phi": s.background[2]} for s in run.samples]
+              report = {"reason": run.reason, "refusal": repr(run.refusal),
+                        "solver": solver.identity(), "rows": rows}
+              if end is not None:
+                  report.update(t_node=end.time, a_node=end.background[0], u_node=end.u)
+              (out / f"arm-{arm}.json").write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
+              assert run.reason == "node" and end is not None
+              assert abs(end.u - 1.1744204022801539) <= 1e-12
+              assert len(rows) == len(stations)
+              assert [stone.J for stone in adapter.decode(run.samples[0].checkpoint).state.held] == [J]
+              for s, station in zip(run.samples, stations, strict=True):
+                  assert math.isclose(s.background[0], station, rel_tol=1e-12)
+                  assert math.isfinite(s.background[1]) and s.background[1] > 0
+              assert [stone.J for stone in adapter.decode(end.checkpoint).state.held] == [J]
+              reports.append(report)
+          left, right = reports
+          dh = max(abs(a["H"] / b["H"] - 1) for a, b in zip(left["rows"], right["rows"], strict=True))
+          phi = max(abs(a["phi"] - b["phi"]) for a, b in zip(left["rows"], right["rows"], strict=True))
+          dt = abs(left["t_node"] - right["t_node"])
+          da = abs(left["a_node"] / right["a_node"] - 1)
+          checks = {"relative_H": dh, "absolute_phi": phi, "absolute_node_time": dt,
+                    "relative_node_a": da}
+          limits = {"relative_H": 1e-10, "absolute_phi": 1e-10,
+                    "absolute_node_time": 1e-8, "relative_node_a": 1e-10}
+          (out / "result.json").write_text(json.dumps({
+              "head": os.environ["SOURCE_HEAD"], "attempt": int(os.environ["P3_RULER_ATTEMPT"]),
+              "held_share": 1., "J": J, "checks": checks, "limits": limits,
+              "pass": all(checks[k] <= limits[k] for k in limits)
+          }, allow_nan=False, indent=2) + "\n")
+          assert all(checks[k] <= limits[k] for k in limits), checks
+          status("pass")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p3-node-attempt-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/p3-node
+          if-no-files-found: error
+          retention-days: 7
