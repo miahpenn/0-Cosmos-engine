@@ -60,13 +60,21 @@ def assemble_total_stress_energy(
     matter: V55MatterState,
     *,
     electromagnetic_projection: dict[str, np.ndarray] | None = None,
+    p4_zero_step=None,
 ) -> TotalStressEnergy:
     """Adapt the canonical projection to the diagnostic and boundary contract.
 
     The optional EM arrays must already use consumer-normalized units. None
-    preserves the pre-EM projection exactly.
+    preserves the pre-EM projection exactly. An explicit frozen P4 token
+    contributes to the totals only, not to the legacy fluid attribution.
     """
-    if electromagnetic_projection is None:
+    if p4_zero_step is not None:
+        projection = v55_matter.total_matter_projection(
+            grid, geometry, scalars, matter,
+            electromagnetic_projection=electromagnetic_projection,
+            p4_zero_step=p4_zero_step,
+        )
+    elif electromagnetic_projection is None:
         projection = v55_matter.total_matter_projection(
             grid, geometry, scalars, matter
         )

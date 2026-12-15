@@ -85,12 +85,18 @@ def _proper_volume_weights(grid, geometry) -> tuple[np.ndarray, float]:
 
 def _project_kdot_from_weights(
     grid, geometry, scalars, matter, weights: np.ndarray, total_weight: float,
-    *, electromagnetic_projection=None,
+    *, electromagnetic_projection=None, p4_zero_step=None,
 ) -> float:
     """Project the actual K RHS using an already-validated proper measure."""
     _, vacuum, _ = adapter.vendor_modules()
     l2 = vacuum.primary_l2_rhs(grid, geometry)
-    if electromagnetic_projection is None:
+    if p4_zero_step is not None:
+        l3 = adapter.primary_l3_with_matter(
+            grid, geometry, scalars, matter,
+            electromagnetic_projection=electromagnetic_projection,
+            p4_zero_step=p4_zero_step,
+        )
+    elif electromagnetic_projection is None:
         l3 = adapter.primary_l3_with_matter(
             grid, geometry, scalars, matter
         )
@@ -133,17 +139,23 @@ def _project_kdot_from_weights(
 
 def target_kdot(
     grid, geometry, scalars, matter, outer_frac: float = 0.20, *,
-    electromagnetic_projection=None,
+    electromagnetic_projection=None, p4_zero_step=None,
 ) -> float:
     """Project the actual K RHS onto the CMC mode using proper 3-volume.
 
     outer_frac remains accepted for API compatibility, but is deliberately
     unused: selecting a fixed outer fraction makes the gauge response depend
     on a coordinate-region choice. The proper-volume projection is intrinsic
-    to the current spatial slice.
+    to the current spatial slice. A P4 token is valid only on its frozen slice.
     """
     del outer_frac
     weights, total_weight = _proper_volume_weights(grid, geometry)
+    if p4_zero_step is not None:
+        return _project_kdot_from_weights(
+            grid, geometry, scalars, matter, weights, total_weight,
+            electromagnetic_projection=electromagnetic_projection,
+            p4_zero_step=p4_zero_step,
+        )
     if electromagnetic_projection is None:
         return _project_kdot_from_weights(
             grid, geometry, scalars, matter, weights, total_weight
@@ -160,16 +172,26 @@ def solve_cmc_lapse(
     matter,
     outer_frac: float = 0.20,
     *,
-    electromagnetic_projection=None,
+    electromagnetic_projection=None, p4_zero_step=None,
 ) -> tuple[np.ndarray, float]:
-    """Solve the positive CMC lapse equation on the supplied stage."""
+    """Solve the positive CMC lapse equation on the supplied stage.
+
+    The same optional frozen P4 token supplies both Q and the K-RHS
+    projection. The returned lapse is not installed or used to rebind it.
+    """
     # Validate the full proper-volume/grid contract before the geometry or
     # matter projections below can consume an invalid metric. Reuse this
     # measure for the K-RHS projection so it is formed only once per solve.
     del outer_frac
     weights, total_weight = _proper_volume_weights(grid, geometry)
     metric = metric_slice_from_q(grid, geometry)
-    if electromagnetic_projection is None:
+    if p4_zero_step is not None:
+        total = total_matter_projection(
+            grid, geometry, scalars, matter,
+            electromagnetic_projection=electromagnetic_projection,
+            p4_zero_step=p4_zero_step,
+        )
+    elif electromagnetic_projection is None:
         total = total_matter_projection(grid, geometry, scalars, matter)
     else:
         total = total_matter_projection(
@@ -195,7 +217,13 @@ def solve_cmc_lapse(
         + 4.0 * math.pi * (total["rho"] + total["pr"] + 2.0 * total["pt"])
     )
 
-    if electromagnetic_projection is None:
+    if p4_zero_step is not None:
+        kdot = _project_kdot_from_weights(
+            grid, geometry, scalars, matter, weights, total_weight,
+            electromagnetic_projection=electromagnetic_projection,
+            p4_zero_step=p4_zero_step,
+        )
+    elif electromagnetic_projection is None:
         kdot = _project_kdot_from_weights(
             grid, geometry, scalars, matter, weights, total_weight
         )

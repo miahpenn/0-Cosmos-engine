@@ -1058,13 +1058,12 @@ def test_p3_node_caller_authorizes_only_exact_paths_and_blobs(tmp_path):
         assert check.stdout.splitlines() == want, label
 
 
-def test_p4_zero_step_authorizes_only_four_exact_paths(tmp_path):
-    """Check both gate implementations without fetching or running the Ricci diagnostic."""
+def _check_p4_exact_permits(tmp_path, expected, shell_map):
+    """Exercise the full workflow's two gate checks with exact byte-derived hashes."""
     import os
     import shlex
     import textwrap
     from tools.audit_tracefree_ricci_proper_radial import (
-        AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS,
         SOURCE_BLOBS,
         _drop_authorized_off_audit_paths,
         _source_blob_matches,
@@ -1072,21 +1071,11 @@ def test_p4_zero_step_authorizes_only_four_exact_paths(tmp_path):
     )
 
     root = Path(__file__).resolve().parents[1]
-    expected = {
-        "engine/sd_p4_zero_step.py": "65dddcf0f94f072770f1d7ec88158b8f589a7222",
-        "engine/scalar_system.py": "26f908fce2623f2bd239670da3e5b4fd3dd27492",
-        "engine/v55_matter.py": "b54f30923c0815c89a2a982ac49b129a5cddca97",
-        "engine/v55_pirk_adapter.py": "2d37b7e4f2661632b5faa21247ccf94ecd014586",
-    }
-    assert AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS == expected
-    assert set(expected) & set(SOURCE_BLOBS) == {
-        "engine/scalar_system.py", "engine/v55_matter.py", "engine/v55_pirk_adapter.py"
-    }
     workflow = (root / ".github/workflows/tracefree-ricci-proper-radial.yml").read_text()
     guard = workflow.split("      - name: Fail closed on source/vendor drift and physics edits\n",1)[1]
     guard = textwrap.dedent(guard.split("        run: |\n",1)[1].split(
         "\n      - name: Run full repository regression suite",1)[0])
-    block = guard.split("declare -A authorized_p4_zero_step_heads=(\n",1)[1].split("\n)",1)[0]
+    block = guard.split(f"declare -A {shell_map}=(\n",1)[1].split("\n)",1)[0]
     assert dict(re.findall(r'\["([^"]+)"\]="([0-9a-f]{40})"',block)) == expected
     mock = r'''
 git() {
@@ -1148,6 +1137,52 @@ git() {
             result = check_workflow(heads,changed)
             assert result.returncode == 1 and result.stderr == "", result.stdout+result.stderr
             assert rejected in result.stdout, result.stdout
+
+def test_p4_zero_step_authorizes_only_four_exact_paths(tmp_path):
+    """Check both gate implementations without fetching or running the Ricci diagnostic."""
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS,
+        SOURCE_BLOBS,
+    )
+
+    expected = {
+        "engine/sd_p4_zero_step.py": "65dddcf0f94f072770f1d7ec88158b8f589a7222",
+        "engine/scalar_system.py": "26f908fce2623f2bd239670da3e5b4fd3dd27492",
+        "engine/v55_matter.py": "b54f30923c0815c89a2a982ac49b129a5cddca97",
+        "engine/v55_pirk_adapter.py": "2d37b7e4f2661632b5faa21247ccf94ecd014586",
+    }
+    assert AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS == expected
+    assert set(expected) & set(SOURCE_BLOBS) == {
+        "engine/scalar_system.py", "engine/v55_matter.py", "engine/v55_pirk_adapter.py"
+    }
+    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_zero_step_heads")
+
+
+def test_p4_stage_consumer_authorizes_only_three_exact_paths(tmp_path):
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_CMC_CENTRE_ROW_HEAD_BLOBS,
+        AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS,
+        SOURCE_BLOBS,
+        _source_blob_matches,
+    )
+
+    expected = {
+        "engine/cmc_gauge.py": "41079b97f44a4366ef1fc06e3511a0604d91dd44",
+        "engine/stress_energy.py": "c28aeb13dbe6d3ceaa0c6b3b0d5f793b96ead112",
+        "engine/sd_p4_stage_source.py": "571d9f07f5877d5bdf6c77a425388a9e4c607c5e",
+    }
+    assert AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS == expected
+    assert set(expected) & set(SOURCE_BLOBS) == {"engine/cmc_gauge.py", "engine/stress_energy.py"}
+    for path in set(expected) & set(SOURCE_BLOBS):
+        historical = SOURCE_BLOBS[path]
+        assert _source_blob_matches(path, historical, historical, expected[path])
+        assert not _source_blob_matches(path, historical, expected[path], expected[path])
+    path = "engine/cmc_gauge.py"
+    historical = SOURCE_BLOBS[path]
+    assert _source_blob_matches(path, historical, historical,
+                                AUTHORIZED_CMC_CENTRE_ROW_HEAD_BLOBS[path])
+    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_stage_consumer_heads")
+
 
 @pytest.mark.parametrize(("stem", "pinned"), [
     ("sd_p4_step", "f567dc715a96ad6e9a5046150f7a3956df36857a"),
