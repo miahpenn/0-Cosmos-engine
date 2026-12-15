@@ -1,0 +1,83 @@
+name: P4 Step 2 frozen transport and restart
+'on':
+  push:
+    branches: [finch/p4-step2-hosted-20261215]
+permissions:
+  contents: read
+jobs:
+  attempt_1:
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 1
+  attempt_2:
+    needs: attempt_1
+    if: needs.attempt_1.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 2
+  attempt_3:
+    needs: attempt_2
+    if: needs.attempt_2.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 3
+  attempt_4:
+    needs: attempt_3
+    if: needs.attempt_3.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 4
+  attempt_5:
+    needs: attempt_4
+    if: needs.attempt_4.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 5
+  attempt_6:
+    needs: attempt_5
+    if: needs.attempt_5.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 6
+  attempt_7:
+    needs: attempt_6
+    if: needs.attempt_6.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 7
+  attempt_8:
+    needs: attempt_7
+    if: needs.attempt_7.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 8
+  attempt_9:
+    needs: attempt_8
+    if: needs.attempt_8.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 9
+  attempt_10:
+    needs: attempt_9
+    if: needs.attempt_9.outputs.result == 'runner-profile-miss'
+    uses: ./.github/workflows/p4-step2-hosted-attempt.yml
+    with:
+      attempt: 10
+  outcome:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    if: always()
+    needs: [attempt_1, attempt_2, attempt_3, attempt_4, attempt_5, attempt_6, attempt_7, attempt_8, attempt_9, attempt_10]
+    env:
+      ATTEMPTS: ${{ toJSON(needs) }}
+    steps:
+      - name: Require exactly one passing attempt
+        run: |
+          python3 - <<'PY'
+          import json, os
+          attempts = json.loads(os.environ["ATTEMPTS"])
+          outcomes = {k: (v["result"], v["outputs"].get("result")) for k, v in attempts.items()}
+          print(outcomes)
+          assert list(outcomes.values()).count(("success", "pass")) == 1
+          assert all(x in {("success", "pass"), ("success", "runner-profile-miss"), ("skipped", None), ("skipped", "")} for x in outcomes.values())
+          PY

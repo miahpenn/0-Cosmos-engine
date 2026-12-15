@@ -1,0 +1,349 @@
+name: P4 Step 2 hosted attempt
+'on':
+  workflow_call:
+    inputs:
+      attempt:
+        required: true
+        type: number
+    outputs:
+      result:
+        value: ${{ jobs.attempt.outputs.result }}
+permissions:
+  contents: read
+jobs:
+  attempt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      result: ${{ steps.solve.outputs.result }}
+    env:
+      SOURCE_HEAD: 132a618756c8c39b72877750b36efda3833f6b70
+      NPY_DISABLE_CPU_FEATURES: AVX512_SPR,AVX512_ICL,AVX512_CLX,AVX512_CNL,AVX512_SKX
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Check one-shot launch and CPU
+        id: cpu
+        shell: bash
+        env:
+          PREVIOUS_HEAD: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/finch/p4-step2-hosted-20261215
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$PREVIOUS_HEAD" = "$SOURCE_HEAD"
+          mkdir -p "$RUNNER_TEMP/p4-step2"
+          lscpu > "$RUNNER_TEMP/p4-step2/cpu.txt"
+          flags=$(grep -m1 '^flags[[:space:]]*:' /proc/cpuinfo)
+          if [[ " $flags " == *' avx512f '* && " $flags " == *' avx512cd '* ]]; then
+            echo 'qualified=yes' >> "$GITHUB_OUTPUT"
+          else
+            echo 'qualified=no' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cpu.outputs.qualified == 'yes'
+        with:
+          ref: ${{ env.SOURCE_HEAD }}
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: steps.cpu.outputs.qualified == 'yes'
+        with:
+          python-version: '3.13.5'
+      - name: Install pinned runtime
+        if: steps.cpu.outputs.qualified == 'yes'
+        run: python -m pip install numpy==2.3.5 scipy==1.17.0 sympy==1.14.0 mpmath==1.3.0
+      - name: Qualify and run the research harness once
+        id: solve
+        shell: bash
+        env:
+          CPU_QUALIFIED: ${{ steps.cpu.outputs.qualified }}
+          P4_RUN_ATTEMPT: ${{ inputs.attempt }}
+        run: |
+          set -euo pipefail
+          if [ "$CPU_QUALIFIED" = no ]; then
+            echo 'result=runner-profile-miss' >> "$GITHUB_OUTPUT"
+            echo 'runner-profile-miss' > "$RUNNER_TEMP/p4-step2/status.txt"
+            exit 0
+          fi
+          test "$CPU_QUALIFIED" = yes
+          test "$(git rev-parse HEAD)" = "$SOURCE_HEAD"
+          test -z "$(git --no-optional-locks status --porcelain --untracked-files=all)"
+          python - <<'PY'
+          import json
+          import math
+          import os
+          from pathlib import Path
+          from tools.native_v1_runtime_preflight import inspect_runtime
+
+          out = Path(os.environ["RUNNER_TEMP"]) / "p4-step2"
+          profile = inspect_runtime("historical")
+          (out / "runtime.json").write_text(json.dumps(profile, indent=2) + "\n")
+          hardware = {
+              "NumPy AVX2 unavailable",
+              "NumPy AVX-512 targets expected ['AVX512CD', 'AVX512F']",
+              "numpy OpenBLAS core expected SkylakeX",
+              "scipy OpenBLAS core expected SkylakeX",
+          }
+          def status(value):
+              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                  f.write(f"result={value}\n")
+              (out / "status.txt").write_text(value + "\n")
+          if profile["issues"]:
+              if set(profile["issues"]) <= hardware:
+                  status("runner-profile-miss")
+                  raise SystemExit(0)
+              raise RuntimeError("Runtime inspection failed: " + "; ".join(profile["issues"]))
+          PY
+          if grep -Fxq runner-profile-miss "$RUNNER_TEMP/p4-step2/status.txt" 2>/dev/null; then exit 0; fi
+          export PYTHONPATH="$GITHUB_WORKSPACE"
+          export P4_STEP2_OUTPUT="$RUNNER_TEMP/p4-step2"
+          cat > "$P4_STEP2_OUTPUT/research_step2.py" <<'PY'
+          """Research fixture for six P4 interior updates on a frozen background."""
+          from dataclasses import asdict, dataclass, replace
+          from fractions import Fraction as F
+          from hashlib import sha256
+          import json
+          from math import fsum, isfinite, log, nextafter, ulp
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          from types import SimpleNamespace as NS
+          
+          import numpy as np
+          import engine
+          from engine.sd_p4_zero_step import Stream, _prepare
+          
+          ACTIVE = tuple(range(1, 9))
+          FACES = tuple(range(2, 9))
+          VOLUME = {i:F((i+1)**3-i**3,3) for i in ACTIVE}
+          PIN = "132a618756c8c39b72877750b36efda3833f6b70"
+          DT, CAP, STEPS = 0.25, F(35,54), 6
+          FACE_ULPS, STATE_ULPS = 8, 16
+          BETA, PHI = -0.04, log(0.5)/0.08
+          STREAM, P_R, MASS, L_SQ = "D1", 0.75, 1., 0.
+          MODULES = ("sd_p4_zero_step.py","valencia.py","matter_system.py","lattice_wall.py","model_constants.py")
+          ZERO = (0.,)*4
+          INITIAL = tuple(map(float,(F(7,3),F(7,3),F(35,12),F(7,4))))
+          
+          def binding():
+              root=Path(engine.__file__).resolve().parent
+              return dict(source=PIN,source_pins={n:sha256((root/n).read_bytes()).hexdigest() for n in MODULES},
+                          stream=[STREAM,"d",MASS,P_R,L_SQ],dt=DT.hex(),cfl_cap=str(CAP),steps=STEPS,
+                          radii=list(range(1,10)),centers=[i+0.5 for i in range(10)],
+                          volumes=[str(VOLUME[i]) for i in ACTIVE],faces=list(FACES),
+                          a=1.,b=1.,X=1.,lapse=1.,shift=0.,u="1/2",phi=PHI.hex(),
+                          beta=BETA.hex(),numpy=np.__version__,python=list(sys.version_info[:3]))
+          
+          def encoded(obj):
+              return (json.dumps(obj,sort_keys=True,separators=(",", ":"),allow_nan=False)+"\n").encode()
+          
+          class Refused(ValueError):
+              pass
+          
+          @dataclass(frozen=True)
+          class State:
+              index: int
+              cells: tuple
+              ledger: tuple = ()
+          
+          def start():
+              return State(0,(INITIAL,)+(ZERO,)*7)
+          
+          def near(got,target,cap):
+              value=float(target)
+              error=abs(got-value)/ulp(value)
+              if not error<=cap:
+                  raise AssertionError((got,str(target),error,cap))
+              return error
+          
+          def numerical_rates(state):
+              z=np.zeros(10)
+              o=np.ones(10)
+              grid=NS(centers=np.arange(10)+0.5,d1=lambda values,parity:z)
+              geom=NS(a=o,b=o,X=o,alpha=o,beta=z,Aa=z,K=z,Lambda=z,B=z)
+              fields=NS(S=z,PS=z,D=z,PD=z,phi=np.full(10,PHI),Pi=z)
+              matter=NS(dark_matter=NS(rest=z,energy_t=z,momentum_r=z),
+                        baryons=None,radiation=None,charged_dust=None)
+              streams=tuple(Stream(i,STREAM,"d",row[0]/float(VOLUME[i]),P_R,L_SQ)
+                            for i,row in zip(ACTIVE,state.cells,strict=True) if row[0]>0)
+              _,faces,exchange,blocked=_prepare(grid,geom,fields,matter,streams,FACES,BETA)
+              assert not blocked and all(x.matter_energy==x.matter_momentum==0 for x in exchange)
+              return faces
+          
+          def exact_faces(state,dt):
+              # Independent exact rational recomputation from the binary64 accepted stocks.
+              n={i:F.from_float(row[0])/VOLUME[i]
+                 for i,row in zip(ACTIVE,state.cells,strict=True) if row[0]>0}
+              fx={}
+              limiter_count=0
+              for face in FACES:
+                  i=face-1
+                  if i not in n:
+                      continue
+                  trace=n[i]
+                  if i-1 in n and i+1 in n:
+                      a=n[i]-n[i-1]
+                      b=n[i+1]-n[i]
+                      if a>0 and b>0:
+                          trace+=min(a,b)/2
+                          limiter_count+=1
+                      elif a<0 and b<0:
+                          trace+=max(a,b)/2
+                          limiter_count+=1
+                  delta=F.from_float(dt)*face**2*F(3,5)*trace
+                  fx[face]=(delta,delta,delta*F(5,4),delta*F(3,4))
+              return fx,limiter_count
+          
+          @dataclass
+          class Harness:
+              accepted: State
+          
+              def step(self,dt):
+                  if (not isfinite(dt) or dt<=0 or F.from_float(dt)>CAP or
+                          self.accepted.index>=STEPS):
+                      raise Refused("CFL or step limit")
+                  old=self.accepted
+                  faces=numerical_rates(old)
+                  expected,limited=exact_faces(old,dt)
+                  assert tuple(f.face for f in faces)==tuple(expected)
+                  outgoing={i:[] for i in ACTIVE}
+                  credits={i:[[] for _ in ZERO] for i in ACTIVE}
+                  ledger=[]
+                  errors=[]
+                  for f in faces:
+                      if (f.donor,f.receiver,f.stream_id,f.species)!=(f.face-1,f.face,STREAM,"d"):
+                          raise Refused("face ownership")
+                      assert f.donor_delta==tuple(-x for x in f.receiver_delta)
+                      credit=tuple(dt*x for x in f.receiver_delta)
+                      debit=tuple(-x for x in credit)
+                      assert all(x+y==0 for x,y in zip(debit,credit,strict=True))
+                      errors.extend(near(g,e,FACE_ULPS) for g,e in zip(credit,expected[f.face],strict=True))
+                      outgoing[f.donor].append(credit[0])
+                      for key,row in ((f.donor,debit),(f.receiver,credit)):
+                          for acc,x in zip(credits[key],row,strict=True):
+                              acc.append(x)
+                      ledger.append((f.face,f.donor,f.receiver,STREAM,debit,credit))
+                  for i,stock in zip(ACTIVE,old.cells,strict=True):
+                      if fsum(outgoing[i])>stock[0]:
+                          raise Refused("old-stock overdraw")
+                  cells=tuple(tuple(fsum([stock[k],*credits[i][k]]) for k in range(4))
+                              for i,stock in zip(ACTIVE,old.cells,strict=True))
+                  assert all(all(isfinite(x) for x in row) and row[0]>=0 for row in cells)
+                  assert cells[-1]==ZERO and cells[old.index+1][0]>0
+                  assert all(row==ZERO for row in cells[old.index+2:])
+                  for k in range(4):
+                      assert fsum(q[k] for *_,debit,credit in ledger for q in (debit,credit))==0
+                      errors.append(near(fsum(row[k] for row in cells),INITIAL[k],STATE_ULPS))
+                  for row in cells:
+                      if row[0]:
+                          errors.extend(near(row[k]/row[0],e,STATE_ULPS)
+                                        for k,e in enumerate((1.,1.,1.25,0.75)))
+                  self.accepted=State(old.index+1,cells,old.ledger+(tuple(ledger),))
+                  return dict(face_max_ulps=max(errors[:4*len(faces)],default=0.),
+                              overall_max_ulps=max(errors,default=0.),limited_faces=limited,
+                              active_cells=[i for i,row in zip(ACTIVE,cells,strict=True) if row[0]])
+          
+          def seal(record):
+              return encoded(dict(record=record,sha256=sha256(encoded(record)).hexdigest()))
+          
+          def checkpoint(state,identity):
+              return seal(dict(binding=identity,state=asdict(state)))
+          
+          def tupleify(obj):
+              return tuple(map(tupleify,obj)) if isinstance(obj,list) else obj
+          
+          def restore(data,identity):
+              env=json.loads(data)
+              rec=env["record"]
+              if seal(rec)!=data or rec["binding"]!=identity:
+                  raise Refused("checkpoint digest or identity mismatch")
+              saved=rec["state"]
+              index=saved["index"]
+              if type(index) is not int or index!=3 or len(saved["ledger"])!=index or len(saved["cells"])!=8:
+                  raise Refused("checkpoint step mismatch")
+              return State(index,tupleify(saved["cells"]),tupleify(saved["ledger"]))
+          
+          def advance(h,count):
+              return [h.step(DT) for _ in range(count)]
+          
+          def main():
+              identity=binding()
+              out=Path(os.environ.get("P4_STEP2_OUTPUT",".")).resolve()
+              out.mkdir(parents=True,exist_ok=True)
+              if sys.argv[1:]==["--resume"]:
+                  h=Harness(restore((out/"checkpoint.json").read_bytes(),identity))
+                  advance(h,3)
+                  (out/"resumed.json").write_bytes(encoded(asdict(h.accepted)))
+                  return
+              assert not sys.argv[1:]
+              whole=Harness(start())
+              readings=advance(whole,6)
+              assert sum(x["limited_faces"] for x in readings)>0
+              first=Harness(start())
+              advance(first,3)
+              ck=checkpoint(first.accepted,identity)
+              (out/"checkpoint.json").write_bytes(ck)
+              subprocess.run([sys.executable,str(Path(__file__).resolve()),"--resume"],check=True,env=os.environ)
+              assert (out/"resumed.json").read_bytes()==encoded(asdict(whole.accepted))
+              negatives={}
+              for key,value in (("stream",["D2","d",MASS,P_R,L_SQ]),
+                                ("dt",(0.125).hex()),("source_pins",{"bad":"0"*64}),
+                                ("centers",[0.6]),("lapse",2.)):
+                  rec=json.loads(ck)["record"]
+                  rec["binding"][key]=value
+                  try:
+                      restore(seal(rec),identity)
+                  except Refused:
+                      negatives[key]=True
+                  else:
+                      raise AssertionError("changed checkpoint accepted: "+key)
+              rec=json.loads(ck)["record"]
+              rec["state"]["index"]=2
+              try:
+                  restore(seal(rec),identity)
+              except Refused:
+                  negatives["step"]=True
+              else:
+                  raise AssertionError("wrong step accepted")
+              cfl=Harness(start())
+              old=encoded(asdict(cfl.accepted))
+              below=nextafter(float(CAP),0.)
+              above=nextafter(float(CAP),float("inf"))
+              assert F.from_float(below)<CAP<F.from_float(above)
+              try:
+                  cfl.step(above)
+              except Refused as err:
+                  assert str(err)=="CFL or step limit" and encoded(asdict(cfl.accepted))==old
+              else:
+                  raise AssertionError("above-CFL step advanced")
+              cfl.step(below)
+              report=dict(status="PASS",source=PIN,steps=readings,identity=identity,
+                          continuous=asdict(whole.accepted),restart_byte_exact=True,
+                          refused_checkpoints=negatives,cfl_below=below,cfl_above=above,
+                          above_cfl_unchanged=True,face_bound_ulps=FACE_ULPS,state_bound_ulps=STATE_ULPS)
+              (out/"step2-result.json").write_bytes(encoded(report))
+              print(json.dumps({"status":"PASS","faces_max_ulps":max(x["face_max_ulps"] for x in readings),
+                                "max_ulps":max(x["overall_max_ulps"] for x in readings),
+                                "nonzero_limiter_evaluations":sum(x["limited_faces"] for x in readings),
+                                "restart_byte_exact":True,"checkpoint_negatives":len(negatives),
+                                "cfl_below_pass":True,"cfl_above_unchanged":True,
+                                "last_active_cell":readings[-1]["active_cells"][-1]}))
+          
+          if __name__=="__main__":
+              main()
+          PY
+          python "$P4_STEP2_OUTPUT/research_step2.py"
+          echo 'result=pass' >> "$GITHUB_OUTPUT"
+          echo 'pass' > "$P4_STEP2_OUTPUT/status.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p4-step2-attempt-${{ inputs.attempt }}
+          path: ${{ runner.temp }}/p4-step2
+          if-no-files-found: error
+          retention-days: 7
