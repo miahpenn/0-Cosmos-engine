@@ -374,6 +374,7 @@ AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS = {
     "engine/sd_p4_force_step.py": "91fd79b31f2e795d24c415e70077a52607a5e30c",
     "engine/sd_p4_centre_step.py": "4fd7452afdb190d5ba555b7596115b2d195c80af",
     "engine/sd_p4_open_step.py": "12879d71fe78b52c9f09dc767a7bbebb4fd22eb1",
+    "engine/sd_p4_matched_step.py": "b01cfe8fbbc3b7307c85e0b767a3ac4211e8934c",
 }
 
 
