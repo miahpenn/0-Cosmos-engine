@@ -368,6 +368,12 @@ AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS = {
 }
 
 
+# Explicit P4 frozen-interior stepper, outside the archived Ricci path.
+AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS = {
+    "engine/sd_p4_step.py": "f567dc715a96ad6e9a5046150f7a3956df36857a",
+}
+
+
 def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> list[str]:
     """Remove changed paths whose head blob is the exact authorized off-audit repair blob."""
     remaining = []
@@ -375,6 +381,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
         exact = {blob for blob in (
             AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.get(path),
             AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_WORLDTUBE_WALL_HEAD_BLOBS.get(path),
             AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS.get(path),

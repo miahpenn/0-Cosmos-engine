@@ -1148,3 +1148,67 @@ git() {
             result = check_workflow(heads,changed)
             assert result.returncode == 1 and result.stderr == "", result.stdout+result.stderr
             assert rejected in result.stdout, result.stdout
+
+def test_p4_frozen_stepper_guard_is_exact(tmp_path):
+    """Run both off-audit filters with real Git blobs, not the Ricci simulation."""
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS,
+        AUTHORIZED_RUNTIME_PATHS,
+        SOURCE_BLOBS,
+        _drop_authorized_off_audit_paths,
+        _unexpected_source_pinned_paths,
+    )
+
+    root = Path(__file__).resolve().parents[1]
+    path = "engine/sd_p4_step.py"
+    pinned = "f567dc715a96ad6e9a5046150f7a3956df36857a"
+    assert AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS == {path: pinned}
+    assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
+    data = (root / path).read_bytes()
+    mutated = data + b"\n"
+    sibling = "engine/sd_p4_step_sibling.py"
+    extra = "engine/sd_p4_step_extra.py"
+
+    workflow = (root / ".github/workflows/tracefree-ricci-proper-radial.yml").read_text()
+    start = '          changed="$(git diff --name-only "$SOURCE_COMMIT" HEAD -- engine vendor .gitmodules requirements.txt)"'
+    end = "          for path in engine/native_geometry/__init__.py"
+    assert workflow.count(start) == workflow.count(end) == 1
+    guard = 'set -euo pipefail\nSOURCE_COMMIT="$1"\n' + workflow[workflow.index(start):workflow.index(end)]
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=P4 Fixture", "-c", "user.email=fixture@example.invalid",
+             "-c", "commit.gpgsign=false", *args],
+            cwd=tmp_path, text=True,
+        ).strip()
+
+    git("init", "--quiet", "--object-format=sha1")
+    git("commit", "--quiet", "--allow-empty", "-m", "Frozen fixture baseline")
+    source = git("rev-parse", "HEAD")
+    cases = (
+        ({path: data}, []),
+        ({path: mutated}, [path]),
+        ({sibling: data}, [sibling]),
+        ({path: data, extra: b"not authorized\n"}, [extra]),
+    )
+    for files, rejected in cases:
+        git("checkout", "--quiet", "--detach", source)
+        for name, payload in files.items():
+            target = tmp_path / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(payload)
+        git("add", "--", *files)
+        git("commit", "--quiet", "-m", "Exact P4 permit fixture")
+        def head(p):
+            return git("rev-parse", f"HEAD:{p}")
+        for p, payload in files.items():
+            assert (head(p) == pinned) == (payload == data)
+        changed = git("diff", "--name-only", source, "HEAD", "--", "engine").splitlines()
+        remaining = _drop_authorized_off_audit_paths(changed, head)
+        assert _unexpected_source_pinned_paths(remaining, set()) == rejected
+        result = subprocess.run(["bash", "-c", guard, "p4-frozen-guard", source],
+                                cwd=tmp_path, text=True, capture_output=True, check=False)
+        assert result.stderr == "", result.stderr
+        assert result.returncode == bool(rejected), result.stdout
+        want = ["Unexpected production/vendor/dependency changes:", *rejected] if rejected else []
+        assert result.stdout.splitlines() == want
