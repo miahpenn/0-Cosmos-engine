@@ -1149,7 +1149,11 @@ git() {
             assert result.returncode == 1 and result.stderr == "", result.stdout+result.stderr
             assert rejected in result.stdout, result.stdout
 
-def test_p4_frozen_stepper_guard_is_exact(tmp_path):
+@pytest.mark.parametrize(("stem", "pinned"), [
+    ("sd_p4_step", "f567dc715a96ad6e9a5046150f7a3956df36857a"),
+    ("sd_p4_force_step", "91fd79b31f2e795d24c415e70077a52607a5e30c"),
+])
+def test_p4_frozen_stepper_guard_is_exact(tmp_path, stem, pinned):
     """Run both off-audit filters with real Git blobs, not the Ricci simulation."""
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS,
@@ -1160,14 +1164,16 @@ def test_p4_frozen_stepper_guard_is_exact(tmp_path):
     )
 
     root = Path(__file__).resolve().parents[1]
-    path = "engine/sd_p4_step.py"
-    pinned = "f567dc715a96ad6e9a5046150f7a3956df36857a"
-    assert AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS == {path: pinned}
+    path = f"engine/{stem}.py"
+    assert AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS == {
+        "engine/sd_p4_step.py": "f567dc715a96ad6e9a5046150f7a3956df36857a",
+        "engine/sd_p4_force_step.py": "91fd79b31f2e795d24c415e70077a52607a5e30c",
+    }
     assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
     data = (root / path).read_bytes()
     mutated = data + b"\n"
-    sibling = "engine/sd_p4_step_sibling.py"
-    extra = "engine/sd_p4_step_extra.py"
+    sibling = f"engine/{stem}_sibling.py"
+    extra = f"engine/{stem}_extra.py"
 
     workflow = (root / ".github/workflows/tracefree-ricci-proper-radial.yml").read_text()
     start = '          changed="$(git diff --name-only "$SOURCE_COMMIT" HEAD -- engine vendor .gitmodules requirements.txt)"'
