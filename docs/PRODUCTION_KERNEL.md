@@ -1,6 +1,6 @@
 # Production kernel provenance
 
-**Source snapshot checked:** [`819ccec8`](https://github.com/miahpenn/0-Cosmos-engine/commit/819ccec8d6825042bdf0857bf3533273ddcfb18f), 2026-12-14. See [engineering status](STATUS.md) for current evidence and the [opt-in index](OPT_IN_INDEX.md) for named modes.
+**Source snapshot checked:** [`c932c32d`](https://github.com/miahpenn/0-Cosmos-engine/commit/c932c32d68d6f09d1e85fde335710307662645c4), 2026-12-15 UTC. See [engineering status](STATUS.md) for current evidence and the [opt-in index](OPT_IN_INDEX.md) for named modes.
 
 ## Who owns what
 
@@ -8,7 +8,8 @@
 - **Scalar fields:** [`scalar_system.py`](../engine/scalar_system.py) carries the GEAR-67 coupled S/D potential and GEAR-91 φ coupling, with constants from [`model_constants.py`](../engine/model_constants.py). The ordinary path has the quartic on and the hand floor off. The older uncoupled quadratic/hand-floor case remains a named reference.
 - **Transported matter:** [`v55_matter.py`](../engine/v55_matter.py) and [`matter_system.py`](../engine/matter_system.py) carry a single S/D dark-matter fluid with the φ-dependent effective coupling, plus baryonic dust and radiation. The two reported S/D parts are not independently transported populations. Optional radial Maxwell requires a separate charged carrier and remains research-only. See [source units](UNITS_CONVENTION.md) for where the density conversion occurs.
 - **Stepping and diagnostics:** [`production_kernel.py`](../engine/production_kernel.py) advances the coupled spatial state. [`run_production.py`](../engine/run_production.py) owns campaign stepping and checkpoint scheduling. The ordinary start uses the lattice wall with clock i; the campaign applies the rate-aware `omega_courant` limit. `H_cell` and local `H_eff` are distinct diagnostics.
-- **Homogeneous P3:** [`sd_populations.py`](../engine/sd_populations.py) is an explicitly imported, default-off adapter with no campaign caller. It does not add spatial transport, X2, or any release, return, or cooling transition. P4 transport work is separate.
+- **Homogeneous P3:** [`cosmos_lane_run.py`](../engine/cosmos_lane_run.py) is an explicit, separate caller. Without an adapter it uses legacy `cosmos_rhs`. With the [population adapter](../engine/sd_populations.py) it uses bounded node-family coverage and stops at the potential node or on a coverage refusal. This is not a spatial or production campaign caller, and it does not enable X2, release, return or cooling.
+- **Frozen spatial P4:** [`sd_p4_zero_step.py`](../engine/sd_p4_zero_step.py) can supply an explicit slice-bound source to the existing matter, scalar and geometry projections, without overlapping legacy S/D ownership. The [separate transport entry points](OPT_IN_INDEX.md) exercise frozen or prescribed backgrounds. The production step still owns legacy dark-fluid recovery and transport; it does not compose these P4 paths or pass a roster through lapse, boundary and endpoint diagnostics. Terminal open-edge bookkeeping and flat two-owner handoff do not implement a native lattice-wall reflection law.
 
 ## What this establishes
 

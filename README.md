@@ -38,7 +38,8 @@ Implementation progress, diagnostic closure, and scientific validation are track
 ### Matter, scalar fields and stress-energy
 - `engine/scalar_system.py` — S/D/COSMOS scalar evolution and projections.
 - `engine/cosmos.py` — archive homogeneous COSMOS lane, radiation and shear semantics.
-- [`engine/sd_populations.py`](engine/sd_populations.py) — separate homogeneous S/D populations (P3), off by default and not called by the production campaign.
+- [`engine/cosmos_lane_run.py`](engine/cosmos_lane_run.py) and [`engine/sd_populations.py`](engine/sd_populations.py) — bounded homogeneous P3 caller and default-off population adapter. No production campaign caller.
+- [`engine/sd_p4_zero_step.py`](engine/sd_p4_zero_step.py) and the [P4 opt-in paths](docs/OPT_IN_INDEX.md#research-only-models-readers-and-held-work) — frozen resolved-population projections and separate bounded transport controls, not ordinary spatial evolution.
 - `engine/local.py` — PROVENANCE ONLY: reduced GEAR-03 S/D lane with the retired GEAR-63/65 cubic barrier (DECISION-map-row-5, Nov 11 2026).
 - `engine/valencia.py` — conservative/primitive identities and tensor-source contraction.
 - `engine/matter_system.py` — conservative spherical dust/radiation transport.
@@ -55,7 +56,7 @@ Implementation progress, diagnostic closure, and scientific validation are track
 - `engine/run_controls.py` — low-cost controls.
 - `engine/run_production.py` — canonical production campaign runner.
 
-[`research/`](research/) holds bounded tests and saved-evidence readers, including [Track A S/D](research/sd_track_a/README.md), [JOIN1](research/sd_track_a_join1/README.md), and [G-11](research/g11_host_clock/README.md). Their presence does not enable them in a campaign.
+[`research/`](research/) holds bounded tests and saved-evidence readers, including [Track A S/D](research/sd_track_a/README.md), [P4 references](research/sd_track_a_p4/README.md), [JOIN1](research/sd_track_a_join1/README.md), and [G-11](research/g11_host_clock/README.md). Their presence does not enable them in a campaign.
 
 Historical/reference modules remain for provenance; consult the status and test contracts before treating one as an active production entry point.
 
