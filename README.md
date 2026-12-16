@@ -74,4 +74,4 @@ Historical/reference modules remain for provenance; consult the status and test 
 
 ## License
 
-No license has been specified in this repository. Contact the repository owner regarding licensing and reuse permissions.
+Original Cosmos Engine software for which the project holds licensing rights is available under [Apache-2.0](LICENSE). This grant does not cover vendored or other third-party material, or research archives, datasets, and result artifacts; those keep their own terms, where provided. Keep any file-specific notices. The Palatini solver submodule retains its [upstream license notice](https://github.com/RonBibb/bb-palatini-unified-r0/blob/d6052d605673ce9d82cdc99b0df79855fa2ea215/LICENSE.md).
