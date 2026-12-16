@@ -53,6 +53,16 @@ class ExchangeLeg:
     scalar_momentum: float
 
 
+def _require_wall_aliases(grid, geometry):
+    from .lattice_wall import is_lattice_wall
+
+    if not is_lattice_wall(grid) or grid.tensor_fields is None:
+        raise ValueError("P4 bound wall source requires bound lattice-wall tensors")
+    for name in ("a", "b", "Aa", "Lambda"):
+        if getattr(grid.tensor_fields, name) is not getattr(geometry, name):
+            raise ValueError(f"P4 bound wall source has a stale tensor reference: {name}")
+
+
 @dataclass(frozen=True)
 class _FrozenSource:
     grid: object
@@ -62,6 +72,7 @@ class _FrozenSource:
     state_signature: tuple
     projection: tuple
     charge: tuple
+    guarded_wall: bool = False
 
     def _check(self, grid, geometry, fields, matter=None):
         if (self.grid is not grid or self.geometry is not geometry or
@@ -69,6 +80,8 @@ class _FrozenSource:
                 (matter is not None and self.matter is not matter) or
                 self.state_signature != _signature(grid, geometry, fields, self.matter)):
             raise ValueError("P4 source belongs to a different frozen slice")
+        if self.guarded_wall:
+            _require_wall_aliases(grid, geometry)
 
     def stress(self, grid, geometry, fields, matter):
         self._check(grid, geometry, fields, matter)
@@ -196,7 +209,8 @@ def _face_trace(by_cell, stream, direction, *, centre_ghost=False):
     return replace(stream,number=limited("number"),p_r=limited("p_r"))
 
 
-def _prepare(grid, geometry, fields, matter, streams, faces, beta, *, centre_open=False):
+def _prepare(grid, geometry, fields, matter, streams, faces, beta, *,
+             centre_open=False, guarded_wall=False):
     from .lattice_wall import is_lattice_wall
     from .valencia import spherical_metric_from_bssn
 
@@ -204,6 +218,12 @@ def _prepare(grid, geometry, fields, matter, streams, faces, beta, *, centre_ope
         raise ValueError("P4 centre_open must be boolean")
     if centre_open and is_lattice_wall(grid):
         raise ValueError("P4 open edge is incompatible with the reflecting lattice wall")
+    if guarded_wall:
+        _require_wall_aliases(grid, geometry)
+        if matter.charged_dust is not None:
+            raise ValueError("P4 bound wall source does not accept charged dust")
+        if faces:
+            raise ValueError("P4 bound wall source does not post faces")
     r,G,H,a,B,phi,Pi = _values(grid, geometry, fields, matter)
     ncell = len(r)
     if centre_open and not np.allclose(r,(np.arange(ncell)+0.5)*(r[1]-r[0]),rtol=1e-12,atol=0.0):
@@ -290,8 +310,28 @@ def _prepare(grid, geometry, fields, matter, streams, faces, beta, *, centre_ope
         source = _FrozenSource(grid,geometry,fields,matter,_signature(grid,geometry,fields,matter),
                                tuple((k,tuple(row/KAPPA)) for k,row in
                                      zip(("rho","j","pr","pt"),moments[:4],strict=True)),
-                               tuple(moments[4]))
+                               tuple(moments[4]), guarded_wall=guarded_wall)
         return source,tuple(transfers),tuple(exchanges),tuple(blocked)
+
+
+def prepare_bound_wall_source(grid, geometry, fields, matter, streams, *,
+                              beta=-0.04, enabled=False):
+    """Read-only wall source and signed exchange legs; never install or evolve.
+
+    The caller must supply a concrete tuple of streams and bind the grid to
+    this exact geometry before minting the token. Equal-valued tensor
+    replacements require an explicit rebind and fresh token. No material
+    faces are evaluated.
+    """
+    if enabled is not True:
+        raise ValueError("explicit P4 bound wall source opt-in required")
+    if type(streams) is not tuple:
+        raise TypeError("P4 bound wall source requires a concrete tuple of streams")
+    source, _, exchanges, _ = _prepare(
+        grid, geometry, fields, matter, streams, (), beta, guarded_wall=True
+    )
+    _require_wall_aliases(grid, geometry)
+    return source, exchanges
 
 
 def evaluate(grid, geometry, fields, matter, streams, *, faces=(), beta=-0.04, lambda_m=2.0, centre_open=False):
