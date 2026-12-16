@@ -1156,7 +1156,24 @@ def test_p4_zero_step_authorizes_only_four_exact_paths(tmp_path):
     assert set(expected) & set(SOURCE_BLOBS) == {
         "engine/scalar_system.py", "engine/v55_matter.py", "engine/v55_pirk_adapter.py"
     }
-    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_zero_step_heads")
+    _check_p4_exact_permits(
+        tmp_path, expected, "authorized_p4_zero_step_heads",
+        current_heads={"engine/sd_p4_zero_step.py": "d935f605b07b017f67c6ccb4b29010ccfb5b128a"},
+    )
+
+
+def test_bound_wall_source_authorizes_only_the_reviewed_blob(tmp_path):
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS,
+        AUTHORIZED_RUNTIME_PATHS,
+        SOURCE_BLOBS,
+    )
+
+    path = "engine/sd_p4_zero_step.py"
+    expected = {path: "d935f605b07b017f67c6ccb4b29010ccfb5b128a"}
+    assert AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS == expected
+    assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
+    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_bound_wall_source_heads")
 
 
 def test_p4_stage_consumer_authorizes_only_three_exact_paths(tmp_path):
