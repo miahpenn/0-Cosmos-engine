@@ -338,6 +338,15 @@ jobs:
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
+          # R3 saved-wall install and checkpoint sibling, exact blob only.
+          declare -A authorized_p4_wall_install_heads=(
+            ["engine/sd_p4_wall_install.py"]="f14d82c451a8977e4d8be3f71e81573d86bcc87e"
+          )
+          for path in "${!authorized_p4_wall_install_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_wall_install_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
           if [ -n "$unexpected" ]; then
             printf 'Unexpected production/vendor/dependency changes:\n%s\n' "$unexpected"
             exit 1
