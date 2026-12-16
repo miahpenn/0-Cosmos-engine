@@ -1126,7 +1126,7 @@ git() {
         assert mutation != blob
         sibling = path.removesuffix(".py")+"_unlisted_sibling.py"
         extra = "engine/p4_zero_step_unlisted_extra.py"
-        other_hash = next(b for p,b in expected.items() if p != path)
+        other_hash = next((b for p,b in expected.items() if p != path), "f" * 40)
         cases = (
             ({path:mutation}, [path], path),
             ({path:other_hash}, [path], path),
@@ -1210,6 +1210,20 @@ def test_p4_native_caller_authorizes_only_two_exact_paths(tmp_path):
     assert _source_blob_matches(path, historical, historical, AUTHORIZED_N8_HEAD_BLOBS[path])
     assert not _source_blob_matches(path, historical, expected[path], expected[path])
     _check_p4_exact_permits(tmp_path, expected, "authorized_p4_native_caller_heads")
+
+
+def test_p4_wall_install_authorizes_only_the_reviewed_blob(tmp_path):
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS,
+        AUTHORIZED_RUNTIME_PATHS,
+        SOURCE_BLOBS,
+    )
+
+    path = "engine/sd_p4_wall_install.py"
+    expected = {path: "f14d82c451a8977e4d8be3f71e81573d86bcc87e"}
+    assert AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS == expected
+    assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
+    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_wall_install_heads")
 
 
 @pytest.mark.parametrize(("stem", "pinned"), [

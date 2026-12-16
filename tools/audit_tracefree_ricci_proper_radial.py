@@ -396,6 +396,12 @@ AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS = {
 }
 
 
+# R3 saved-wall install and checkpoint sibling, outside the frozen Ricci path.
+AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS = {
+    "engine/sd_p4_wall_install.py": "f14d82c451a8977e4d8be3f71e81573d86bcc87e",
+}
+
+
 def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> list[str]:
     """Remove changed paths whose head blob is the exact authorized off-audit repair blob."""
     remaining = []
@@ -404,6 +410,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
             AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.get(path),
             AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS.get(path),
