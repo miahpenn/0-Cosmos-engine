@@ -53,6 +53,8 @@ def test_regular_curvature(case, bounded):
         np.testing.assert_allclose(q["M"], 0., atol=1e-12)
         if k <= 0:
             np.testing.assert_allclose(q["H"][:-2], q["R"][:-2]-6*k, atol=1e-14)
+        else:
+            np.testing.assert_allclose(q["H"][:-2], 6*k, atol=err, rtol=0)
         if n == 192:
             assert err < 1e-9
             for name in ("Rrr", "Rtheta_metric"):
@@ -101,3 +103,62 @@ def test_lapse_response(bounded):
         aa = -2/3*(31/32)**2*(second - first/r)
         errors.append([max(abs(q["K_L2"] - k)), max(abs(q["Aa_L2"] - aa))])
     assert np.all(np.diff(errors, axis=0) < 0)
+
+
+@pytest.mark.parametrize("field", ["a", "b", "Aa"])
+def test_scalar_wall_dispatch(field):
+    _, g, q, origin, _ = manufacture(48, True, "tensor")
+    if field == "Aa":
+        q.Aa[:] = (g.centers/12)**2 * .01
+    q.alpha[:] = getattr(q, field)
+    q.K[:] = q.alpha
+    assert not np.shares_memory(q.alpha, getattr(q, field))
+    # Build W1 independently from the scalar quartic ghost values.
+    h = g.dr
+    f = np.r_[q.alpha[-4:], g._wall_ghosts(q.alpha, 2)]
+    d = (f[:-4]-8*f[1:-3]+8*f[3:-1]-f[4:])/(12*h)
+    dd = (-f[:-4]+16*f[1:-3]-30*f[2:-2]+16*f[3:-1]-f[4:])/(12*h*h)
+    assert max(abs(d - g.cell_derivative_fourth(q.alpha, parity=1)[-2:])) > 1e-9
+    # Compare the two scalar-bearing rates against a second state whose
+    # lapse and trace are scaled away from the ambiguous tensor values.
+    scaled = q.copy()
+    scaled.alpha *= 2
+    scaled.K *= 2
+    from engine.lattice_wall import bind
+    for regular in (False, True):
+        got = vacuum_rows(g, q, origin=origin, regular=regular)
+        other = vacuum_rows(bind(g, scaled), scaled, origin=origin, regular=regular)
+        for key in ("K_L2", "Aa_L2"):
+            np.testing.assert_allclose(2*got[key], other[key], atol=1e-13, rtol=0)
+        np.testing.assert_allclose((got["M"]-other["M"])[-2:], 2*d/3, atol=1e-13)
+        # Independently reconstruct the two scalar derivatives from W1.
+        from .wall_metric import wall_rows
+        A = q.a / q.X**2
+        dA = g.cell_derivative_fourth(A, parity=1)
+        wall_rows(g, q, dA, np.zeros_like(A), np.zeros_like(A))
+        radius = g.centers*np.sqrt(q.b)/q.X
+        lap = ((dd - 0.5*dA[-2:]*d/A[-2:]) / A[-2:]
+               + 2*got["radius_prime"][-2:]*d/(A[-2:]*radius[-2:]))
+        np.testing.assert_allclose(got["K_L2"][-2:], -lap, atol=1e-13, rtol=0)
+
+
+def test_scalar_reference():
+    for case in CASES:
+        d = read(192, True, case)
+        for i, row in enumerate(d["centre_decimal"]):
+            assert abs(float(row["binary64_minus_reference"])) < 1e-11
+            assert abs(float(row["total"])-d["r4"]["R"][i]) < 1e-11
+
+
+def test_nonconstant_scalar_wall_footprint():
+    _, g, q, origin, _ = manufacture(96, True, "lapse")
+    q.K[:] = .02*np.cos(np.pi*g.centers/12)
+    from engine import native_geometry as native
+    ctrl = native.native_bssn_constraints(g, q)
+    raw = native.native_primary_l2_rhs(g, q)
+    got = vacuum_rows(g, q, origin=origin, regular=False)
+    for key in ("Aa", "K"):
+        assert got[key+"_L2"][:-2].tobytes() == raw[key][:-2].tobytes()
+    assert got["M"].tobytes() == ctrl["M"].tobytes()
+    np.testing.assert_allclose(got["M"], .02*np.pi/18*np.sin(np.pi*g.centers/12),
+                               atol=2e-10, rtol=0)
