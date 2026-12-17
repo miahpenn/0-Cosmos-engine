@@ -54,7 +54,9 @@ The digest binds the little-endian float64 input matrix in field-major,
 wall-first evaluation order. A successfully written receipt uses exit code
 zero. Read `retained_total_status` for the observed total-ceiling PASS or HOLD.
 Invalid inputs and nonfinite readouts raise an error and emit no receipt.
-The ideal spatial, input and execution allocations require the separate
+The signed connection-constraint rate is retained and checked for finiteness.
+The total-ceiling decision scores only the two Hamiltonian and momentum readers
+and the wall slope. The ideal spatial, input and execution allocations require the separate
 interval references. The receipt leaves qualification unscored and scientific
 admission false. The entry point samples analytic data, takes zero physical
 steps and has no access to installed fixtures.

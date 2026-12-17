@@ -76,6 +76,16 @@ def test_total_ceilings_are_resolution_specific(shear_sign):
     assert np.asarray(fine["probes"]["complex"]).shape == (1080, 5)
 
 
+@pytest.mark.parametrize("derivative", ("baseline", "uniform"))
+def test_shear_reversal_parity(derivative):
+    positive = evaluate(216, "positive", derivative=derivative)
+    negative = evaluate(216, "negative", derivative=derivative)
+    # H′ and C′ are odd in the shear sign. M′ is even.
+    parity = np.array([-1, 1, -1, 1, -1])
+    for name, rows in positive["probes"].items():
+        np.testing.assert_array_equal(np.asarray(rows) * parity, negative["probes"][name])
+
+
 def test_zero_direction_and_invalid_input():
     state = np.zeros((6, 216))
     base, connection, rates, slope, probes = _probe_retained(state, derivative="uniform")
