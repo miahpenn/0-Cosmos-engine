@@ -5,6 +5,7 @@ import numpy as np
 from engine import lattice_wall as wall, native_geometry as native
 from engine import v55_pirk_adapter as adapter
 from .geometry import Origin, vacuum_rows
+from .centre_reference import centre_reference
 
 GRIDS = (24, 48, 96, 192)
 CASES = ("flat", "gauge", "negative", "positive", "mapped_negative",
@@ -62,6 +63,7 @@ def read(n, bounded, case):
     S = np.sqrt(q.b)/q.X
     allowance = (np.spacing(q.a)+np.spacing(q.b))/(g.centers**2*q.a*S**2)
     return dict(r=g.centers, k=k, r3=r3, r4=r4, scalar_ab_allowance=allowance,
+                centre_decimal=centre_reference(g, q, r4),
                 original=dict(Aa_L2=raw["Aa"], K_L2=raw["K"], H=ctrl["H"], M=ctrl["M"]),
                 adapter=dict(Aa_L2=vendor["Aa"], K_L2=vendor["K"],
                              H=ref["hamiltonian"], M=ref["momentum"]))
