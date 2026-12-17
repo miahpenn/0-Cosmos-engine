@@ -1,8 +1,9 @@
 """Detached, vacuum-only radial geometry. No production registration."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
+from engine.lattice_wall import LatticeNativeWallGrid
 from engine.native_geometry import native_bssn_geometry_terms
 from .wall_metric import wall_rows
 
@@ -48,24 +49,33 @@ def vacuum_rows(grid, state, *, origin: Origin, regular: bool):
     radial = (ddR - 0.5 * (dA / A) * dR) / A
     rr = -2 * radial / R
     theta = (1 - (dR / np.sqrt(A))**2 - R * radial) / R**2
+    sectional = (1 - (dR / np.sqrt(A))**2) / R**2
     if regular:
         # (A - S²) / r² is regular for the analytic even, isotropic data.
         angular = ((a - b) / (X**2 * r**2) - 2*S*(ds/r) - ds**2) / (A*S**2)
         theta[inner] = (angular - radial/R)[inner]
+        sectional[inner] = angular[inner]
 
     scalar = rr + 2*theta + terms["delta_R_scalar_connection"]
     radial_mixed = rr + terms["delta_Rr_r_connection"]
     alpha = state.alpha
-    da = D(alpha, parity=1)
-    hess = (D2(alpha, parity=1) - 0.5*(dA/A)*da) / A
+    # The bound wall dispatch also compares by value. Equal-valued scalar
+    # copies must still use scalar W1, even when they coincide with a tensor.
+    scalar_grid = (replace(grid, tensor_fields=None)
+                   if isinstance(grid, LatticeNativeWallGrid) else grid)
+    scalar_d = scalar_grid.cell_derivative_fourth
+    da = scalar_d(alpha, parity=1)
+    dda = scalar_grid.cell_second_derivative_fourth(alpha, parity=1)
+    hess = (dda - 0.5*(dA/A)*da) / A
     lap = hess + 2*dR*da/(A*R)
     shear, trace = state.Aa, state.K
     rows = dict(
+        angular=2*sectional, radial=2*rr, connection=terms["delta_R_scalar_connection"],
         R=scalar, Rrr=radial_mixed, Rtheta_metric=theta, radius_prime=dR,
         Aa_L2=-(hess-lap/3) + alpha*(radial_mixed-scalar/3),
         K_L2=-lap,
         H=scalar - shear**2 - 2*(-0.5*shear)**2 + (2/3)*trace**2,
-        M=D(shear, parity=1) - (2/3)*D(trace, parity=1) + 3*shear*dR/R,
+        M=D(shear, parity=1) - (2/3)*scalar_d(trace, parity=1) + 3*shear*dR/R,
     )
     if not all(np.isfinite(row).all() for row in rows.values()):
         raise ValueError("nonfinite vacuum row")
