@@ -44,6 +44,7 @@ def test_mixed_pair_cannot_pass(monkeypatch):
         case = real_evaluate(cells, sign, derivative=derivative)
         if sign == "negative":
             case["probes"]["fine"][0][0] = 1.
+            case["max_abs"]["fine"][0] = 1.
             case["absolute_limits_met"] = False
             case["retained_total_status"] = "HOLD"
         return case
@@ -56,6 +57,13 @@ def test_mixed_pair_cannot_pass(monkeypatch):
     ("sign", "identity mismatch"),
     ("truncated", "incomplete or nonfinite"),
     ("nonfinite", "incomplete or nonfinite"),
+    ("integer_minimum", "incomplete or nonfinite float64"),
+    ("missing_base", "incomplete or nonfinite"),
+    ("missing_rates", "incomplete or nonfinite"),
+    ("missing_radii", "incomplete or nonfinite"),
+    ("missing_input", "incomplete or nonfinite"),
+    ("changed_input", "input digest mismatch"),
+    ("wrong_maximum", "maxima mismatch"),
     ("truthy", "verdict mismatch"),
     ("false_pass", "verdict mismatch"),
 ))
@@ -71,6 +79,19 @@ def test_preflight_refuses_a_bad_return(monkeypatch, capsys, fault, expected):
                 case["probes"]["fine"].pop()
             elif fault == "nonfinite":
                 case["probes"]["complex"][0][4] = float("nan")
+            elif fault == "integer_minimum":
+                rows = [[0]*5 for _ in range(cells)]
+                rows[0][0] = -(2**63)
+                case["probes"]["fine"] = rows
+                case["absolute_limits_met"] = True
+                case["retained_total_status"] = "PASS"
+            elif fault.startswith("missing_"):
+                key = fault.removeprefix("missing_")
+                del case["retained_state" if key == "input" else key]
+            elif fault == "changed_input":
+                case["retained_state"][0][0] += 1.
+            elif fault == "wrong_maximum":
+                case["max_abs"]["wide"][0] = 0.
             elif fault == "truthy":
                 case["absolute_limits_met"] = 1
             else:
