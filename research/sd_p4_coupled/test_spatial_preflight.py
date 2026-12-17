@@ -38,11 +38,50 @@ def test_cli_defaults_to_216_hold(capsys):
 
 
 def test_mixed_pair_cannot_pass(monkeypatch):
+    real_evaluate = spatial_preflight.evaluate
+
     def read(cells, sign, *, derivative):
-        return {"absolute_limits_met": sign == "positive"}
+        case = real_evaluate(cells, sign, derivative=derivative)
+        if sign == "negative":
+            case["probes"]["fine"][0][0] = 1.
+            case["absolute_limits_met"] = False
+            case["retained_total_status"] = "HOLD"
+        return case
 
     monkeypatch.setattr(spatial_preflight, "evaluate", read)
-    assert spatial_preflight.preflight()["retained_total_status"] == "HOLD"
+    assert spatial_preflight.preflight(1080)["retained_total_status"] == "HOLD"
+
+
+@pytest.mark.parametrize("fault,expected", (
+    ("sign", "identity mismatch"),
+    ("truncated", "incomplete or nonfinite"),
+    ("nonfinite", "incomplete or nonfinite"),
+    ("truthy", "verdict mismatch"),
+    ("false_pass", "verdict mismatch"),
+))
+def test_preflight_refuses_a_bad_return(monkeypatch, capsys, fault, expected):
+    real_evaluate = spatial_preflight.evaluate
+
+    def read(cells, sign, *, derivative):
+        case = real_evaluate(cells, sign, derivative=derivative)
+        if sign == "negative":
+            if fault == "sign":
+                case["shear_sign"] = "positive"
+            elif fault == "truncated":
+                case["probes"]["fine"].pop()
+            elif fault == "nonfinite":
+                case["probes"]["complex"][0][4] = float("nan")
+            elif fault == "truthy":
+                case["absolute_limits_met"] = 1
+            else:
+                case["absolute_limits_met"] = True
+                case["retained_total_status"] = "PASS"
+        return case
+
+    monkeypatch.setattr(spatial_preflight, "evaluate", read)
+    with pytest.raises(ValueError, match=expected):
+        spatial_preflight.main([])
+    assert capsys.readouterr().out == ""
 
 
 def test_refusal_emits_no_partial_receipt(monkeypatch, capsys):
