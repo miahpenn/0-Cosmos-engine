@@ -2,6 +2,25 @@
 
 The first live P4 check is one direct wall-lapse solve on the detached, authenticated #674 tick-1 endpoint through the #676 NPZ/companion reload. The production wall step and the historical #674 midpoint fixture retain their existing entry points. The legacy parity check uses the ordinary step in a separate pair of processes.
 
+## Synthetic spatial preflight
+
+Run this coupled-research entry point to record the existing retained spatial
+readout for both shear signs of the manufactured R13 vacuum slice:
+
+```sh
+python -B -m research.sd_p4_coupled.spatial_preflight > spatial-preflight.json
+```
+
+The default 216-cell reference produces a paired HOLD. Supply `--cells 1080`
+for the synthetic retained-total witness at that resolution. The paired receipt
+includes both complete signed readouts and passes the retained total ceilings
+only when both cases do. A refusal in either case emits no receipt. A completed
+HOLD is a valid receipt. Qualification remains unscored and scientific
+admission remains false at every resolution. The paired preflight uses the
+uniform derivative and accesses only its manufactured inputs. The existing
+saved-wall procedures and launch requirements below retain their own entry
+points and evidence.
+
 ## Solver-free checks
 
 From the checkout root, put the three pinned receipt ZIPs in the directory named by `P4_SAVED_WALL_EVIDENCE`. Use CPython 3.13.5, NumPy 2.3.5, SciPy 1.17.0, one BLAS thread and the pinned vendor commit. The explicit plugin records and stops any held entry during collection or testing.
