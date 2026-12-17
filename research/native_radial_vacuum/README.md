@@ -31,3 +31,30 @@ The convergence assertions are local regression checks. General vacuum qualifica
 Only the manufactured inputs above are in scope. The native geometry helper still evaluates and validates its original geometry and lapse rows before supplying the radius and connection terms. It can refuse other data even on a row superseded in the experiment. No off-constraint wall claim is made. The candidate explicitly selects scalar W1 for lapse and trace derivatives even when a copy compares equal to a tensor. This can change the last two L2 rows relative to the earlier wall experiment, including roundoff on constant inputs. The original native and adapter rows remain independent baselines.
 
 For the first two cells, centre_decimal lifts each rounded input exactly and recomputes the discrete scalar with 80 decimal digits. It reports signed angular, radial and connection pieces, binary64 minus reference differences for each piece, and the difference of the assembled scalar. The high-precision calculation uses the equivalent unfactored angular identity after differentiating S. Its connection calculation recomputes the metric connection while retaining the same supplied Lambda. This comparison isolates arithmetic on the given inputs. It cannot bound prior input rounding or continuum truncation.
+
+## P4 spatial harness
+
+Run the retained-increment readout for the closed R13 manufactured vacuum slice.
+
+```sh
+python -B -m research.native_radial_vacuum.p4_spatial --cells 1080 --shear positive --radial-derivative uniform > p4-spatial.json
+```
+
+Choose 216, 648 or 1080 cells and either shear sign. Specify `baseline` for the
+original A′ stencil or `uniform` for the R23 stencil in the centred rate rows.
+Both options use the same retained state, one initial discrete connection and
+two frozen constraint readers. The outer two rate rows use the original wall
+closure in both options. Wall momentum observations and the independent wall
+slope still read through the neighbouring centred rows.
+
+The receipt contains the signed base readings, retained inputs and their
+digest, assembled rates, signed constraint directions from both real probes
+and the complex probe, plus the wall slope. All cell arrays run centre first.
+The digest binds the little-endian float64 input matrix in field-major,
+wall-first evaluation order. A successfully written receipt uses exit code
+zero. Read `retained_total_status` for the observed total-ceiling PASS or HOLD.
+Invalid inputs and nonfinite readouts raise an error and emit no receipt.
+The ideal spatial, input and execution allocations require the separate
+interval references. The receipt leaves qualification unscored and scientific
+admission false. The entry point samples analytic data, takes zero physical
+steps and has no access to installed fixtures.
