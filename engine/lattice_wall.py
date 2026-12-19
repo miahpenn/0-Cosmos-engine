@@ -532,3 +532,36 @@ def conformal_wall_initial_data(grid, geometry, scalars, include_radiation=True)
     g.K[:] = -math.sqrt(K2)
     matter = initialize_from_archive(grid, g, include_radiation=include_radiation)
     return g, matter, math.sqrt(K2) / 3.0
+
+
+def scalar_wall_exchange(stage, proper_displacement, *, enabled=False):
+    """Default-off posting of the reflecting scalar field's wall traction, once, as a field/wall pair.
+
+    ``stage`` is an ``engine.sd_p4_field_source.FieldStage`` receipt. The posted force is the exact
+    endpoint variation of the legacy field action (K + U + G1 + G2, two-hop width held at the declared
+    uniform fine h), per proper wall length: F = -(dH/dy_W) / L(W). ``wall_face_fluxes`` above posts
+    fluid wall pressure only; this is the scalar counterpart, and it touches no fluid or packet path.
+
+    The receipt is built on the W1-face clock with N(W) = 1 enforced, so a posting per coordinate time
+    is already per wall proper time; it is not divided by N(W) again. The W1-face traction is returned
+    as a separate readback and is never posted. The moving-width endpoint is not used.
+    Returns (field_work, wall_work, readback) with field_work = -F * dl and wall_work = +F * dl.
+    """
+    if enabled is not True:
+        raise ValueError("explicit scalar wall-traction opt-in required")
+    if not np.isfinite(proper_displacement):
+        raise ValueError("finite proper wall displacement required")
+    legs = np.asarray(stage.endpoint_legacy_legs, dtype=float)
+    if legs.shape != (4,) or not np.all(np.isfinite(legs)):
+        raise ValueError("receipt must carry the four itemized legacy endpoint legs")
+    force = float(stage.exact_discrete_traction_on_wall)
+    work = force * float(proper_displacement)
+    readback = dict(
+        dH_dy_legs=dict(K=float(legs[0]), U=float(legs[1]), G1=float(legs[2]), G2=float(legs[3])),
+        posted_force=force,
+        w1_face_traction=float(stage.wall_traction_on_wall),
+        moving_width_force=float(stage.moving_width_traction_on_wall),
+        clock=stage.clock,
+        posted_once=True,
+    )
+    return -work, work, readback
