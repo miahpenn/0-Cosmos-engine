@@ -33,15 +33,15 @@ def test_refusals_and_unchanged_owner_path():
     g.beta[0]=1e-6
     with t.assertRaises(ValueError):observe(clock,g,enabled=True,**z)
 
-def test_flat_vacuum_keeps_unmodified_native_outer_veto():
+def test_flat_vacuum_native_outer_geometry_agrees_with_independent_reader():
     grid,g,z=fixture()
     a=observe(grid,g,enabled=True,**z)
     assert a.producer.current_mode=="mirror" and a.producer.clock=="i-w1-face"
     assert np.max(abs(a.independent["H"]))<1e-11
     assert np.max(abs(a.native["H"][:-2]))<1e-11
-    # The current native W1 odd areal-radius closure is NOT qualified:
-    # preserve the known last-two-row residual, do not mask it.
-    assert np.max(abs(a.native["H"][-2:]))>1.
+    np.testing.assert_allclose(a.native["H"][-2:], a.independent["H"][-2:],
+                               rtol=0, atol=1e-11)
+    assert np.max(abs(a.native["H"][-2:]))<1e-11
     for u in (a.native,a.independent):
         assert np.max(abs(u["M"]))<1e-11
     assert max(abs(a.Hdot_native))<1e-11 and max(abs(a.Hdot_independent))<1e-11
@@ -49,6 +49,22 @@ def test_flat_vacuum_keeps_unmodified_native_outer_veto():
     assert not a.independent_action_M_scored and not a.physical_wall_owner_measured
     assert not a.signed_GJ_scored and not a.evolution and not a.qualified
     assert a.status.startswith("HOLD_")
+
+def test_flat_vacuum_legacy_zero_wall_radius_control():
+    grid,g,_=fixture()
+    radius=grid.centers*np.sqrt(g.b)/g.X
+    # Deliberately impose the former generic odd-field outer closure.
+    # Evaluate the flat-slice scalar curvature from its radius jets.
+    u=np.r_[radius[-4:],grid._wall_ghosts(radius,2,wall_value=0.)]
+    h=grid.dr
+    dR=(u[:-4]-8*u[1:-3]+8*u[3:-1]-u[4:])/(12*h)
+    ddR=(-u[:-4]+16*u[1:-3]-30*u[2:-2]+16*u[3:-1]-u[4:])/(12*h*h)
+    R=radius[-2:]
+    legacy=2*(1-dR*dR)/R**2-4*ddR/R
+    np.testing.assert_allclose(legacy,(-6.277850138573948,48.44012601509594),
+                               rtol=0,atol=2e-13)
+    assert np.max(abs(legacy))>1.
+
 
 def test_bond_flag_reaches_rhs_and_constraint_not_wall_or_density():
     grid,g,z=fixture(activity=True)

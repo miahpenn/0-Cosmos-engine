@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from .audit import manufacture, native
-from .connection import wall_vacuum_rates
+from .connection import _lambda_l2, wall_vacuum_rates
 
 
 @pytest.mark.parametrize("case", ["flat", "shear", "tensor"])
@@ -14,8 +14,18 @@ def test_wall_source(case):
         q.Aa[:] = grid.centers**2 * 1e-6
     before = q.copy()
     rates = wall_vacuum_rates(grid, q, origin=origin)
-    old = native.native_lambda_l2_rhs(grid, q) + native.native_lambda_l3_rhs(grid, q)
-    np.testing.assert_array_equal(old[:-2], rates["Lambda"][:-2])
+    l3 = native.native_lambda_l3_rhs(grid, q)
+    actual = native.native_lambda_l2_rhs(grid, q) + l3
+    np.testing.assert_array_equal(actual[:-2], rates["Lambda"][:-2])
+    np.testing.assert_allclose(actual[-2:], rates["Lambda"][-2:], rtol=0, atol=2e-16)
+
+    # Freeze the former outer extension as a test-only negative control.
+    # R is centre-odd, but incorrectly forcing it to zero at the wall
+    # used to contaminate the radial derivative sent to the momentum term.
+    radius = grid.centers * np.sqrt(q.b) / q.X
+    u = np.r_[radius[-4:], grid._wall_ghosts(radius, 2, wall_value=0.)]
+    dR_legacy = (u[:-4] - 8*u[1:-3] + 8*u[3:-1] - u[4:]) / (12*grid.dr)
+    legacy = _lambda_l2(grid, q, dR_legacy) + l3
     for key in rates:
         np.testing.assert_array_equal(getattr(before, key), getattr(q, key))
     if case == "flat":
@@ -23,10 +33,10 @@ def test_wall_source(case):
     elif case == "shear":
         # R=r/X with constant X. The two dAa terms cancel exactly in
         # real arithmetic and 3 Aa R'/R cancels the algebraic term.
-        assert abs(old[-1]) > 1e-3
+        assert abs(legacy[-1]) > 1e-3
         assert max(abs(rates["Lambda"])) < 1e-16
     else:
-        assert abs(old[-1] - rates["Lambda"][-1]) > 1e-3
+        assert abs(legacy[-1] - rates["Lambda"][-1]) > 1e-3
 
 
 def test_scalar_roles():
