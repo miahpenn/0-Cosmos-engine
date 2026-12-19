@@ -170,6 +170,47 @@ def _real_tangent(value, shape):
     return a
 
 
+def _w1_sectional_intrinsic_ricci(grid, a, b, X, lambda_metric):
+    """W1 physical-jet sectional Ricci, excluding the existing F8 outer rows."""
+    from dataclasses import replace
+
+    from ..lattice_wall import W1_FACE_CLOCK, is_lattice_wall
+
+    if not is_lattice_wall(grid) or grid.clock != W1_FACE_CLOCK:
+        return None
+    scalar_grid = replace(grid, tensor_fields=None)
+    r = grid.centers
+    A = a / X**2
+    S = np.sqrt(b) / X
+
+    def log_jet(y):
+        z = y - y[0]
+        first = scalar_grid.cell_derivative_fourth(z, parity=1) / y
+        second = scalar_grid.cell_second_derivative_fourth(z, parity=1) / y
+        return first, second - first**2
+
+    U, Up = log_jet(A)
+    B, Bp = log_jet(S)
+    _, xp = log_jet(X)
+    J = (a - b) / b
+    Jp = (1.0 + J) * (U - 2.0*B)
+    vp = scalar_grid.cell_derivative_fourth(lambda_metric, parity=-1)
+    ap = scalar_grid.cell_derivative_fourth(a - 1.0, parity=1)
+    common = -0.5*Up + xp + ap*lambda_metric - 2.0*Jp/r + 2.0*J/r**2
+    scalar = (common - 2.0*Bp + 2.0*J/r**2 - 6.0*B**2 - 12.0*B/r
+              + 2.0*U/r + 2.0*U*B) / A + X**2*vp
+    # The angular sectional curvature uses only first metric derivatives.
+    angular = J/r**2 - 2.0*B/r - B**2
+    radial = 0.5*scalar - angular/A
+    # A nested radius-two derivative first reaches a ghost at n-4.
+    # Direct factored warped curvature on n-4,n-3 keeps that join local.
+    ring = slice(-4, -2)
+    proper = Bp + B**2 + 2.0*B/r - 0.5*U*(1.0/r+B)
+    scalar[ring] = ((2.0*angular - 4.0*proper)/A)[ring]
+    radial[ring] = (-2.0*proper/A)[ring]
+    return scalar[:-2], radial[:-2]
+
+
 def native_bssn_geometry_terms(grid, state) -> dict[str, np.ndarray]:
     """Return native physical/BSSN Ricci and lapse-Hessian witnesses.
 
@@ -224,8 +265,12 @@ def native_bssn_geometry_terms(grid, state) -> dict[str, np.ndarray]:
     delta_Rr = X**2 * (
         d_deltaLambda + 0.5 * (d_a / a) * deltaLambda
     )
-    Rr_r = Rr_metric + delta_Rr
     R_scalar_metric = Rr_metric + 2.0 * Rtheta_metric
+    sectional = _w1_sectional_intrinsic_ricci(grid, a, b, X, Lambda_metric)
+    if sectional is not None:
+        R_scalar_metric[:-2], Rr_metric[:-2] = sectional
+        Rtheta_metric[:-2] = 0.5 * (R_scalar_metric[:-2] - Rr_metric[:-2])
+    Rr_r = Rr_metric + delta_Rr
     R_scalar = R_scalar_metric + delta_R_scalar
 
     # Covariant lapse Hessian from the warped-product metric, rather than a
