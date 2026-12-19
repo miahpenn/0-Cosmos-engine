@@ -139,3 +139,20 @@ def test_seam_guard_refuses_forged_receipts_and_keeps_force_visible():
         post(s, 1e-3, None)                                                     # wrong L(W) for this stage
     with pytest.raises(ValueError):
         post(replace(s, endpoint_legacy_legs=np.array([np.nan, 0, 0, 0])), 1e-3, a)
+
+
+def test_reject_overflow_and_sum_preserving_leg_substitution():
+    s, *_ = stage()
+    assert abs(s.exact_discrete_traction_on_wall) > 1.
+    with pytest.raises(ArithmeticError, match="nonfinite scalar wall work"):
+        scalar_wall_exchange(s, np.finfo(float).max, wall_radial_scale=1., enabled=True)
+    legacy = s.endpoint_legacy_legs
+    wrong = legacy.copy()
+    wrong[2] = 2 * wrong[3]
+    wrong[3] = -wrong[3]
+    # The total and stored force can agree even with a false G1/G2 report.
+    wrong[0] += float(np.sum(legacy)) - float(np.sum(wrong))
+    assert np.sum(legacy) == np.sum(wrong)
+    forged = replace(s, endpoint_legacy_legs=wrong)
+    with pytest.raises(ArithmeticError, match="G1/G2"):
+        scalar_wall_exchange(forged, .25, wall_radial_scale=1., enabled=True)

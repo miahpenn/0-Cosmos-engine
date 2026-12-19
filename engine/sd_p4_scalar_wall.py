@@ -15,7 +15,7 @@ def scalar_wall_exchange(stage, proper_displacement, *, wall_radial_scale, enabl
     exact endpoint variation of the legacy field action (K + U + G1 + G2, two-hop width held at the
     declared uniform fine h), per proper wall length: F = -(dH/dy_W) / L(W). It is recomputed here from
     the itemized legs and L(W), and the receipt's own force and endpoint fields must agree with it
-    exactly; a substituted force (the W1 readback, say) is refused. ``wall_face_fluxes`` above posts
+    exactly; a substituted force (the W1 readback, say) is refused. ``lattice_wall.wall_face_fluxes`` posts
     fluid wall pressure only; this is the scalar counterpart, and it touches no fluid or packet path.
 
     The receipt is built on the W1-face clock with N(W) = 1 enforced, so a posting per coordinate time
@@ -35,12 +35,18 @@ def scalar_wall_exchange(stage, proper_displacement, *, wall_radial_scale, enabl
     legs = np.asarray(stage.endpoint_legacy_legs, dtype=float)
     if legs.shape != (4,) or not np.all(np.isfinite(legs)):
         raise ValueError("receipt must carry the four finite itemized legacy endpoint legs")
+    # No nearest link touches the wall. The fixed-h two-link mass term
+    # makes a nonpositive contribution to the coordinate endpoint gradient.
+    if legs[2] != 0.0 or legs[3] > 0.0:
+        raise ArithmeticError("invalid signed fixed-h G1/G2 endpoint legs")
     endpoint = float(np.sum(legs))
     force = -endpoint / L_W
     if (stage.boundary_field_dH_dcoordinate_wall != endpoint
             or stage.exact_discrete_traction_on_wall != force or not np.isfinite(force)):
         raise ArithmeticError("receipt force does not match its legacy endpoint legs and L(W)")
     work = force * dl
+    if not np.isfinite(work):
+        raise ArithmeticError("nonfinite scalar wall work")
     readback = dict(
         dH_dy_legs=dict(K=float(legs[0]), U=float(legs[1]), G1=float(legs[2]), G2=float(legs[3])),
         posted_force=force,
