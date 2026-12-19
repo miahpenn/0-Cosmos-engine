@@ -963,7 +963,7 @@ def test_quartic_wall_off_audit_authorization_is_exact():
     )
 
     path = "engine/lattice_wall.py"
-    blob = "b4c3c08a9891a5329c2e40899e2851aa1069389a"
+    blob = "35a4091fbf3a4dbed9a62b7ff88fa435b06c9e26"
     assert AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS == {path: blob}
     drop = _drop_authorized_off_audit_paths
     assert drop([path], lambda _: blob) == []

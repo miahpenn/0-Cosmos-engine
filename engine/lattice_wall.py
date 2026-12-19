@@ -87,7 +87,8 @@ WALL_LABEL = "identical neighbours, in step: one-stone simplification"
 OPEN_EDGE = "open_edge"
 LATTICE_WALL = "lattice_wall"
 OUTER_EDGES = (OPEN_EDGE, LATTICE_WALL)
-WALL_CLOCKS = ("i", "ii")
+W1_FACE_CLOCK = "i-w1-face"
+WALL_CLOCKS = ("i", "ii", W1_FACE_CLOCK)
 DEFAULT_WALL_CLOCK = "i"
 
 
@@ -422,17 +423,36 @@ def wall_lapse_shape(grid, geometry, scalars, matter):
     return u, Q, weights, total_weight
 
 
+def w1_face_lapse(values):
+    """Evaluate the zero-wall-slope quartic on the last four cell centres at R."""
+    u = np.asarray(values, dtype=float)
+    if u.ndim != 1 or u.size < 4 or not np.all(np.isfinite(u[-4:])):
+        raise ValueError("W1 face lapse needs four finite cell-centred values")
+    face = float(np.dot((3675, -1225, 441, -75), u[-1:-5:-1]) / 2816.0)
+    if not math.isfinite(face) or face <= 0.0:
+        raise ValueError("W1 face lapse must be finite and positive")
+    return face
+
+
+def w1_face_proper_time_rate(coordinate_rate, stage_lapse):
+    """Convert a coordinate-time rate once using the same W1 face readout."""
+    return np.asarray(coordinate_rate) / w1_face_lapse(stage_lapse)
+
+
 def solve_wall_lapse(grid, geometry, scalars, matter):
     """CMC lapse with zero gradient at the centre and at the wall (W4). Returns (alpha, Kdot); Kdot from the grid's
-    clock ("i": alpha = 1 at the wall; "ii": Kdot = <Q>). The lapse already in ``geometry`` is never read."""
+    clock ("i": legacy last-centre proxy; "i-w1-face": exact W1 face lapse = 1; "ii": Kdot = <Q>).
+    The lapse already in ``geometry`` is never read."""
     if not is_lattice_wall(grid):
         raise TypeError("solve_wall_lapse needs a lattice-wall grid")
     grid = bind(grid, geometry)
     u, Q, weights, total_weight = wall_lapse_shape(grid, geometry, scalars, matter)
     if grid.clock == "ii":
         kdot = float(np.sum(weights * Q) / total_weight)
+    elif grid.clock == W1_FACE_CLOCK:
+        kdot = 1.0 / w1_face_lapse(u)
     else:
-        kdot = 1.0 / (0.5 * (u[-1] + u[-1]))           # even ghost: the wall-face value is the last cell's
+        kdot = 1.0 / (0.5 * (u[-1] + u[-1]))           # legacy last-centre proxy
     return kdot * u, kdot
 
 
