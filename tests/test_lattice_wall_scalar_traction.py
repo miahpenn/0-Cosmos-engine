@@ -1,4 +1,6 @@
 """Term-by-term checks of the default-off scalar wall exchange (zero time, no step, no packet path)."""
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -29,6 +31,11 @@ def stage(**kw):
     return prepare_field_stage(**a, enabled=True), a, f, r
 
 
+def post(s, dl, a=None, **kw):
+    L_W = 1.0 if a is None else a['face_radial_scale'][-1]       # default fixture has L(W) = 1 exactly
+    return scalar_wall_exchange(s, dl, **{'wall_radial_scale': L_W, 'enabled': True, **kw})
+
+
 def H(a, f, r, width):
     E = _action_terms(f, r, a['q'], a['p'], a['lapse'], a['radial_scale'], a['angular_scale'], a['medium'],
                       fixed_kdk_width=width)
@@ -38,21 +45,21 @@ def H(a, f, r, width):
 def test_default_off():
     s, *_ = stage()
     with pytest.raises(ValueError):
-        scalar_wall_exchange(s, 1e-3)
+        scalar_wall_exchange(s, 1e-3, wall_radial_scale=1.0)
     with pytest.raises(ValueError):
-        scalar_wall_exchange(s, 1e-3, enabled=1)
+        post(s, 1e-3, enabled=1)
     with pytest.raises(ValueError):
-        scalar_wall_exchange(s, np.nan, enabled=True)
+        post(s, np.nan)
 
 
 def test_posts_once_equal_and_opposite_and_reverses():
     s, *_ = stage()
-    fw, ww, rb = scalar_wall_exchange(s, 1e-3, enabled=True)
+    fw, ww, rb = post(s, 1e-3)
     assert fw == -ww and rb['posted_once']
     assert ww == pytest.approx(rb['posted_force'] * 1e-3, rel=0, abs=0)
-    fr, wr, _ = scalar_wall_exchange(s, -1e-3, enabled=True)
+    fr, wr, _ = post(s, -1e-3)
     assert (fr, wr) == (-fw, -ww)
-    assert scalar_wall_exchange(s, 0.0, enabled=True)[:2] == (-0.0, 0.0)
+    assert post(s, 0.0)[:2] == (-0.0, 0.0)
 
 
 def test_itemized_legs_against_analytic_endpoint():
@@ -83,7 +90,7 @@ def test_wrong_g2_sign_and_moving_width_not_posted():
     s, a, f, r = stage()
     legacy = np.asarray(s.endpoint_legacy_legs); moving = np.asarray(s.endpoint_moving_width_legs)
     assert np.sign(legacy[3]) == -np.sign(moving[3]) != 0
-    rb = scalar_wall_exchange(s, 1e-3, enabled=True)[2]
+    rb = post(s, 1e-3)[2]
     assert rb['posted_force'] == s.exact_discrete_traction_on_wall != rb['moving_width_force']
     assert rb['posted_force'] != rb['w1_face_traction']                      # W1 is a readback only
 
@@ -96,19 +103,39 @@ def test_field_leg_matches_action_change_missing_and_double_fail():
         f1 = f.copy(); f1[-1] += dy
         H1, _ = H(a, f1, r, width)
         dl = a['face_radial_scale'][-1] * dy
-        fw, ww, _ = scalar_wall_exchange(s, dl, enabled=True)
+        fw, ww, _ = post(s, dl, a)
         closed = (H1 - H0) - fw                     # field energy change is the posted field work
         assert abs(closed) < 1e-3 * abs(fw)
         assert abs((H1 - H0) - 0.0) > 0.5 * abs(fw)          # missing post fails
         assert abs((H1 - H0) - 2 * fw) > 0.5 * abs(fw)       # double post fails
     # the residual is second order in the displacement
     r1 = H(a, (lambda g: (g.__setitem__(-1, g[-1] + 1e-4), g)[1])(f.copy()), r, width)[0] - H0 \
-        - scalar_wall_exchange(s, a['face_radial_scale'][-1] * 1e-4, enabled=True)[0]
+        - post(s, a['face_radial_scale'][-1] * 1e-4, a)[0]
     r2 = H(a, (lambda g: (g.__setitem__(-1, g[-1] + 5e-5), g)[1])(f.copy()), r, width)[0] - H0 \
-        - scalar_wall_exchange(s, a['face_radial_scale'][-1] * 5e-5, enabled=True)[0]
+        - post(s, a['face_radial_scale'][-1] * 5e-5, a)[0]
     assert 3.5 < r1 / r2 < 4.5
 
 
 def test_wall_fixed_displacement_posts_nothing():
     s, *_ = stage()
-    assert scalar_wall_exchange(s, 0.0, enabled=True)[1] == 0.0
+    assert post(s, 0.0)[1] == 0.0
+
+
+def test_seam_guard_refuses_forged_receipts_and_keeps_force_visible():
+    s, a, f, r = stage(wall_L=1.9)
+    fw, ww, rb = post(s, 1e-3, a)
+    assert rb['posted_force'] == s.exact_discrete_traction_on_wall == -np.sum(s.endpoint_legacy_legs) / 1.9
+    assert post(s, 0.0, a)[2]['posted_force'] == rb['posted_force'] != 0.0      # visible at zero displacement
+    with pytest.raises(ValueError):
+        post(replace(s, clock='i'), 1e-3, a)                                    # wrong clock
+    with pytest.raises(ValueError):
+        post(s, 1e-3, a, wall_radial_scale=0.0)
+    for forged in (dict(exact_discrete_traction_on_wall=s.wall_traction_on_wall),  # W1 readback swapped in
+                   dict(exact_discrete_traction_on_wall=np.nan),
+                   dict(boundary_field_dH_dcoordinate_wall=0.0)):
+        with pytest.raises(ArithmeticError):
+            post(replace(s, **forged), 1e-3, a)
+    with pytest.raises(ArithmeticError):
+        post(s, 1e-3, None)                                                     # wrong L(W) for this stage
+    with pytest.raises(ValueError):
+        post(replace(s, endpoint_legacy_legs=np.array([np.nan, 0, 0, 0])), 1e-3, a)
