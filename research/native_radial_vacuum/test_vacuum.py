@@ -23,8 +23,26 @@ def test_footprint(bounded, case):
 def test_wall_and_negative_control():
     d = read(192, True, "flat")
     ref = d["adapter"]["Aa_L2"][-2:]
-    assert max(abs(d["original"]["Aa_L2"][-2:] - ref)) > 600
-    assert max(abs(d["r4"]["Aa_L2"][-2:] - ref)) < 1e-13
+    regular = d["r4"]["Aa_L2"][-2:]
+    np.testing.assert_allclose(d["original"]["Aa_L2"][-2:], regular, rtol=0, atol=1e-13)
+    np.testing.assert_allclose(regular, ref, rtol=0, atol=1e-13)
+
+    # Rebuild the historical zero-wall R ghosts without asking the live
+    # engine for its (now repaired) curvature. For this flat, constant-
+    # lapse slice the Hessian and connection terms vanish and A is constant.
+    _, flat_grid, flat, _, _ = manufacture(192, True, "flat")
+    radius = flat_grid.centers * np.sqrt(flat.b) / flat.X
+    A = flat.a[-2:] / flat.X[-2:]**2
+    h = flat_grid.dr
+    u = np.r_[radius[-4:], flat_grid._wall_ghosts(radius, 2, wall_value=0.)]
+    dR = (u[:-4] - 8*u[1:-3] + 8*u[3:-1] - u[4:]) / (12*h)
+    ddR = (-u[:-4] + 16*u[1:-3] - 30*u[2:-2] + 16*u[3:-1] - u[4:]) / (12*h*h)
+    R = radius[-2:]
+    radial = ddR / A
+    rr = -2 * radial / R
+    theta = (1 - (dR / np.sqrt(A))**2 - R * radial) / R**2
+    legacy = flat.alpha[-2:] * (rr - (rr + 2*theta)/3)
+    assert max(abs(legacy - ref)) > 600
     _, grid, state, origin, _ = manufacture(48, True, "tensor")
     with pytest.raises(ValueError, match="binding"):
         vacuum_rows(grid, state.copy(), origin=origin, regular=True)

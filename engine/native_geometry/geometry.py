@@ -100,6 +100,76 @@ def metric_connection_lambda(grid, state) -> np.ndarray:
     return result
 
 
+def _wall_radial_metric_outer_jets(grid, a, b, X, *, tangent=None):
+    """Last two (A', R', R'') rows, optionally with their directional jets.
+
+    Compose physical metric fields from primary W1/W1b ghosts. R is
+    odd at the origin, but it is positive at the reflecting outer
+    wall; the generic odd wall-zero extension is not appropriate.
+    """
+    # Keep import local: lattice_wall imports the native grid API.
+    from ..lattice_wall import is_lattice_wall
+
+    if not is_lattice_wall(grid):
+        return None
+    r = np.asarray(grid.centers, dtype=float)
+    h = grid.dr
+    rg = grid.r_max + h * np.array([0.5, 1.5])
+    if tangent is None:
+        ad = bd = Xd = None
+    else:
+        ad, bd, Xd = (_real_tangent(v, r.shape) for v in tangent)
+
+    def tensor(u, ud, exponent):
+        shell = r**3 * (1.0 - u**exponent)
+        ext = 1.0 - grid._wall_ghosts(shell, 2) / rg**3
+        if not np.all(np.isfinite(ext)) or np.any(ext <= 0.0):
+            raise ValueError("invalid W1b primary wall ghost")
+        value = np.r_[u[-4:], ext**(1.0 / exponent)]
+        if ud is None:
+            return value, None
+        shell_dot = -r**3 * exponent * u**(exponent - 1.) * ud
+        ext_dot = -grid._wall_ghosts(shell_dot, 2) / rg**3
+        slope = np.r_[ud[-4:], ext**(1.0/exponent-1.) * ext_dot/exponent]
+        return value, slope
+
+    aa, aad = tensor(a, ad, -0.75)
+    bb, bbd = tensor(b, bd, 1.5)
+    xx = np.r_[X[-4:], grid._wall_ghosts(X, 2)]
+    if not np.all(np.isfinite(xx)) or np.any(xx <= 0.0):
+        raise ValueError("invalid W1 conformal-factor wall ghost")
+    A = aa / xx**2
+    R = np.r_[r[-4:], rg] * np.sqrt(bb) / xx
+
+    def first(u):
+        return (u[:-4] - 8.0*u[1:-3] + 8.0*u[3:-1] - u[4:])/(12.0*h)
+
+    def jets(w, y):
+        # Difference form suppresses cancellation of constant offsets.
+        z = y[2:-2]
+        second = (16.0*((y[1:-3]-z)+(y[3:-1]-z))
+                  - (y[:-4]-z) - (y[4:]-z))/(12.0*h*h)
+        return first(w), first(y), second
+
+    value_jets = jets(A, R)
+    if tangent is None:
+        return value_jets
+    xxd = np.r_[Xd[-4:], grid._wall_ghosts(Xd, 2)]
+    Ad = A*(aad/aa - 2.0*xxd/xx)
+    Rd = R*(0.5*bbd/bb - xxd/xx)
+    tangent_jets = jets(Ad, Rd)
+    if not all(np.isfinite(y).all() for y in tangent_jets):
+        raise ValueError("nonfinite derived wall tangent")
+    return value_jets, tangent_jets
+
+
+def _real_tangent(value, shape):
+    a = np.asarray(value)
+    if a.shape != shape or a.dtype.kind not in "iuf" or not np.all(np.isfinite(a)):
+        raise ValueError("expected a finite real primary tangent on the wall grid")
+    return a
+
+
 def native_bssn_geometry_terms(grid, state) -> dict[str, np.ndarray]:
     """Return native physical/BSSN Ricci and lapse-Hessian witnesses.
 
@@ -130,6 +200,9 @@ def native_bssn_geometry_terms(grid, state) -> dict[str, np.ndarray]:
     dA = _d1(grid, A, 1)
     dR = _d1(grid, areal_radius, -1)
     d2R = _d2(grid, areal_radius, -1)
+    outer = _wall_radial_metric_outer_jets(grid, a, b, X)
+    if outer is not None:
+        dA[-2:], dR[-2:], d2R[-2:] = outer
     d_a = _d1(grid, a, 1)
 
     # Radial proper derivatives: d/dl = A^(-1/2) d/dr.
