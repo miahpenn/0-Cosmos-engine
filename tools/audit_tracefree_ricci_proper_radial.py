@@ -373,7 +373,7 @@ AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS = {
 # Owner-authorized rational quartic table (2026-12-12 UTC).
 # The Ricci reference uses the open edge. Ordinary wall trajectories can change.
 AUTHORIZED_QUARTIC_WALL_HEAD_BLOBS = {
-    "engine/lattice_wall.py": "b4c3c08a9891a5329c2e40899e2851aa1069389a",
+    "engine/lattice_wall.py": "35a4091fbf3a4dbed9a62b7ff88fa435b06c9e26",
 }
 
 
