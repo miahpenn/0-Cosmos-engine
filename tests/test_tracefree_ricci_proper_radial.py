@@ -1243,6 +1243,24 @@ def test_p4_wall_install_authorizes_only_the_reviewed_blob(tmp_path):
     _check_p4_exact_permits(tmp_path, expected, "authorized_p4_wall_install_heads")
 
 
+def test_p4_reflecting_field_authorizes_only_the_reviewed_blobs(tmp_path):
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS,
+        AUTHORIZED_RUNTIME_PATHS,
+        SOURCE_BLOBS,
+    )
+
+    expected = {
+        "engine/sd_p4_field_source.py": "03ed1a5aa7759b6decee32773cd56c084949db4d",
+        "engine/sd_p4_field_observer.py": "fae974c3a0daf11be7a612cb1475729a98f705f8",
+        "engine/sd_p4_scalar_wall.py": "bcb01991846a64ebbf058916c3011fa57f034996",
+    }
+    assert AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS == expected
+    for path in expected:
+        assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
+    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_reflecting_field_heads")
+
+
 @pytest.mark.parametrize(("stem", "pinned"), [
     ("sd_p4_step", "f567dc715a96ad6e9a5046150f7a3956df36857a"),
     ("sd_p4_force_step", "91fd79b31f2e795d24c415e70077a52607a5e30c"),

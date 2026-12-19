@@ -402,6 +402,14 @@ AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS = {
 }
 
 
+# F6 reflecting scalar field producer, observer and wall posting: default-off, exact blobs only.
+AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS = {
+    "engine/sd_p4_field_source.py": "03ed1a5aa7759b6decee32773cd56c084949db4d",
+    "engine/sd_p4_field_observer.py": "fae974c3a0daf11be7a612cb1475729a98f705f8",
+    "engine/sd_p4_scalar_wall.py": "bcb01991846a64ebbf058916c3011fa57f034996",
+}
+
+
 # Bound wall source: narrow permit for the reviewed opt-in guard.
 AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS = {
     "engine/sd_p4_zero_step.py": "d935f605b07b017f67c6ccb4b29010ccfb5b128a",
@@ -417,6 +425,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
             AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),

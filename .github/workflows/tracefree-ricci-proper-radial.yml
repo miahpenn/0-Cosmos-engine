@@ -355,6 +355,17 @@ jobs:
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
+          # F6 reflecting scalar field producer, observer and wall posting, exact blobs only.
+          declare -A authorized_p4_reflecting_field_heads=(
+            ["engine/sd_p4_field_source.py"]="03ed1a5aa7759b6decee32773cd56c084949db4d"
+            ["engine/sd_p4_field_observer.py"]="fae974c3a0daf11be7a612cb1475729a98f705f8"
+            ["engine/sd_p4_scalar_wall.py"]="bcb01991846a64ebbf058916c3011fa57f034996"
+          )
+          for path in "${!authorized_p4_reflecting_field_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_reflecting_field_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
           if [ -n "$unexpected" ]; then
             printf 'Unexpected production/vendor/dependency changes:\n%s\n' "$unexpected"
             exit 1
