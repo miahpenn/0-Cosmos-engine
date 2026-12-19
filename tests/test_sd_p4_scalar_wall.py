@@ -4,7 +4,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from engine.lattice_wall import scalar_wall_exchange
+from engine.sd_p4_scalar_wall import scalar_wall_exchange
 from engine.sd_p4_field_source import _action_terms, prepare_field_stage
 
 

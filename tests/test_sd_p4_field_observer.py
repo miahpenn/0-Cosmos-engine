@@ -1,6 +1,7 @@
 from unittest import TestCase
 import numpy as np
 from engine import lattice_wall as wall
+from engine import sd_p4_scalar_wall as scalar_wall
 from engine.v55_pirk_adapter import vendor_modules
 from engine.sd_p4_field_observer import observe
 
@@ -98,7 +99,7 @@ def test_posts_once_with_legacy_endpoint_value_and_refuses_substitutes():
     grid,g,z=fixture(activity=True)
     from unittest import TestCase
     from unittest.mock import patch
-    with patch.object(wall,"scalar_wall_exchange",wraps=wall.scalar_wall_exchange) as run:
+    with patch.object(scalar_wall,"scalar_wall_exchange",wraps=scalar_wall.scalar_wall_exchange) as run:
         base=observe(grid,g,enabled=True,**z)
         assert base.scalar_wall_posting is None and run.call_count==0
         with TestCase().assertRaisesRegex(ValueError,"explicit wall-traction opt-in"):
@@ -119,15 +120,15 @@ def test_posts_once_with_legacy_endpoint_value_and_refuses_substitutes():
         def wrong(stage,dl,**kw):
             x,y,d=wall_impl(stage,dl,**kw)
             return multiplier*x,multiplier*y,d
-        wall_impl=wall.scalar_wall_exchange
-        with patch.object(wall,"scalar_wall_exchange",side_effect=wrong):
+        wall_impl=scalar_wall.scalar_wall_exchange
+        with patch.object(scalar_wall,"scalar_wall_exchange",side_effect=wrong):
             with TestCase().assertRaisesRegex(ArithmeticError,"fixed-h"):
                 observe(grid,g,enabled=True,post_wall_traction=True,wall_proper_displacement=.25,**z)
     def w1_only(stage,dl,**kw):
         _,_,d=wall_impl(stage,dl,**kw)
         y=stage.wall_traction_on_wall*dl
         return -y,y,d
-    with patch.object(wall,"scalar_wall_exchange",side_effect=w1_only):
+    with patch.object(scalar_wall,"scalar_wall_exchange",side_effect=w1_only):
         with TestCase().assertRaisesRegex(ArithmeticError,"fixed-h"):
             observe(grid,g,enabled=True,post_wall_traction=True,wall_proper_displacement=.25,**z)
 

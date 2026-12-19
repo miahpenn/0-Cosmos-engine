@@ -7,6 +7,7 @@ import numpy as np
 from scipy.interpolate import CubicSpline
 
 from . import lattice_wall as wall
+from . import sd_p4_scalar_wall as scalar_wall
 from .native_geometry import (
     native_bssn_constraints, native_cmc_explicit_metric_rhs,
     native_lambda_l2_rhs, native_lambda_l3_rhs, native_primary_l2_rhs,
@@ -201,7 +202,7 @@ def observe(grid, geometry, q, p, *, stage_id, medium, source_scale,
     out=(4.*fine-coarse)/3.
     wall_row=None
     if post_wall_traction:
-        field_work,wall_work,readback=wall.scalar_wall_exchange(stage,dl,wall_radial_scale=float(face_L[-1]),enabled=True)
+        field_work,wall_work,readback=scalar_wall.scalar_wall_exchange(stage,dl,wall_radial_scale=float(face_L[-1]),enabled=True)
         expected=stage.exact_discrete_traction_on_wall*dl
         if (not np.isfinite(expected) or float(wall_work)!=expected or float(field_work)!=-expected
             or readback["posted_force"]!=stage.exact_discrete_traction_on_wall
