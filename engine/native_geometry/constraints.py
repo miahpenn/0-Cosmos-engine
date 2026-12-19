@@ -25,7 +25,7 @@ from __future__ import annotations
 import math
 import numpy as np
 
-from .geometry import native_bssn_geometry_terms
+from .geometry import _wall_radial_metric_outer_jets, native_bssn_geometry_terms
 
 
 def _real_profile(values, n: int, name: str) -> np.ndarray:
@@ -116,6 +116,9 @@ def native_bssn_constraints(
         grid.cell_derivative_fourth(geometry["areal_radius"], parity=-1),
         dtype=float,
     )
+    outer = _wall_radial_metric_outer_jets(grid, a, b, np.asarray(state.X, dtype=float))
+    if outer is not None:
+        dR_areal[-2:] = outer[1]
     M_geometry = (
         dAa
         - (2.0 / 3.0) * dK
