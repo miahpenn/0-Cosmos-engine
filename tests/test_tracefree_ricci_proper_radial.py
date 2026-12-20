@@ -1255,6 +1255,7 @@ def test_p4_reflecting_field_authorizes_only_the_reviewed_blobs(tmp_path):
         "engine/sd_p4_field_observer.py": "fae974c3a0daf11be7a612cb1475729a98f705f8",
         "engine/sd_p4_scalar_wall.py": "bcb01991846a64ebbf058916c3011fa57f034996",
         "engine/sd_p4_coupled_step.py": "58600f50471a449e2399aedf78b0dd5835fec429",
+        "engine/sd_p4_coupled_restart.py": "1fdd37e17b044a3d1597e4c0770c21d016d60e2e",
     }
     assert AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS == expected
     for path in expected:
