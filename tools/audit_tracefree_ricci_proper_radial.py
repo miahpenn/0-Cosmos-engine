@@ -419,6 +419,18 @@ AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS = {
 }
 
 
+# F23 constrained step and its CB2 operator: default-off, no caller, exact blobs only.
+AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS = {
+    "engine/sd_p4_constrained_step.py": "3eb43870e9336788b5e9ced18e554e3aa0cac6b0",
+    "engine/sd_p4_weak_shift/__init__.py": "2876ea30b70c0bcc61e5f0af1e4c050f7a1c461a",
+    "engine/sd_p4_weak_shift/action.py": "de1968846e858c2c5a4209d7bdcbe6bdad21a948",
+    "engine/sd_p4_weak_shift/geometry_solver.py": "c4887b779c31063722b243c9c82654dc71e7d04a",
+    "engine/sd_p4_weak_shift/scaling_proposal.py": "969cbfe856119b1cde396dd7e5fb97ed5eb324a1",
+    "engine/sd_p4_weak_shift/shift_proposal.py": "3fddda221817497e1b925366e4e61165875f3718",
+    "engine/sd_p4_weak_shift/wall_ops.py": "3abd71d0ef6d40b29e3bb1a9b6315b0b8f64ab96",
+}
+
+
 # Bound wall source: narrow permit for the reviewed opt-in guard.
 AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS = {
     "engine/sd_p4_zero_step.py": "d935f605b07b017f67c6ccb4b29010ccfb5b128a",
@@ -436,6 +448,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
             AUTHORIZED_DUST_SHELL_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),
