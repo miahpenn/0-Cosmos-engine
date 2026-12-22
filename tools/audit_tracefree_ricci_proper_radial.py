@@ -217,6 +217,12 @@ AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS = {
     "engine/sd_p4_stage_source.py": "62935d0de5ba2ac45bf44b03c13236c98576f8cc",
 }
 
+# F32 opt-in shell measure for dust, off by default (bridge until Native V1). Exact blobs only.
+AUTHORIZED_DUST_SHELL_HEAD_BLOBS = {
+    "engine/production_kernel.py": "a7c4852fb724ce6d7086706d3b377298a074ad30",
+    "engine/dust_shell.py": "504f468b6033b4e4df2ffb3ba68fa35c36aeab91",
+}
+
 
 def _authorized_head_blobs(path: str) -> set[str]:
     return {
@@ -243,6 +249,7 @@ def _authorized_head_blobs(path: str) -> set[str]:
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_NATIVE_CALLER_HEAD_BLOBS.get(path),
+            AUTHORIZED_DUST_SHELL_HEAD_BLOBS.get(path),
         ) if blob is not None
     }
 AUTHORIZED_RUNTIME_PATHS = (
@@ -426,6 +433,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
             AUTHORIZED_OFF_AUDIT_REPAIR_HEAD_BLOBS.get(path),
             AUTHORIZED_P3_NODE_CALLER_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_FROZEN_STEPPER_HEAD_BLOBS.get(path),
+            AUTHORIZED_DUST_SHELL_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS.get(path),
@@ -438,6 +446,12 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
         if not exact or head_blob_of(path) not in exact:
             remaining.append(path)
     return remaining
+
+
+def _dust_shell_pair_complete(head_blob_of) -> bool:
+    """The two F32 blobs are one permit: either both are at HEAD, or neither is."""
+    present = [head_blob_of(path) == blob for path, blob in AUTHORIZED_DUST_SHELL_HEAD_BLOBS.items()]
+    return all(present) or not any(present)
 
 
 def _unexpected_source_pinned_paths(
@@ -725,6 +739,8 @@ def main() -> int:
         }
         if not source_pins[path]["matches"]:
             raise RuntimeError(f"source provenance mismatch for {path}: {source_pins[path]}")
+    if not _dust_shell_pair_complete(lambda path: _git("ls-tree", "HEAD", "--format=%(objectname)", path)):
+        raise RuntimeError("incomplete F32 pair: the kernel and dust_shell blobs are approved together only")
     changed = _git("diff", "--name-only", SOURCE_COMMIT, "HEAD", "--", "engine", "vendor", ".gitmodules", "requirements.txt")
     changed_paths = changed.splitlines() if changed else []
     changed_paths = _drop_authorized_off_audit_paths(
