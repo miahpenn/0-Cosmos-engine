@@ -1226,7 +1226,46 @@ def test_p4_native_caller_authorizes_only_two_exact_paths(tmp_path):
     assert _source_blob_matches(path, historical, historical, expected[path])
     assert _source_blob_matches(path, historical, historical, AUTHORIZED_N8_HEAD_BLOBS[path])
     assert not _source_blob_matches(path, historical, expected[path], expected[path])
-    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_native_caller_heads")
+    # Keep probing this historical permit; the kernel on this head is the F32 blob below.
+    _check_p4_exact_permits(tmp_path, expected, "authorized_p4_native_caller_heads",
+                            current_heads={path: "a7c4852fb724ce6d7086706d3b377298a074ad30"})
+
+
+def test_dust_shell_authorizes_only_two_exact_paths(tmp_path):
+    from tools.audit_tracefree_ricci_proper_radial import (
+        AUTHORIZED_DUST_SHELL_HEAD_BLOBS, SOURCE_BLOBS, _source_blob_matches)
+
+    path = "engine/production_kernel.py"
+    expected = {
+        path: "a7c4852fb724ce6d7086706d3b377298a074ad30",
+        "engine/dust_shell.py": "504f468b6033b4e4df2ffb3ba68fa35c36aeab91",
+    }
+    assert AUTHORIZED_DUST_SHELL_HEAD_BLOBS == expected
+    assert set(expected) & set(SOURCE_BLOBS) == {path}
+    historical = SOURCE_BLOBS[path]
+    assert _source_blob_matches(path, historical, historical, expected[path])
+    assert not _source_blob_matches(path, historical, expected[path], expected[path])
+    _check_p4_exact_permits(tmp_path, expected, "authorized_dust_shell_heads")
+
+
+@pytest.mark.parametrize("present", ((), (0,), (1,), (0, 1)))
+def test_the_two_dust_shell_blobs_are_permitted_only_together(present):
+    import textwrap
+    from tools.audit_tracefree_ricci_proper_radial import AUTHORIZED_DUST_SHELL_HEAD_BLOBS, _dust_shell_pair_complete
+
+    items = list(AUTHORIZED_DUST_SHELL_HEAD_BLOBS.items())
+    heads = {path: blob if i in present else "f" * 40 for i, (path, blob) in enumerate(items)}
+    allowed = len(present) in (0, 2)
+    assert _dust_shell_pair_complete(heads.get) == allowed
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/tracefree-ricci-proper-radial.yml").read_text()
+    permit = "declare -A authorized_dust_shell_heads=(" + workflow.split(
+        "declare -A authorized_dust_shell_heads=(", 1)[1].split("\n          )", 1)[0] + "\n)\n"
+    guard = textwrap.dedent("          # The two F32 blobs" + workflow.split("          # The two F32 blobs", 1)[1].split(
+        "          for path in engine/native_geometry", 1)[0])
+    mock = "git() { case \"$2\" in " + " ".join(f"HEAD:{p}) echo {b} ;;" for p, b in heads.items()) + " esac; }\n"
+    run = subprocess.run(["bash", "-c", permit + mock + guard], text=True, capture_output=True)
+    assert run.stderr == "" and (run.returncode == 0) == allowed
+    assert ("Incomplete F32 pair" in run.stdout) != allowed
 
 
 def test_p4_wall_install_authorizes_only_the_reviewed_blob(tmp_path):

@@ -177,6 +177,11 @@ jobs:
             ["engine/production_kernel.py"]="b6853ab6c0c0b4f9b1e22e6760fd340fa6c5832f"
             ["engine/sd_p4_stage_source.py"]="62935d0de5ba2ac45bf44b03c13236c98576f8cc"
           )
+          # F32 opt-in shell measure for dust, off by default. Exact blobs only.
+          declare -A authorized_dust_shell_heads=(
+            ["engine/production_kernel.py"]="a7c4852fb724ce6d7086706d3b377298a074ad30"
+            ["engine/dust_shell.py"]="504f468b6033b4e4df2ffb3ba68fa35c36aeab91"
+          )
           for path in "${!blobs[@]}"; do
             expected="${blobs[$path]}"
             source_blob="$(git rev-parse "$SOURCE_COMMIT:$path")"
@@ -199,7 +204,7 @@ jobs:
             w1_supplied_slice_authorized="${authorized_w1_supplied_slice_heads[$path]:-}"
             eight_node_areal_authorized="${authorized_eight_node_areal_heads[$path]:-}"
             g1_volume_readout_authorized="${authorized_g1_volume_readout_heads[$path]:-}"
-            if [ "$head_blob" != "${authorized_p4_native_caller_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_stage_consumer_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_zero_step_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_n8_heads[$path]:-}" ] && [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
+            if [ "$head_blob" != "${authorized_dust_shell_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_native_caller_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_stage_consumer_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_p4_zero_step_heads[$path]:-}" ] && [ "$head_blob" != "${authorized_n8_heads[$path]:-}" ] && [ "$head_blob" != "$g1_volume_readout_authorized" ] && [ "$head_blob" != "$eight_node_areal_authorized" ] && [ "$head_blob" != "$w1_supplied_slice_authorized" ] && [ "$head_blob" != "$signed_scalar_momentum_authorized" ] && [ "$head_blob" != "$reconstruction_window_authorized" ] && [ "$head_blob" != "$sd_split_follows_phi_authorized" ] && [ "$head_blob" != "$pocket_fixtures_wall_authorized" ] && [ "$head_blob" != "$lattice_wall_authorized" ] && [ "$head_blob" != "$hand_floor_step2_authorized" ] && [ "$head_blob" != "$shared_constants_authorized" ] && [ "$head_blob" != "$sd_quartic_authorized" ] && [ "$head_blob" != "$expected" ] && [ "$head_blob" != "$authorized" ] && [ "$head_blob" != "$lane_b_authorized" ] && [ "$head_blob" != "$cmc_centre_row_authorized" ] && [ "$head_blob" != "$initializer_origin_authorized" ] && [ "$head_blob" != "$ledger_shift_authorized" ] && [ "$head_blob" != "$worldtube_wall_authorized" ]; then
               printf 'Unapproved head blob for protected runtime path %s: %s\n' "$path" "$head_blob"
               exit 1
             fi
@@ -323,6 +328,11 @@ jobs:
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
+          for path in "${!authorized_dust_shell_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_dust_shell_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
           declare -A authorized_p3_node_caller_heads=(
             ["engine/sd_populations.py"]="6875b6118e6fec5723a7fc83d3ce137eaa55bc04"
             ["engine/sd_held_node.py"]="76b3605b54ad2a3fea5fdac0231f2edcb37fa266"
@@ -370,6 +380,17 @@ jobs:
           done
           if [ -n "$unexpected" ]; then
             printf 'Unexpected production/vendor/dependency changes:\n%s\n' "$unexpected"
+            exit 1
+          fi
+          # The two F32 blobs are one permit: either both are at HEAD, or neither is.
+          dust_shell_present=0
+          for path in "${!authorized_dust_shell_heads[@]}"; do
+            if [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_dust_shell_heads[$path]}" ]; then
+              dust_shell_present=$((dust_shell_present + 1))
+            fi
+          done
+          if [ "$dust_shell_present" -ne 0 ] && [ "$dust_shell_present" -ne "${#authorized_dust_shell_heads[@]}" ]; then
+            printf 'Incomplete F32 pair: engine/production_kernel.py and engine/dust_shell.py are approved together only\n'
             exit 1
           fi
           for path in engine/native_geometry/__init__.py engine/native_geometry/constraints.py engine/native_geometry/geometry.py engine/native_geometry/operators.py engine/native_geometry/evolution.py; do
