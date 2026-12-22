@@ -37,6 +37,7 @@ grid the state carries, threaded explicitly through the operators, the fluid flu
                   projected-K-dot CMC lapse, unchanged (bit-identical to the code before the wall was added). Its K-dot
                   reads the stored lapse, so a lapse error is not damped (results/floor-swap-2026-11-15/KERNEL_DRIFT.md).
 """
+from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
 import math
@@ -60,6 +61,10 @@ from .cosmology_observables import (
 from .atomic_io import atomic_savez_compressed
 from .stress_energy import assemble_total_stress_energy
 from .worldtube import areal_radius_derivative, misner_sharp_shift_flux
+from .dust_shell import (
+    MIDPOINT, SHELL, book_exchange, dust_rhs, require_dust_measure, shell_checkpoint_arrays,
+    step_exchange,
+)
 from .matter_rhs import species_rhs
 from .matter_system import (
     Species,
@@ -146,6 +151,8 @@ class ProductionState:
     # run's arguments. Such a restore must set this field from the original
     # run's record (ledgers.json "volume_reference") or set it to None.
     ln_proper_volume_initial: float | None = None
+    # Measure of the dark-matter and baryon update this state belongs to (engine/dust_shell.py, F32).
+    dust_measure: str = MIDPOINT
 
 
 class V55ProductionKernel:
@@ -289,6 +296,7 @@ class V55ProductionKernel:
             electromagnetic=electromagnetic,
             e_folds=0.0,
             ln_proper_volume_initial=float(np.log(initial_proper_volume)),
+            dust_measure=self.dust_measure,
         )
 
     @staticmethod
@@ -411,7 +419,10 @@ class V55ProductionKernel:
         )
 
     def _rhs(self, state: ProductionState, *, p4_zero_step=None):
+        measure = require_dust_measure(getattr(state, "dust_measure", MIDPOINT), self.dust_measure)
         if p4_zero_step is not None:
+            if measure != MIDPOINT:
+                raise ValueError("P4 diagnostic RHS does not admit the shell dust measure")
             if (_wall.is_lattice_wall(state.grid) or state.electromagnetic is not None
                     or state.matter.charged_dust is not None):
                 raise ValueError("P4 diagnostic RHS does not admit wall, EM or charged dust")
@@ -449,12 +460,15 @@ class V55ProductionKernel:
         dphi_r = self._d1(state.grid, state.scalars.phi, 1)
 
         mrhs = {}
+        exchange = {}
         for name, species in (
             ("dark_matter", Species.DARK_MATTER),
             ("baryons", Species.BARYON),
             ("radiation", Species.RADIATION),
         ):
-            mrhs[name] = species_rhs(
+            shell = self._shell_dust(species)
+            fluid_rhs = dust_rhs if shell else species_rhs
+            mrhs[name] = fluid_rhs(
                 metric,
                 md,
                 getattr(state.matter, name),
@@ -462,7 +476,9 @@ class V55ProductionKernel:
                 dphi_t=dphi_t if species is Species.DARK_MATTER else None,
                 dphi_r=dphi_r if species is Species.DARK_MATTER else None,
                 beta_dm=beta_dm,
+                **({"exchange": exchange} if shell and species is Species.DARK_MATTER else {}),
             )
+        self._book_dust_exchange(state.grid, state, metric, srhs, dphi_r, exchange)
 
         carrier = state.matter.charged_dust
         if carrier is not None:
@@ -485,6 +501,29 @@ class V55ProductionKernel:
             )
         return srhs, mrhs, md
 
+    # F32, explicit opt-in: set kernel.dust_measure = "shell" before initialize() to put dark matter and baryons on the
+    # true shell measure (engine/dust_shell.py). The default is the earlier midpoint measure, unchanged. The choice is
+    # stamped on the state; a kernel refuses a state of the other measure. Radiation and the charged carrier (whose
+    # Gauss shells close on rest * dr) always keep the earlier one.
+    dust_measure = MIDPOINT
+
+    def _shell_dust(self, species) -> bool:
+        return self.dust_measure == SHELL and species is not Species.RADIATION
+
+    _dust_exchange = None
+
+    def _book_dust_exchange(self, grid, state, metric, srhs, dphi_r, exchange):
+        """Shell runs only: book this stage's dark-matter/scalar exchange, or refuse the stage (dust_shell)."""
+        self._dust_exchange = None
+        if self.dust_measure != SHELL:
+            return
+        f = state.scalars
+        pull = srhs.Pi - scalar_rhs_arrays(grid, state.geometry, f).Pi  # the consumed rate less the free field's
+        sqrt_gamma = np.array([m.sqrt_gamma for m in _metric_arrays(metric)])
+        lever = sqrt_gamma * f.Pi, -sqrt_gamma * dphi_r
+        self._dust_exchange = book_exchange(
+            metric.r, exchange["dust"], [x * pull for x in lever], [x * srhs.Pi for x in lever])
+
     def _wall_rhs(self, state: ProductionState):
         """_rhs on a lattice-wall grid: operators bound to the stage's geometry, the wall's face fluxes (W2)."""
         if state.matter.charged_dust is not None or state.electromagnetic is not None:
@@ -502,17 +541,23 @@ class V55ProductionKernel:
         dphi_t = srhs.phi
         dphi_r = self._d1(grid, state.scalars.phi, 1)
         mrhs = {}
+        exchange = {}
         for name, species in (
             ("dark_matter", Species.DARK_MATTER),
             ("baryons", Species.BARYON),
             ("radiation", Species.RADIATION),
         ):
-            mrhs[name] = _wall.wall_species_rhs(
+            shell = self._shell_dust(species)
+            fluid_rhs = dust_rhs if shell else _wall.wall_species_rhs
+            mrhs[name] = fluid_rhs(
                 metric, md, getattr(state.matter, name), species,
                 dphi_t=dphi_t if species is Species.DARK_MATTER else None,
                 dphi_r=dphi_r if species is Species.DARK_MATTER else None,
                 beta_dm=beta_dm,
+                **({"wall_faces": _wall.wall_face_fluxes} if shell else {}),
+                **({"exchange": exchange} if shell and species is Species.DARK_MATTER else {}),
             )
+        self._book_dust_exchange(grid, state, metric, srhs, dphi_r, exchange)
         return srhs, mrhs, md
 
     @staticmethod
@@ -660,9 +705,10 @@ class V55ProductionKernel:
         stage0 = ProductionState(
             grid=grid, geometry=g0, scalars=s0, matter=m0,
             electromagnetic=em0,
-            t=state.t, tau=state.tau, e_folds=state.e_folds,
+            t=state.t, tau=state.tau, e_folds=state.e_folds, dust_measure=state.dust_measure,
         )
         srhs0, mrhs0, _ = self._rhs(stage0)
+        exchange0 = self._dust_exchange
         flux0 = None
         em1 = em0
         if em0 is not None:
@@ -759,9 +805,10 @@ class V55ProductionKernel:
         stage1 = ProductionState(
             grid=grid, geometry=g1, scalars=s1, matter=m1,
             electromagnetic=em1,
-            t=state.t, tau=state.tau, e_folds=state.e_folds,
+            t=state.t, tau=state.tau, e_folds=state.e_folds, dust_measure=state.dust_measure,
         )
         srhs1, mrhs1, _ = self._rhs(stage1)
+        exchange1 = self._dust_exchange
         flux1 = None
         emnew = em0
         if em0 is not None:
@@ -882,9 +929,11 @@ class V55ProductionKernel:
             grid=grid, geometry=gnew, scalars=snew, matter=mnew,
             electromagnetic=emnew,
             t=state.t + dt, tau=state.tau, e_folds=state.e_folds,
-            cycle=state.cycle, history=list(state.history),
+            # Campaign acceptance follows the kernel return. Keep shell events private until then.
+            cycle=deepcopy(state.cycle) if state.dust_measure == SHELL else state.cycle,
+            history=list(state.history),
             handoffs=list(state.handoffs),
-            ln_proper_volume_initial=state.ln_proper_volume_initial,
+            ln_proper_volume_initial=state.ln_proper_volume_initial, dust_measure=state.dust_measure,
         )
 
         obs = self.diagnostics(candidate, profiles=False)
@@ -942,6 +991,8 @@ class V55ProductionKernel:
         candidate.tau = integrate_rate_trapezoid(
             state.tau, tau_rate_start, obs["tau_rate"], dt
         )
+        # Validate the two shell postings before observing the candidate crossing.
+        exchange = None if state.dust_measure == MIDPOINT else step_exchange(dt, exchange0, exchange1)
         # Use the incoming state even on step one, when no history row exists.
         previous_H = H_eff_start
         event = candidate.cycle.observe(
@@ -978,6 +1029,8 @@ class V55ProductionKernel:
             tau_rate_start_refreshed - tau_rate_start
         )
         obs["cycle_event"] = event.kind if event else None
+        if exchange is not None:
+            obs["dust_exchange"] = exchange
         candidate.history.append(obs)
         candidate.handoffs.append(hp)
         return candidate
@@ -1630,6 +1683,8 @@ class V55ProductionKernel:
                 "chi": chi,
                 "misner_sharp": mass,
             })
+        if getattr(state, "dust_measure", MIDPOINT) != MIDPOINT:
+            out["dust_measure"] = state.dust_measure  # reaches ledgers.json; absent means the earlier measure
         if state.ln_proper_volume_initial is not None:
             # Cell volume e-folds (1/3) ln(V_p/V_p0), read from the slice itself.
             out["volume_efolds"] = volume_efolds(
@@ -1710,4 +1765,4 @@ def write_checkpoint_npz(
             "em_lorentz_energy_source": source["source_energy"],
             "em_lorentz_momentum_source_r": source["source_momentum_r"],
         })
-    atomic_savez_compressed(out, **arrays)
+    atomic_savez_compressed(out, **shell_checkpoint_arrays(arrays, getattr(state, "dust_measure", MIDPOINT)))
