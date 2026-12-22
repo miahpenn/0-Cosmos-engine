@@ -1,0 +1,112 @@
+# F23 constrained step: stage contract (Big L, r4)
+
+Source draft: `engine/sd_p4_constrained_step.py`, off by default, called by nothing. No N1 or archived state is stepped, and no launch. The numbers come from made-up states and are **diagnostic, not evidence**. r2 takes in Finch's correction to section 2 (r1 was `d168efc6`) and refines rows, shells and time one at a time.
+
+**In one line:** only the matter and one wall number are carried. On every stage the CB2 operator's own rows rebuild the geometry from that stage's matter.
+
+## 1. What is carried
+
+| | meaning |
+|---|---|
+| q | S and D at the n shell centres |
+| p | canonical momentum on the action's own basis, p = M a. Extensive, so it takes no metric factor when the metric changes |
+| X_w | X at the wall, r = 12. The metric is X^-2 (dr^2 + r^2 dΩ^2) with a radial shift B = r f, so the wall's areal radius is 12/X_w. X_w = 1 at the start |
+
+Everything else follows on each stage: X, A, K, N, Kdot, and the shift coefficients b. The clock is wall proper time: N = 1 and B = 0 at the wall.
+
+## 2. How the wall number moves, and why that agrees with the constraints
+
+Isotropic form is kept if r f' = (3/2) N A. Then Xdot = X N (K/3 - A/2) - X f + B X'. At the wall N = 1 and f = B = 0, so
+
+**dX_w/dt = X_w (K/3 - A_w/2).**
+
+The solve asks for X(12) = X_w and X'(12) = 0. That is one condition more than X needs, and it fixes K. Is X'(12) = 0 kept by the motion? Differentiate Xdot at the wall, with X' = N' = f = B = 0:
+
+(Xdot)' = -X (A'/2 + f') = -(X/2) (A' + 3A/r) = -(X/2) j(12).
+
+The last step is the momentum constraint. The field has zero slope at the wall, so j(12) = 0, and in the continuum the wall law and the solve agree. With a current at the wall they would not, so the step refuses one.
+
+**On the grid they agree only up to a defect (Finch).** The weak shift and point A are not identical. With delta = A - (2/3) r f'/N and R_M = A' + 3A/r - j at a wall where X' = N' = 0, the true rate of X'(12) is
+
+-(X_w/2) (j_w + R_M - 3 delta_w/12).
+
+Every stage reads A, A', X', N' and the rate of X' at the wall by a fit through the last six rows that assumes no slope, and records the rate and this expectation side by side (`Stage.wall`). Zero current alone is not taken as a pass, and a current is judged on its own, because in the sum it can cancel against delta.
+
+**What the current check can't see.** The field basis has zero slope at the wall whatever its shells hold, so the current it gives there is always zero. Matter that leans would be bent straight without a word, which is the kink that failed the first F23 run. A fit through the last six shells can't settle it either: it sees a slope that isn't there (6.8e-5 on a smooth reflector at 1024 shells) and misses one that is (2e-6 on a polynomial that vanishes on those shells). Both cases are Finch's and are tests.
+
+**So a start is qualified by a receipt.** `SlopeReceipt` holds the true slope at the wall of the function the samples came from, as intervals, bound to the exact samples, the chart and the code, made by one and checked by another. Inside +-1e-6 (the CB2 gate's cap on that same derivative) it passes, outside it fails, across the limit it is unresolved. No receipt means unqualified, and only a scope that begins "made up" may run that way. The fits (`q_lean`, `v_lean`, `j_lean`) are recorded on every stage as diagnostics.
+
+**Not settled, and needed before N1 (Finch):** a boundary rule for later stages. A slope and current interval from the actual stencil, with a remainder bound and sample error, validated on smooth and planted-current controls with rows and shells refined apart, and frozen before use.
+
+## 3. One stage, in order
+
+1. Take this stage's (q, p, X_w).
+2. Newton on the point rows H, M, X(12) = X_w, X'(12) = 0, lapse, N(12) = 1: `geometry_solver.equations` and `jacobian`, with density, current and stresses from `Action.point` at the current iterate.
+3. Shift from the weak momentum row at that X and N. With p given it is linear and needs no iteration.
+4. dq and dp from `Action.evaluate` with **this** stage's N, X and b. dX_w from this stage's K and A.
+5. Form the sources again on the returned stage and judge every row there (`LIMITS`, the CB2 producer's own). A small last Newton update is not enough.
+6. Ask CB2's own `candidate()` for the shift, from the velocity this stage has just found. It has to be the same shift.
+7. Hand back one record: inputs, geometry, shift, rates, all under one digest, which also binds the residuals, the wall traces and the rates the drift is made from. The step may only use a record whose inputs are the ones it asked for.
+
+The step is classical fourth order: four stages, then the update. Nothing is committed until all four stages and the end-state checks pass.
+
+## 4. What is CB2's and what is new
+
+Unchanged files used: `action.py`, `geometry_solver.py` (`equations`, `jacobian`, `split`, `blocks`), `shift_proposal.py` (to compare).
+
+New lines, each to be reviewed:
+* the wall value X_w in the spline to the shells and in one row. At X_w = 1 both are CB2's
+* the shift from p instead of v. It matches `candidate()` to 8e-18 where the shift is 2.9e-6 (t1)
+* warm start from the last stage. It is carried in the checkpoint, so a restart repeats the same arithmetic
+* the wall law and the time step
+
+CB2 tested X_w = 1 and a uniform background. It did not test X_w ≠ 1 or motion. That is what section 5 is for.
+
+## 5. Checks that the solve does not enforce (made-up states)
+
+"Carried" means advanced by its own evolution equation, which the solve never uses. "Solved" comes from the constraints at the end.
+
+One thing refined at a time, T = 0.5 (`refine.py`, `refine.txt`):
+
+| bump at the centre | 32 rows | 64 | 128 | 1024 shells throughout |
+|---|---|---|---|---|
+| X | 4.5e-8 | 2.8e-9 | 2.9e-10 | |
+| A | 3.7e-8 | 2.4e-9 | 1.7e-10 | |
+| K | 1.42e-9 | 1.41e-9 | 1.41e-9 | not a matter of rows |
+| H′, engine's own reader | 2.8e-6 | 2.0e-7 | 1.3e-8 | fourth order |
+| M′, same | 2.3e-6 | 3.3e-7 | 4.2e-8 | third order |
+
+| same, 32 rows throughout | 256 shells | 512 | 1024 | |
+|---|---|---|---|---|
+| K | 2.25e-8 | 5.6e-9 | 1.4e-9 | falls by 4.0: second order |
+| wall balance | 6.0e-9 | 1.5e-9 | 3.8e-10 | falls by 4.0 |
+| X, A, H′, M′ | | | | unchanged |
+
+So K's second order is the shells alone: the shell-wise constant metric, F23's declared limit.
+
+**Matter at the wall:** H′ there falls only by about 2 per doubling of the rows (2.7e-8 at 64, 1.4e-8 at 128). In a one-step probe its largest value sat in the last two rows. That is the open first-order wall remainder. It is not cured here.
+
+The wall balance is signed: m = r_a U^2/2 at the wall (X' = 0 there), dm/dt = -(1/2) r_a^2 p_r U, with r_a = 12/X_w and U = -r_a (K/3 - A_w/2). Pressures carry the coupling.
+
+Order in time, alone: 3.94 (bump) and 3.96 (matter at the wall).
+
+**Planted faults, both caught**
+* Each stage fed the previous stage's lapse, metric and shift: order in time drops from 3.98 to 0.98.
+* The shear left out of the wall law: X carried less solved is 2.14e-6 at 32 rows and 2.13e-6 at 64. It does not fall.
+
+## 6. Not covered
+
+* a judged boundary rule for later stages (section 2)
+* packets; the archived background or its evolution; a moving medium (held fixed here)
+* long times, and a wave arriving from outside and focusing at the centre: T was at most 1 in the prototype and 0.5 here, and the bump already sits at the centre at the start
+* the first-order wall remainder: seen, separate, not cured
+
+## 7. Before any N1 use (Finch, Dec 22)
+
+saved CB2 inputs replayed on the integration commit; time and space refined separately; independent H′ and M′ readback; restart and late-veto tests on this path; full-row stop rules; sizing on N1's own box, coupling and spacing, including the first inward arrival. F21's and F22's gates stay pending for F20 and lend this path nothing.
+
+## 8. Tests in the draft (22)
+
+operator bytes; saved CB2 input through the installed solver, bit for bit on the pinned runtime (64/1024, both samples); the new stage on CB2's matter from p, within 1e-13 of the packet; off by default, no caller, F21's blob unchanged; same-stage inputs; order in time on two states; carried against solved, rows and shells apart; the engine's own reader for H, M, H′, M′; wall defect recorded; two planted faults (stale geometry, wall law without the shear); a start qualified by its receipt only; the two cases that fool a fit; the stage digest binds what it was judged on; a current refused even where it cancels in the wall sum; refusals; restart in a fresh process, byte for byte; stale, foreign, damaged and repeated checkpoints refused; late veto and a failed write change nothing.
+
+The guard files (`tracefree-ricci-proper-radial.yml`, its audit tool and its test) list exact engine blobs. Going by F21 and F22, they will need entries for the new files. None is added here.
