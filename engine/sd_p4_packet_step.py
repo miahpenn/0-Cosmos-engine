@@ -40,7 +40,7 @@ from .sd_p4_weak_shift.shift_proposal import candidate
 
 SCHEMA = "p4-f20-packet-step-1"
 INNER, OUTER = 4, 6             # rows a packet has to stay away from the centre, and from the wall
-TOUCH = 1e-13                   # a meeting is located when the two radii agree to this
+TOUCH = 1e-13                   # two packets touch when their radii agree to this
 LAW = 1e-9                      # the most a meeting may miss the exact law by, in own speeds and in 2 x mass / radius
 
 
@@ -383,7 +383,7 @@ def initialize(s, q, velocity, packets=(), *, receipt=None, enabled=False):
     _need(receipt is not None or f.scope.startswith(MADE_UP), "unqualified: no receipt for the start's slope at the wall")
     seal = "" if receipt is None else receipt.judge(q, v)
     order = tuple(int(i) for i in np.argsort(y[:, 0], kind="stable"))
-    _need(len(order) < 2 or np.diff(y[list(order), 0]).min() > 0, "two packets start at one radius")
+    _need(len(order) < 2 or np.diff(y[list(order), 0]).min() > TOUCH, "two packets start at one radius")
     one, mu, (c, mass, L2) = np.ones(f.n), np.full(f.n, f.medium), s.columns()
     p = _lift(s, q, v, y, order, None)
     energy = f.unit * float(Action(R, one, one, one, mu, np.zeros(f.m), f.beta, order=16).evaluate(q, p)["proper"].sum()) / (4 / 3 * np.pi * R**3)
@@ -465,17 +465,17 @@ def trial(s, state, *, enabled=False, check=None):
         k4 = ask(go(k3, u), order, part + "k4", late + u)
         return tuple(a + u / 6 * (b + 2 * c + 2 * d + e) for a, b, c, d, e in zip(z, *map(rate, (k1, k2, k3, k4)))), (k1, k2, k3, k4)
 
-    def locate(z, order, left, k1, late, part, new, n):
-        """The piece that ends where the n-th packet from the inside meets the next one."""
-        gap = lambda z: float(z[3][order[n + 1], 0] - z[3][order[n], 0])
-        lo, hi, at_lo, at_hi = 0., left, gap(z), gap(new)
-        if at_lo <= 10 * TOUCH:                             # they already touch, and close in
-            return 0., z, None
+    gaps = lambda z, order: np.diff(z[3][list(order), 0])
+
+    def locate(z, order, left, k1, late, part, new, four, n):
+        """The piece that ends where the n-th packet from the inside touches the next one: the whole piece if they touch at its very end."""
+        gap = lambda z: float(gaps(z, order)[n])
+        u, lo, hi, at_lo, at_hi = left, 0., left, gap(z), gap(new)
         for _ in range(12):
-            u = lo - at_lo * (hi - lo) / (at_hi - at_lo)
-            new, four = advance(z, order, u, k1, late, part + "meet-")
             if abs(gap(new)) <= TOUCH:
                 return u, new, four
+            u = lo - at_lo * (hi - lo) / (at_hi - at_lo)
+            new, four = advance(z, order, u, k1, late, part + "meet-")
             lo, at_lo, hi, at_hi = (u, gap(new), hi, at_hi) if gap(new) > 0 else (lo, at_lo, u, gap(new))
         raise Refused("the meeting is not located")
 
@@ -489,23 +489,24 @@ def trial(s, state, *, enabled=False, check=None):
         over[((rows[:, None] >= np.minimum(was, now)) & (rows[:, None] <= np.maximum(was, now))).any(1)] = True
         stages.extend((*four, end))
 
-    passed = lambda z, order: np.flatnonzero(np.diff(z[3][list(order), 0]) < -10 * TOUCH)
     z, order, left, late = (state.q, state.p, state.x_w, state.y), state.order, h, 0.
     k1 = ask(z, order, "k1", late)
     while True:
         part = f"{len(meetings) + 1}:" if meetings else ""
         u, (new, four) = left, advance(z, order, left, k1, late, part)
-        who = passed(new, order)
+        # A pair meets in the piece in which it was apart and then touches or is past each other, at the very end of the step too.
+        # A pair that touches at the start of a piece has just met: it has to be parting in the order it stands in
+        was, now = gaps(z, order), gaps(new, order)
+        parting = np.diff(k1.packets["dr"][list(order)]) > 0
+        _need((was >= -TOUCH).all() and (parting & (now >= -TOUCH))[was <= TOUCH].all(), "packets out of order")
+        who = np.flatnonzero((was > TOUCH) & (now <= TOUCH))
         if len(who):
-            # Somebody overtakes in this piece. Stop where they meet, let them change places and go on: one step across that moment would only be first order
+            # Stop where they meet, let them change places and go on: one step across that moment would only be first order
             _need(len(who) == 1 and len(meetings) < len(order)**2, "more than one meeting at once")
-            u, new, four = locate(z, order, left, k1, late, part, new, int(who[0]))
-            _need(len(passed(new, order)) == 0, "more than one meeting at once")
-        if u > 0:
-            end = ask(new, order, part + "end", late + u)
-            book(four, end, u, z[3][:, 0], new[3][:, 0])
-        else:
-            end = k1
+            u, new, four = locate(z, order, left, k1, late, part, new, four, int(who[0]))
+            _need(((was > TOUCH) & (gaps(new, order) <= TOUCH)).sum() == 1, "more than one meeting at once")
+        end = ask(new, order, part + "end", late + u)
+        book(four, end, u, z[3][:, 0], new[3][:, 0])
         z, left, late = new, left - u, late + u
         if not len(who):
             break
@@ -541,6 +542,18 @@ def seams(s, stage):
             (v0, s0), (v1, s1) = (np.linalg.inv(np.vander(t / b * m, 6, increasing=True))[:2] * [[1.], [m / b]] for t in (b - b * b / r[k - 6:k], b - b * b / r[k:k + 6]))
             read[i] = [s1 @ v[k:k + 6] - s0 @ v[k - 6:k] for v in (g.x, g.N1)] + [v1 @ g.A[k:k + 6] - v0 @ g.A[k - 6:k]]
     return read
+
+
+def junctions(s, stage):
+    """Each packet's own balance on the two sides the stage gives it: sqrt(f + V^2) inside less outside, against its rest mass over its radius (G = 1), as a fraction of that.
+    It needs no rows, so it also holds where another packet is too near for `seams`. V, f as in `crossing`."""
+    k, c = stage.packets, s.columns()[0]
+    rad, Xp = k["r"] / k["X"], k["X"] * k["p"]
+    U, G = lambda e: -rad * (stage.field.K / 3 - (k["A"] + e * k["jump_A"] / 2) / 2), lambda e: 1 - rad * (k["X_r"] + e * k["jump_X"] / 2)
+    rest = np.sqrt(k["E"]**2 - Xp**2)
+    V = (U(0) * k["E"] + G(0) * Xp) / rest
+    inside, outside = (np.sqrt(G(e)**2 - U(e)**2 + V**2) for e in (-1, 1))
+    return (inside - outside) * rad / (c * rest / 2) - 1
 
 
 def readback(s, stage, q, p, x_w, y, *, probe=2.**-10):

@@ -207,17 +207,24 @@ def test_fourth_order_in_time_across_a_meeting():
         assert 3.4 < np.log2(a / b) < 4.6, (a, b)
 
 
-def test_planted_step_straight_across_a_meeting(monkeypatch):
-    """The force on each jumps there. Here they change places only at the end of the step in which they pass: four orders of magnitude worse."""
-    real = step.trial
-
-    def straight(s, state, **k):
-        with monkeypatch.context() as c:
-            c.setattr(step, "TOUCH", 1.)
-            t = real(s, state, **k)
-        return replace(t, after=replace(t.after, order=tuple(int(i) for i in np.argsort(t.after.y[:, 0], kind="stable"))))
-    monkeypatch.setattr(step, "trial", straight)
-    assert changes((1, 2))[1][0] > 1e-5
+def test_planted_step_straight_across_a_meeting():
+    """The force on each jumps there. Here the same four stages go straight across it, and the packets change places only at the end of that step: four orders of magnitude worse."""
+    s = setting(m=12, n=72, dt=.05)
+    x = step.initialize(s, *pulse(72), ((4.3, .9), (4.4, -.6)), enabled=True)
+    good = x
+    for _ in range(3):
+        good = step.trial(s, good, enabled=True).after
+    z, order, warm = (x.q, x.p, x.x_w, x.y), x.order, x.warm
+    for _ in range(3):
+        k, h = [], s.field.dt
+        for c in (None, h / 2, h / 2, h):
+            at = z if c is None else tuple(a + c * b for a, b in zip(z, k[-1]))
+            g = step.solve_stage(s, *at, order, warm, "straight")
+            warm = g.field.warm
+            k.append((g.field.dq, g.field.dp, g.field.dx_w, np.column_stack([g.packets[i] for i in ("dr", "dp", "dclock")])))
+        z = tuple(a + h / 6 * (b + 2 * c + 2 * d + e) for a, b, c, d, e in zip(z, *k))
+        order = tuple(int(i) for i in np.argsort(z[3][:, 0], kind="stable"))
+    assert order == good.order == (1, 0) and np.abs(z[3] - good.y).max() > 1e-5
 
 
 def test_a_meeting_that_breaks_the_law_is_refused(monkeypatch):
@@ -228,11 +235,51 @@ def test_a_meeting_that_breaks_the_law_is_refused(monkeypatch):
         run(setting(), vacuum, NEAR, 3)
 
 
-def test_a_meeting_at_the_very_end_of_a_step():
-    """A step chosen to end where they meet: nothing or next to nothing is left over, they change places once, and the state carries the new order on."""
-    when = [e["t"] for t in run(setting(), vacuum, NEAR, 3)[1] for e in t.meetings][0]
-    x, ts = run(setting(dt=when / 3), vacuum, NEAR, 4)
-    assert sum(len(t.meetings) for t in ts) == 1 and x.order == (1, 0) and x.y[0, 0] - x.y[1, 0] > .04
+@pytest.fixture(scope="module")
+def just_apart():
+    """Two packets that end one step apart by a hair more than the touch, and by how much."""
+    s = setting()
+
+    def step_from(a):
+        x = step.initialize(s, *vacuum(96), ((a, .9), (3.88, -.6)), enabled=True)
+        t = step.trial(s, x, enabled=True)
+        return t, float(t.after.y[1, 0] - t.after.y[0, 0])
+    a = 3.827
+    for _ in range(9):
+        t, gap = step_from(a)
+        if not t.meetings and gap < 5e-12:
+            return step_from, a, gap
+        a += gap - 2e-12
+    raise AssertionError("no such start found")
+
+
+@pytest.mark.parametrize("end, meets", ((0., True), (-5e-13, True), (5e-13, False)))
+def test_contact_at_the_end_of_a_step_belongs_to_that_step(just_apart, end, meets):
+    """Finch's case, Dec 23 2026. Radii that agree at the end of a step, or have just passed each other: that step records the meeting, checks the law and publishes the new order.
+    Radii still apart: none of it, and the next step has the meeting at its start."""
+    s, (step_from, a, gap) = setting(), just_apart
+    t, _ = step_from(a + gap - end)
+    y, order = t.after.y, t.after.order
+    assert len(t.meetings) == meets and order == ((1, 0) if meets else (0, 1))
+    x = step.resume(s, step.encode(s, t.after), expected=step.frontier(t.after))  # touching, through a checkpoint
+    u = step.trial(s, x, enabled=True)
+    assert u.row == step.trial(s, t.after, enabled=True).row and len(u.meetings) == (not meets) and u.after.order == (1, 0)
+    assert abs((t if meets else u).meetings[0]["t"] - s.field.dt) < 1e-11 and u.after.y[0, 0] - u.after.y[1, 0] > .04
+    assert abs(y[1, 0] - y[0, 0] - end) < 3e-13 or meets and abs(y[1, 0] - y[0, 0]) < 2e-12
+    if end == 0.:
+        with pytest.raises(step.Refused, match="out of order"):                  # the old order on touching packets
+            step.trial(s, replace(t.after, order=(0, 1)), enabled=True)
+
+
+def test_each_shell_balances_near_a_meeting_too(met):
+    """sqrt(f + V^2) drops by m / R across a shell, at every stage, touching ones included. A jump planted one part in a thousand too large shows."""
+    s, _, ts = met
+    stages = [g for t in ts for g in t.stages]
+    assert min(float(abs(np.diff(g.packets["r"]))[0]) for g in stages) < 1e-13
+    assert max(np.abs(step.junctions(s, g)).max() for g in stages) < 1e-12
+    g = stages[-1]
+    bad = replace(g, packets=MappingProxyType({**g.packets, "jump_X": 1.001 * g.packets["jump_X"]}))
+    assert (step.junctions(s, bad) > 9e-4).all()
 
 
 # ---------- packets and a field: a second code
@@ -349,8 +396,14 @@ def test_what_does_not_settle_is_refused(met, monkeypatch):
         k.setattr(step.np, "sqrt", lambda v, real=np.sqrt, n=[0]: real(v) * (1 + 1e-6 * (n.append(0) or len(n) % 2)))
         with pytest.raises(step.Refused, match="jumps at the packets do not settle"):
             step.Kinks(s, x.warm, x.y, x.order, np.zeros((4, 24)))
-    with monkeypatch.context() as k:
-        k.setattr(step, "TOUCH", -1.)                                            # nothing is ever near enough
+    with monkeypatch.context() as k:                                             # speeds that never come out the same twice
+        real, n = step.solve_stage, [0]
+
+        def shaky(*a):
+            g = real(*a)
+            n[0] += 1
+            return replace(g, packets=MappingProxyType({**g.packets, "dr": g.packets["dr"] * (1 + 1e-6 * (-1)**(n[0] // 3))}))
+        k.setattr(step, "solve_stage", shaky)
         with pytest.raises(step.Refused, match="meeting is not located"):
             step.trial(s, met[2][1].after, enabled=True)
 

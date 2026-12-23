@@ -37,6 +37,8 @@ X′, N′ and A are the means of the two sides. The force is linear in them, so
 
 **Two packets that meet** pass through each other. The force on each jumps there. The step is cut where they meet (radii equal to 1e-13), they change places, and the rest of the step follows. The slice after is held against the exact law from the slice before: each shell keeps its four-velocity and the metric is continuous, so the boost between them is one number in all four regions. Speeds and 2M/R in every region have to agree to 1e-9, or the step is refused.
 
+**Which step a meeting belongs to** (Finch, Dec 23): the one in which the two were apart and then touch, or are past each other, its very end included. That step records the meeting, checks the law and publishes the new order. Packets that touch when a step starts have just met, so they have to be parting in the order they stand in. Anything else is refused as out of order. The first version (d04335e4) let a contact at the end of a step pass to the next one.
+
 ## 4. What decides
 
 Outside references, not this file's own numbers:
@@ -50,7 +52,9 @@ Outside references, not this file's own numbers:
 | any slice | `packet.py`, a second code in integral form that shares nothing with the engine: 40 random ones, 1 to 4 packets with angular momentum, up to 0.09 in mass, a random field | speeds to 3.2e-7, 3.3e-8, 3.7e-9 and forces to 1.1e-6, 1.3e-7, 8.8e-9 at 32, 64, 128 rows |
 | packets and a field in motion | the same second code | table below |
 | the constraints | the engine's own reader where no packet cuts its stencil, the rows with their kinks everywhere else | table below |
-| the jumps | read from six rows on each side of a packet, with nothing from the packet | a momentum planted 0.1% wrong shows with its sign and size |
+| the jumps | `seams`: read from six rows on each side of a packet, with nothing from the packet | a momentum planted 0.1% wrong shows with its sign and size. It has no reading while another packet is within those rows. That gap is given as nan, never as a pass |
+| each shell's balance | `junctions`: √(f + V²) drops by m/R across a shell. Needs no rows, so it covers that gap | 2e-13 or better at every stage, contact included. A jump planted 0.1% too large shows |
+| contact at the end of a step | radii made equal there, or past each other by 5e-13 | that step has the meeting and the new order. Apart by 5e-13: the next step has it |
 | time | the step halved twice, a field and a meeting inside | order 3.6 for the field, 3.5 for the packets |
 | restart, late veto | a fresh process through a meeting; a veto after the trial, a failed write | the same bytes; file and state untouched |
 
@@ -65,10 +69,22 @@ Outside references, not this file's own numbers:
 | mass at the wall (0.023) | 3.3e-7 | 3.0e-8 | 9.5e-9 | 2.8e-10 |
 | lapse at the centre | 2.0e-7 | 2.0e-8 | 4.4e-9 | 2.9e-9 |
 | S at the centre (up to 0.011) | 9.7e-7 | 2.0e-7 | 3.3e-8 | 4.0e-8 |
-| largest H′, either reader | 4.0e-5 | 3.8e-6 | 7.5e-7 | |
-| largest M′, either reader | 1.4e-5 | 2.4e-6 | 3.4e-7 | |
+| largest H′ over the run, either reader | 4.0e-5 | 3.8e-6 | 7.5e-7 | |
+| largest M′ over the run, either reader | 1.4e-5 | 2.4e-6 | 3.4e-7 | |
 
 At 128 rows S at the centre is as good as the second code can tell. One thing refined at a time from 64 rows and 768 shells (`compare.txt`): halving the step changes nothing here. Doubling the shells takes S at the centre from 2.3e-7 to 3.3e-8 and leaves the rest. Doubling the rows after that takes the rest down, by 3 (mass at the wall) to 30 times (radii).
+
+**The first slice**, the same start, no motion:
+
+| | 32 rows | 64 | 128 |
+|---|---|---|---|
+| H′, engine's reader on clear rows / the rows, all | 1.3e-6 / 3.5e-6 | 2.5e-7 / 2.5e-7 | 1.8e-8 / 2.8e-8 |
+| M′, same | 3.0e-6 / 7.7e-6 | 4.6e-7 / 5.8e-7 | 3.1e-8 / 4.0e-8 |
+| H, same | 2.9e-10 / 1e-16 | 3.9e-10 / 5e-16 | 4.3e-11 / 3e-15 |
+| M, same | 4.8e-8 / 3e-19 | 2.0e-7 / 6e-18 | 2.2e-8 / 1e-17 |
+| M, engine's reader less its own difference error | 7.8e-12 | 1.9e-11 | 1.4e-12 |
+
+**M by the engine's reader needs that last line.** It differences the whole of A. The step takes the packets' part, c p r_a X³/r³, out first and differentiates it exactly. So the reader shows its own difference error on that known function, up to 2e-7 here. Worked out with its own five points and taken off, 1.4e-12 is left at 128 rows. The 2e-12 cap can be asked of that number, not of the raw one.
 
 Planted faults, all caught: the force taken from the outer side only, the kinks left on the rows, the packets never changing places, the packets changing places only at the end of the step.
 
