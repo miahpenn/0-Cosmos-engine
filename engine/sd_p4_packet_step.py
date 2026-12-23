@@ -125,7 +125,7 @@ class Kinks:
     out: repeated until it stands still. `src`: the field's rho, j, p_r, p_t on the rows. They're continuous there. Their slopes jump with X', as a ~ X^3 at given momentum."""
 
     def __init__(self, s, z, y, order, src):
-        m, g = s.field.m, S._grid(s.field.m, s.field.n)
+        m, g = s.field.m, S._grid(s.field.m, s.field.n, s.field.wall)
         r, (x, A, K, n1, Kd) = g["r"], solver.split(z)
         self.a = a = y[:, 0]
         p, (c, mass, L2) = y[:, 1], s.columns()
@@ -226,7 +226,7 @@ def solve_stage(s, q, p, x_w, y, order, warm, tag):
         return Stage(S.solve_stage(s.field, q, p, x_w, warm, tag), MappingProxyType({}), ())
     a, pr, (c, mass, L2) = y[:, 0], y[:, 1], s.columns()
     _need(np.isfinite(y).all() and a.min() >= INNER * R / m and a.max() <= R - OUTER * R / m, f"stage {tag}: a packet too near the centre or the wall")
-    g, unit, beta = S._grid(m, n), s.field.unit, s.field.beta
+    g, unit, beta = S._grid(m, n, s.field.wall), s.field.unit, s.field.beta
     ops, r, face = g["ops"], g["r"], g["ops"][3]
     mu, zero = np.full(n, s.field.medium), np.zeros(m)
 
@@ -432,7 +432,7 @@ def trial(s, state, *, enabled=False, check=None):
         return Trial(frontier(state), State(state.identity, a.index, a.tau, a.q, a.p, a.x_w, state.y, (), a.warm, _sha(row), state.receipt),
                      tuple(Stage(g, MappingProxyType({}), ()) for g in t.stages), (), t.drift, row)
 
-    rows, count = S._grid(f.m, f.n)["r"], s.columns()[0]
+    rows, count = S._grid(f.m, f.n, f.wall)["r"], s.columns()[0]
     face = np.arange(f.m + 1) * R / f.m
 
     def ask(z, order, tag, late):
@@ -534,7 +534,7 @@ def seams(s, stage):
     """The jumps as the rows hold them: [X'], [N'] and [A] at each packet, from six rows inside it and six outside, a polynomial in 1/r through each six and nothing from the
     packet. nan where another packet or an end of the rows comes in between. To be held against what the packet carries: jump_X, jump_N, jump_A of the stage."""
     m, g, a = s.field.m, stage.field, stage.packets["r"]
-    r, read = S._grid(m, s.field.n)["r"], np.full((len(a), 3), np.nan)
+    r, read = S._grid(m, s.field.n, s.field.wall)["r"], np.full((len(a), 3), np.nan)
     for i, b in enumerate(a):
         k = int(np.searchsorted(r, b, side="right"))
         others = np.delete(a, i)
@@ -566,7 +566,7 @@ def readback(s, stage, q, p, x_w, y, *, probe=2.**-10):
     from .native_geometry import native_bssn_constraints
     f, g, k = s.field, stage.field, stage.packets
     _need(len(s.roster) > 0, "no packets: use the field-only step's readback")
-    r = S._grid(f.m, f.n)["r"]
+    r = S._grid(f.m, f.n, f.wall)["r"]
     grid = lattice_wall.LatticeNativeWallGrid(f.m, R, clock="i-w1-face")
     one, mu, zero = np.ones(f.m), np.full(f.n, f.medium), np.zeros(f.m)
 
@@ -578,7 +578,7 @@ def readback(s, stage, q, p, x_w, y, *, probe=2.**-10):
             kinks = Kinks(s, z, u, stage.order, src)
             xf = 1 + kinks.shells(0, x, f.n, w)
             src = f.unit * Action(R, g.shell_N, 1 / xf, 1 / xf, mu, zero, f.beta, order=16).point(q + e * g.dq, p + e * g.dp, r, 1 / (1 + x), np.full(f.m, f.medium))
-        own = equations(z, src, S._grid(f.m, f.n)["ops"], kinks)[0]
+        own = equations(z, src, S._grid(f.m, f.n, f.wall)["ops"], kinks)[0]
         n = SimpleNamespace(a=one, b=one, X=1 + x, Aa=A, K=np.full(f.m, K), Lambda=zero, alpha=1 + g.N1, beta=zero, B=zero)
         c = native_bssn_constraints(lattice_wall.bind(grid, n), n, rho=src[0], radial_momentum_source=src[1], kappa=1.)
         return np.array([c["H"], c["M"], own[:f.m], own[f.m:2 * f.m]])
@@ -586,7 +586,7 @@ def readback(s, stage, q, p, x_w, y, *, probe=2.**-10):
     now, rate = at(0.), [(at(e) - at(-e)) / (2 * e) for e in (probe, 2 * probe)]
     far = np.abs(r[:, None] - y[:, 0])
     over = (far <= 2 * probe * np.maximum(2., np.abs(k["dr"]))).any(1)          # all that each packet is moved over, and no less than at a speed of 2
-    passed = over | np.any([abs(o) @ (1. * over) > 0 for o in S._grid(f.m, f.n)["ops"][:3]], axis=0)
+    passed = over | np.any([abs(o) @ (1. * over) > 0 for o in S._grid(f.m, f.n, f.wall)["ops"][:3]], axis=0)
     names = ("H", "M", "rows_H", "rows_M")
     return MappingProxyType(dict(zip(names, now), **{f"{a}dot": b for a, b in zip(names, rate[0])}, **{f"{a}dot2": b for a, b in zip(names, rate[1])},
                                  clear=far.min(1) > 3 * R / f.m, passed=passed))

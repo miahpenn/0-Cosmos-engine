@@ -112,3 +112,26 @@ saved CB2 inputs replayed on the integration commit; time and space refined sepa
 operator bytes; saved CB2 input through the installed solver, bit for bit on the pinned runtime (64/1024, both samples); the new stage on CB2's matter from p, within 1e-13 of the packet; off by default, no caller, F21's blob unchanged; same-stage inputs; order in time on two states; carried against solved, rows and shells apart; the engine's own reader for H, M, H′, M′; wall defect recorded; two planted faults (stale geometry, wall law without the shear); a start qualified by its receipt only; the two cases that fool a fit; the stage digest binds what it was judged on; a current refused even where it cancels in the wall sum; refusals; restart in a fresh process, byte for byte; stale, foreign, damaged and repeated checkpoints refused; late veto and a failed write change nothing.
 
 The guard files (`tracefree-ricci-proper-radial.yml`, its audit tool and its test) list exact engine blobs. Going by F21 and F22, they will need entries for the new files. None is added here.
+
+## 9. The wall rows by name (Dec 23, 2026)
+
+`Settings.wall` picks the operator's last two rows and the face row. **"degree 4"** is `wall_ops.py`, the rows CB2, N1 and F20 ran on, and the default: every stage keeps its bytes. **"degree 5"** is `wall_ops5.py`, Finch's candidate from #696 with one more term in the ghosts. It has to be named, it is in the run identity and so in every checkpoint, and no CB2, N1 or F20 verdict covers it. A packet step uses its field's choice on every row.
+
+One solved stage, the same q and p on every grid, 2048 shells, made-up matter that touches the wall and keeps its conditions. Error against 512 rows of the new wall:
+
+| | 32 rows | 64 | 128 | 256 |
+|---|---|---|---|---|
+| K, degree 4 | 7.5e-8 | 5.5e-9 | 4.0e-10 | 6.0e-11 |
+| K, degree 5 | 4.0e-8 | 1.1e-9 | 2.9e-11 | 7.0e-13 |
+| mass at the wall, degree 4 | 4.0e-7 | 3.0e-8 | 2.2e-9 | 3.2e-10 |
+| mass at the wall, degree 5 | 2.3e-7 | 6.5e-9 | 2.1e-10 | 6.9e-12 |
+
+With a quiet wall K gains the same way (5.7e-11 to 2.5e-12 at 128 rows). X away from the wall does not change: the inside sets it.
+
+In motion (T = 0.5, 1024 shells, step 1/128):
+* H' in the outer four rows falls 10 times at 64 rows with matter at the wall (5.3e-9 to 5.2e-10).
+* **Carried less solved gets worse on coarse rows.** At 64 rows K goes from 2.5e-10 to 8.9e-10 and the wall mass from 1.5e-9 to 5.0e-9. At 128 rows they are equal, and the shells set them. With a quiet wall nothing changes.
+
+**The outside reader is not the solve's wall.** `readback()` closes the wall with `lattice_wall`'s own degree-four ghosts. On a degree-5 stage its raw H and M in the last two rows show the difference of the two: H 4.6e-10 and M 1.0e-11 at 128 rows with matter at the wall. Take off the difference of the two sets of rows on the same stage and 3.8e-12 and 2.5e-16 are left, what a degree-4 stage reads. Both readings are kept, and no limit was changed. A caller that judges the raw M there at 2e-12 will refuse this wall.
+
+Not shown: a wave reflecting off the wall, long times, the archived recipe, or anything about a current at the wall, which the step still refuses.

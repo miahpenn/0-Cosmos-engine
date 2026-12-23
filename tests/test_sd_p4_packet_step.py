@@ -525,3 +525,20 @@ def test_the_stage_digest_binds_the_packets(met):
     g = met[2][0].stages[1]
     changed = [replace(g, packets=MappingProxyType({**g.packets, k: v * (1 + 1e-15)})) for k, v in g.packets.items() if np.any(v * (1 + 1e-15) != v)]
     assert len(changed) > 10 and len({g.sha(), replace(g, order=(1, 0)).sha(), *(c.sha() for c in changed)}) == len(changed) + 2
+
+
+def test_a_named_wall_reaches_every_row_the_packets_use(monkeypatch):
+    """The field's choice of wall rows is the packets' too. An empty roster is still the field-only step, bit for bit."""
+    base = setting()
+    s = replace(base, field=replace(base.field, wall="degree 5"))
+    asked, grid = set(), field_only._grid
+    monkeypatch.setattr(field_only, "_grid", lambda m, n, wall: asked.add(wall) or grid(m, n, wall))
+    x, out = run(s, pulse, NEAR, 4)
+    assert sum(len(t.meetings) for t in out) == 1
+    step.readback(s, out[-1].stages[-1], x.q, x.p, x.x_w, x.y)
+    step.seams(s, out[-1].stages[-1])
+    assert asked == {"degree 5"} and s.identity() != base.identity()
+    bare = replace(s, roster=())
+    a, t = run(bare, pulse, (), 1)
+    b = field_only.initialize(s.field, *pulse(s.field.n), enabled=True)
+    assert [g.field.sha() for g in t[0].stages] == [g.sha() for g in field_only.trial(s.field, b, enabled=True).stages]
