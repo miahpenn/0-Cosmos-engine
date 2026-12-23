@@ -123,9 +123,10 @@ class Kinks:
 
     Outside a packet, with u = 1 - r_a / r, the kink in X and in N is k1 u + k2 u^2 + k3 u^3: the jumps of their first three derivatives, taken from the rows' own equations on
     the two sides. The field's own part of A has one through X', to second order. The jumps depend on X, N, X', N' and A at the packet, read from the rows with the kinks taken
-    out: repeated until it stands still. `src`: the field's rho, j, p_r, p_t on the rows. They're continuous there. Their slopes jump with X', as a ~ X^3 at given momentum."""
+    out: repeated until it stands still. `src`: the field's rho, j, p_r, p_t on the rows. They're continuous there. Their slopes jump with X', as a ~ X^3 at given momentum.
+    `step`: only for a field whose own slope breaks at the packets. How much those four jump at each, and how much more than that the slopes of rho, j and (rho + p_r + 2 p_t) / 2 do."""
 
-    def __init__(self, s, z, y, order, src):
+    def __init__(self, s, z, y, order, src, step=None):
         m, g = s.field.m, S._grid(s.field.m, s.field.n, s.field.wall)
         r, (x, A, K, n1, Kd) = g["r"], solver.split(z)
         self.a = a = y[:, 0]
@@ -136,7 +137,8 @@ class Kinks:
         rows, w0, w1 = _near(m, a)
         at, sum_ = lambda w, v: (w * v[rows]).sum(1), lambda w, v: (w * v).sum(1)
         P2, kap, side = p * p + L2 / a**2, c * p * a, np.array([[-.5], [.5]])
-        rho, j, pr, pt = (at(w0, v) for v in src[:4])
+        rho, j, pr, pt = (at(w0, v) for v in src[:4]) if step is None else (at(w0, v - sum_(out, d)) + sum_(half, d) + side * d for v, d in zip(src, step[0]))
+        rho1, j1, q1 = (0., 0., 0.) if step is None else (side * d for d in step[1])
         Ak = sum_(out, kap) * ((1 + x) / r)**3
         self.k, old = np.zeros((3, 3, len(a))), None
         for _ in range(40):
@@ -149,10 +151,10 @@ class Kinks:
             V, W, B = Xr + side * dX, Nr + side * dN, Am + side * dA                    # X', N' and A, inside and outside
             h, q, l = 6 * V * V + 1.5 * B * B - 2 * K * K / 3 + 2 * rho, K * K / 3 + 1.5 * B * B + .5 * (rho + pr + 2 * pt), V / X
             V2, B1, C1 = h / (4 * X) - 2 * V / a, j - 3 * B * (1 / a - l), j - 3 * own * (1 / a - l)
-            V3 = (12 * V * V2 + 3 * B * B1 + 2 * (3 * (rho + pt) + pr - pt) * l - h * l) / (4 * X) - 2 * V2 / a + 2 * V / a**2
-            C2 = 3 * j * l - 3 * C1 * (1 / a - l) + 3 * own * (1 / a**2 + V2 / X - l * l)
+            V3 = (12 * V * V2 + 3 * B * B1 + 2 * (3 * (rho + pt) + pr - pt) * l + 2 * rho1 - h * l) / (4 * X) - 2 * V2 / a + 2 * V / a**2
+            C2 = 3 * j * l + j1 - 3 * C1 * (1 / a - l) + 3 * own * (1 / a**2 + V2 / X - l * l)
             W2 = l * W + (N * q - Kd) / X**2 - 2 * W / a
-            W3 = (V2 / X - l * l) * W + l * W2 + (W * q + N * (3 * B * B1 + 6 * (rho + pt) * l) - 2 * (N * q - Kd) * l) / X**2 - 2 * W2 / a + 2 * W / a**2
+            W3 = (V2 / X - l * l) * W + l * W2 + (W * q + N * (3 * B * B1 + 6 * (rho + pt) * l + q1) - 2 * (N * q - Kd) * l) / X**2 - 2 * W2 / a + 2 * W / a**2
             one, two, three = (np.array([v[1] - v[0] for v in d]) for d in ((V, W, C1), (V2, W2, C2), (V3, W3)))
             one = a * one
             two = a**2 * two / 2 + one

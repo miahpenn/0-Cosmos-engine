@@ -104,7 +104,7 @@ def test_off_by_default_and_not_called_by_anything_else():
     with pytest.raises(step.Refused):
         step.initialize(s, *bump(s.n))
     users = {p.name for p in (ROOT / "engine").rglob("*.py") if "sd_p4_constrained_step" in p.read_text()} - {"sd_p4_constrained_step.py"}
-    assert users <= {"__init__.py", "sd_p4_packet_step.py"}                      # the operator package's own docstring, and the packet step, itself off and called by nothing
+    assert users <= {"__init__.py", "sd_p4_packet_step.py", "sd_p4_scalar_step.py"}      # the operator package's own docstring, and the packet and phi steps, off and called by nothing else
     blob = lambda p: hashlib.sha1(b"blob %d\0" % len(p.read_bytes()) + p.read_bytes()).hexdigest()
     assert blob(ROOT / "engine/sd_p4_coupled_step.py").startswith("58600f50")    # F21 untouched
 
