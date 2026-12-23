@@ -13,7 +13,7 @@ import pytest
 from scipy.optimize import brentq
 
 from engine import atomic_io, sd_p4_constrained_step as step
-from engine.sd_p4_weak_shift import geometry_solver, wall_ops5
+from engine.sd_p4_weak_shift import action, geometry_solver, wall_ops5, wall_solved
 from engine.sd_p4_weak_shift.action import Action
 from engine.sd_p4_weak_shift.wall_ops import closed
 
@@ -491,3 +491,148 @@ def test_the_outside_reader_still_has_the_old_wall_rows():
     for raw, d in ((read["H"], gap[:32]), (read["M"], gap[32:64])):
         assert np.abs(raw[-2:]).max() > 5 * np.abs((raw - d)[-2:]).max()
         assert not np.any(d[:-2])
+
+
+# ---------- the solved wall (wall_solved), by name only
+K_WALL = [brentq(lambda x: np.sin(x) - x * np.cos(x), np.pi * (i + .01), np.pi * (i + .4999)) / 12 for i in (1, 2, 3)]
+
+
+def modes(n):
+    """Matter at the wall made of the wave equation's own modes there: q' = 0 and q''' + 2 q''/R = 0."""
+    b = [np.sinc(k * (np.arange(n) + .5) * 12 / n / np.pi) for k in K_WALL]
+    return np.column_stack([.05 + .1 * b[0] + .05 * b[1], np.sqrt(2) + .15 * b[0] - .05 * b[2]]), np.column_stack([.03 - .1 * b[0] + .05 * b[1], .02 + .1 * b[1]])
+
+
+def solved(m=16, n=128, dt=1 / 32, scope="made up"):
+    return replace(setting(m, n, dt, scope), wall=step.SOLVED)
+
+
+def own_rate_gap(s):
+    """One stage moved both ways along its own motion and solved again: the rate of the solved K and wall mass, less what the equations on that stage say."""
+    x = step.initialize(s, *modes(s.n), enabled=True)
+    g, e, o = step.solve_stage(s, x.q, x.p, x.x_w, x.warm, "at"), 2.**-7, {}
+    for i in (-2, -1, 1, 2):
+        k = step.solve_stage(s, x.q + i * e * g.dq, x.p + i * e * g.dp, x.x_w + i * e * g.dx_w, g.warm, "moved")
+        o[i] = np.array([k.K, k.wall["mass"]])
+    return np.abs((8 * (o[1] - o[-1]) - (o[2] - o[-2])) / (12 * e) - np.array([g.Kdot, g.wall["power"]]))
+
+
+def test_solved_wall_rows_are_exact():
+    # another route to the same weights: with p(z) = w + z^2 g(z), g is the quartic through (x_i - w) / z_i^2
+    last = wall_solved.NODES[1:]
+    L = lambda a, z: prod(((z - t) / (a - t) for t in last if t != a), start=F(1))
+    for z in (F(1, 2), F(3, 2)):
+        want = [z**2 * L(a, z) / a**2 for a in last]
+        assert wall_solved.ghost(z) == (1 - sum(want), *want)
+    want = [2 * L(a, F(0)) / a**2 for a in last]
+    assert wall_solved.bend() == (-sum(want), *want)
+    for m in (8, 64):
+        c, old = wall_solved.closure(m), closed(m)
+        assert c["D1"][:-2].tobytes() == old[0][:-2].tobytes() and c["D2"][:-2].tobytes() == old[1][:-2].tobytes()
+        assert not np.any(c["D1"][-2:, :m - 5]) and not np.any(c["bent"][:-5])
+        z, stencil = np.arange(m) + .5 - m, np.array([-1, 16, -30, 16, -1]) / 12
+        for k in wall_solved.POWERS[1:]:                                                          # the last row makes of z^k what the difference makes of it with the true ghosts
+            assert abs(c["D2"][-1] @ z**k * (12 / m)**2 - stencil @ (z[-1] + np.arange(-2., 3.))**k) < 1e-9
+            assert abs(c["bent"] @ z**k * (12 / m)**2 - 2 * (k == 2)) < 1e-9
+    with pytest.raises(ValueError):
+        wall_solved.closure(7)
+
+
+def test_the_matter_basis_fits_a_round_wall_and_the_old_one_does_not():
+    n, y = 32, np.random.default_rng(3).standard_normal(32)
+    r = 12 - np.linspace(0., .15, 8)
+    P, G = wall_solved.basis(n, 12., r)
+    d = np.linalg.lstsq(np.vander(r - 12, 7, increasing=True), P @ y, rcond=None)[0]                                      # any shells: the end is one polynomial of sixth degree in r
+    assert abs(d[1]) < 1e-9 and abs(6 * d[3] + 2 / 12 * 2 * d[2]) < 1e-6 * abs(d[2]) and abs((G @ y)[0]) < 1e-13
+    err = {}
+    for name, make in (("old", action.basis), ("new", wall_solved.basis)):
+        for n in (128, 256):
+            z, w = np.polynomial.legendre.leggauss(16)
+            r, c = ((np.arange(2 * n)[:, None] + (1 + z) / 2) * 6 / n).ravel(), (np.arange(n) + .5) * 12 / n
+            P, G = make(n, 12., r)
+            w, u = np.tile(w, 2 * n) * r * r, np.sinc(K_WALL[0] * c / np.pi)
+            err[name, n] = np.abs(np.linalg.solve((P.T.multiply(w) @ P).toarray(), -(G.T.multiply(w) @ (G @ u))) + K_WALL[0]**2 * u).max()
+    assert err["old", 128] < 2.3 * err["old", 256] and err["new", 128] > 3.5 * err["new", 256] and err["new", 256] < 1e-2 * err["old", 256], err
+
+
+def test_solved_wall_jacobian():
+    m, rng = 16, np.random.default_rng(5)
+    c, z = wall_solved.closure(m), 1e-2 * rng.standard_normal(3 * m + 2)
+    src, at, load, v = rng.standard_normal((5, m)), rng.standard_normal(5), rng.standard_normal(m + 1), rng.standard_normal(3 * m + 2)
+    want = wall_solved.equations(z + 1e-30j * v, src, at, load, c, .01).imag / 1e-30
+    assert np.abs(wall_solved.jacobian(z, src, load, c, .01) @ v - want).max() < 1e-12 * np.abs(want).max()
+
+
+def test_the_equations_hold_on_the_wall_and_the_balance_there_closes():
+    s = solved(32, 256)
+    x = step.initialize(s, *modes(s.n), enabled=True)
+    g = step.solve_stage(s, x.q, x.p, x.x_w, x.warm, "wall")
+    assert set(g.residual) == set(step.SOLVED_LIMITS) and all(g.residual[k] <= v for k, v in step.SOLVED_LIMITS.items())
+    assert 0 < abs(g.wall["H_raw"]) < 1e-6 and 0 < g.wall["M_raw"] < 1e-6                    # the witnesses don't share the solve's rows: small, and not nothing
+    gap = {w: own_rate_gap(replace(s, wall=w)) for w in step.WALLS}
+    assert all(np.all(5 * gap[step.SOLVED] < gap[w]) for w in ("degree 4", "degree 5")), gap
+    assert np.all(own_rate_gap(solved(16, 256)) > 20 * gap[step.SOLVED])
+
+
+@pytest.mark.parametrize("fault", ("old matter basis", "A by differences"))
+def test_two_of_the_three_parts_are_not_enough(monkeypatch, fault):
+    s = solved(64, 512)
+    good = own_rate_gap(s)
+    monkeypatch.setattr(step, "_grids", {})
+    monkeypatch.setattr(wall_solved, "_nodes", {})
+    if fault == "old matter basis":
+        monkeypatch.setattr(wall_solved, "basis", action.basis)
+    else:
+        def fitted(self, q, p, m):
+            """r^3 A / X^3 from the older walls' own rows for A: differences, and the face weights at the wall."""
+            r, L = (np.arange(m) + .5) * 12 / m, self.L.reshape(self.n, -1)[:, 0]
+            P, G = wall_solved.basis(self.n, 12., r)
+            k = (2 * np.arange(m) + 1) * (self.n // m) // 2                                        # the rows lie between two shells
+            j = -((P @ self.solve(p)) * (G @ q)).sum(1) * ((L[k - 1] + L[k]) / 2)**3
+            _, _, DA, face = wall_ops5.closed5(m)
+            A = np.linalg.solve(DA + np.diag(3 / r), j)
+            return np.r_[r**3 * A, face @ (r**3 * A)]
+        monkeypatch.setattr(wall_solved.WallAction, "moment", fitted)
+    bad = own_rate_gap(s)
+    assert bad[1] > 3 * good[1] and (fault != "old matter basis" or bad[0] > 3 * good[0]), (good, bad)              # A is in the wall mass only
+
+
+def test_solved_wall_is_by_name_whole_and_separate(two, tmp_path):
+    s, x, t = two
+    new = solved()
+    y = step.initialize(new, *bump(new.n), enabled=True)
+    u = step.trial(new, y, enabled=True)
+    assert s.wall == "degree 4" and [g.sha() for g in step.trial(s, x, enabled=True).stages] == [g.sha() for g in t.stages]
+    path = tmp_path / "c.json"
+    f = step.seal_initial(new, path, y, enabled=True)
+    f = step.accept(new, path, u, expected=f, enabled=True)
+    back = step.resume(new, path.read_bytes(), expected=f)
+    assert step.trial(new, back, enabled=True).after.sha() == step.trial(new, u.after, enabled=True).after.sha()
+    for other in ("degree 4", "degree 5"):
+        with pytest.raises(step.Refused):
+            step.resume(replace(new, wall=other), path.read_bytes(), expected=f)
+    with pytest.raises(step.Refused, match="256 rows"):
+        solved(128, 1024, scope="a real one").check()
+    solved(step.ROWS, 1024, scope="a real one").check()
+    with pytest.raises(step.Refused, match="CB2"):
+        step.solve_stage(new, x.q, x.p, 0., y.warm, "static", background=np.zeros((5, 1)))
+    # a wall value that jumps must not throw the solve off the K < 0 branch
+    far = step.solve_stage(new, y.q, y.p, 2e-3, y.warm, "jump")
+    assert abs(far.K - step.solve_stage(new, y.q, y.p, 0., y.warm, "stay").K) < 1e-2 * abs(far.K)
+
+
+def test_fourth_order_in_time_on_the_solved_wall():
+    ends = []
+    for k in (1, 2, 4):
+        s = solved(12, 72, .05 / k)
+        x, _ = run(s, modes, 4 * k)
+        ends.append(np.r_[x.q.ravel(), x.p.ravel(), x.x_w])
+    assert np.abs(ends[0] - ends[1]).max() > 12 * np.abs(ends[1] - ends[2]).max()
+
+
+def test_a_wave_reaches_the_wall_as_a_separate_solver_says():
+    """On coarse rows, up to the highest pressure. The full bounce at 256 rows is research/sd_p4_f23/bounce.py."""
+    from research.sd_p4_f23 import bounce
+    a = bounce.main(64, 256, 32, 4.25)
+    assert a[0, 6] < 1e-6 and abs(a[-1, 6] - bounce.PRESSURE[1]) < 1e-7                      # of 8.6e-4
+    assert np.abs(a[:, 4] - a[0, 4] - a[:, 5]).max() < 2.5e-4 and a[0, 4] - a[-1, 4] > 2.5e-3               # 1.8e-4 here, 5.7e-8 at 256 rows

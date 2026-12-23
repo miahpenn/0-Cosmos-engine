@@ -61,6 +61,7 @@ class Settings:
     def check(self):
         _need(type(self.field) is S.Settings and type(self.roster) is tuple and all(type(k) is Packet for k in self.roster), "field settings and a tuple of Packets")
         self.field.check()
+        _need(self.field.wall != S.SOLVED, "packets have no jumps worked out for the solved wall: A is an integral there, and theirs isn't in it")
         for k in self.roster:
             _need(type(k.name) is str and k.name.strip() and all(type(x) is float and np.isfinite(x) for x in (k.count, k.mass, k.L2)), "packet: a name and floats")
             _need(k.count >= 0 and k.mass > 0 and k.L2 >= 0, "packet: count, mass, L2")
