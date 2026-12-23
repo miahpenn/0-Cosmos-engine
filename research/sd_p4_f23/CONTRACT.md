@@ -126,6 +126,17 @@ One solved stage, the same q and p on every grid, 2048 shells, made-up matter th
 | mass at the wall, degree 4 | 4.0e-7 | 3.0e-8 | 2.2e-9 | 3.2e-10 |
 | mass at the wall, degree 5 | 2.3e-7 | 6.5e-9 | 2.1e-10 | 6.9e-12 |
 
+**That table is one matter only, and it does not generalise.** A second made-up matter, 1024 shells, error against 256 rows of degree 5:
+
+| | 32 rows | 64 | 128 |
+|---|---|---|---|
+| K, degree 4 | 5.9e-8 | 1.3e-10 | 8.8e-11 |
+| K, degree 5 | 1.5e-7 | 4.2e-9 | 1.2e-10 |
+| mass at the wall, degree 4 | 2.0e-7 | 6.1e-10 | 3.8e-10 |
+| mass at the wall, degree 5 | 5.3e-7 | 1.6e-8 | 5.1e-10 |
+
+Degree 5 is the worse one here on every grid. Degree 4 is helped by errors that cancel: its K error changes sign between 64 and 128 rows. Degree 5 only makes the ghosts smoother. Neither wall asks H or the lapse equation to hold on the wall itself, so degree 5 is not a repair of the wall and is not to be used as one.
+
 With a quiet wall K gains the same way (5.7e-11 to 2.5e-12 at 128 rows). X away from the wall does not change: the inside sets it.
 
 In motion (T = 0.5, 1024 shells, step 1/128):
