@@ -219,7 +219,7 @@ def jacobian(z, src, load, c, x_w):
 def blocks(res):
     m = (len(res) - 2) // 3
     top = lambda a: float(np.max(np.abs(a)))
-    return dict(H=top(res[:m]), M=top(res[m:2 * m]), Hwall=abs(float(res[2 * m])), cmc=top(res[2 * m + 1:3 * m + 1]), Cwall=abs(float(res[3 * m + 1])))
+    return dict(H=top(res[:m]), Aintegral=top(res[m:2 * m]), Hwall=abs(float(res[2 * m])), cmc=top(res[2 * m + 1:3 * m + 1]), Cwall=abs(float(res[3 * m + 1])))
 
 
 def raw(z, src, at, load, c, x_w):

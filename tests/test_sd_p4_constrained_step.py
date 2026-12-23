@@ -568,6 +568,7 @@ def test_the_equations_hold_on_the_wall_and_the_balance_there_closes():
     x = step.initialize(s, *modes(s.n), enabled=True)
     g = step.solve_stage(s, x.q, x.p, x.x_w, x.warm, "wall")
     assert set(g.residual) == set(step.SOLVED_LIMITS) and all(g.residual[k] <= v for k, v in step.SOLVED_LIMITS.items())
+    assert "M" not in g.residual                                                             # A against its integral is no reading of the momentum constraint
     assert 0 < abs(g.wall["H_raw"]) < 1e-6 and 0 < g.wall["M_raw"] < 1e-6                    # the witnesses don't share the solve's rows: small, and not nothing
     gap = {w: own_rate_gap(replace(s, wall=w)) for w in step.WALLS}
     assert all(np.all(5 * gap[step.SOLVED] < gap[w]) for w in ("degree 4", "degree 5")), gap
@@ -613,7 +614,10 @@ def test_solved_wall_is_by_name_whole_and_separate(two, tmp_path):
             step.resume(replace(new, wall=other), path.read_bytes(), expected=f)
     with pytest.raises(step.Refused, match="256 rows"):
         solved(128, 1024, scope="a real one").check()
-    solved(step.ROWS, 1024, scope="a real one").check()
+    with pytest.raises(step.Refused, match="made-up scopes only"):                              # enough rows, and a slope receipt couldn't help
+        step.initialize(solved(step.ROWS, 1024, scope="a real one"), *bump(1024), enabled=True)
+    with pytest.raises(step.Refused, match="made-up scopes only"):
+        step.trial(solved(step.ROWS, 1024, scope="a real one"), y, enabled=True)
     with pytest.raises(step.Refused, match="CB2"):
         step.solve_stage(new, x.q, x.p, 0., y.warm, "static", background=np.zeros((5, 1)))
     # a wall value that jumps must not throw the solve off the K < 0 branch

@@ -177,14 +177,16 @@ With all three it no longer depends on the shells (1024 to 4096). The rows set i
 
 At 256 rows S is within 5.9e-9, D within 2.8e-9 and the wall pressure within 1.8e-10 of 8.6e-4. The largest gaps come at t = 3.5, as the wave arrives, and not at the end.
 
-That run was made with the test code the engine file was written from. `bounce.py` repeats the 256-row one through the engine's own `trial()`: K, the wall mass and the wall pressure agree with it to 1e-12 at every step, and q at the end to 1e-13. At t = 7, less Finch: K -3.0e-10, X_w 4.1e-9, A_w -5.0e-12, wall mass 7e-10.
+That run was made with the test code the engine file was written from. `bounce.py` repeats the 256-row one through the engine's own `trial()`: K, the wall mass and the wall pressure agree with it to 4e-12 at every step, and q at the end to 2e-13. (Run on `a2c0f347`. What came after changed a name and a refusal, no arithmetic.) At t = 7, less Finch: K -3.0e-10, X_w 4.1e-9, A_w -5.0e-12, wall mass 7e-10.
 
-**Standard: 256 rows, for now** (Jeremiah, Dec 23). 128 is too coarse for an arriving wave. The solved wall refuses fewer outside made-up scopes. The older walls are not held to it, so that what ran on them can still be repeated.
+**Standard: 256 rows, for now** (Jeremiah, Dec 23). 128 is too coarse for an arriving wave. It is the least this wall will take outside made-up scopes. The older walls are not held to it, so that what ran on them can still be repeated.
+
+**Made-up scopes only.** A start's receipt vouches for its slope at the wall. This basis also takes q''' + 2 q''/R = 0 there and would bend a start to it without a word. Until that is bound to the start as well, any other scope is refused, on any number of rows.
 
 **Worse in places.** At the moment of contact in flat space, the new matter basis is about 5 times further off at the wall point than the old one at 128 and 256 shells, and level at 512. After the bounce it is 60 times closer over all shells.
 
 **The step's limit** holds: the largest frequency times the shell width is 3.191, was 3.189.
 
-**Raw readers.** `H_raw` (a fit with no slope assumed) and `M_raw` (differences of A) are in every stage's wall record. The solve doesn't use them. `readback()` still closes the wall its own old way, as in section 9.
+**Raw readers.** The residual `Aintegral` only says that A is its integral. It is not the momentum constraint. `H_raw` (a fit with no slope assumed) and `M_raw` (differences of A) are in every stage's wall record. The solve doesn't use them. `readback()` still closes the wall its own old way, as in section 9.
 
-**Not covered.** Packets: the packet step refuses this wall, because their jumps are not in A's integral. A moving medium, strong fields, long times, the archived recipe, live or activation. No CB2, N1 or F20 verdict carries over. Every identity changes with the code, so checkpoints made before this do not resume, whatever their wall. A start's receipt still vouches for its slope at the wall only. This basis also takes q''' + 2 q''/R = 0 there, and nothing checks that a start has it.
+**Not covered.** Packets: the packet step refuses this wall, because their jumps are not in A's integral. A moving medium, strong fields, long times, the archived recipe, live or activation. No CB2, N1 or F20 verdict carries over. Every identity changes with the code, so checkpoints made before this do not resume, whatever their wall.

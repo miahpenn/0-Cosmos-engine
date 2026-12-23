@@ -421,7 +421,7 @@ AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS = {
 
 # F23 constrained step and its CB2 operator: default-off, no caller, exact blobs only.
 AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS = {
-    "engine/sd_p4_constrained_step.py": "9e98c72a7d78ab5eee8574269a831ad6214c373f",
+    "engine/sd_p4_constrained_step.py": "351712c0c045fbc5dfeb155a0aac57765f741162",
     "engine/sd_p4_weak_shift/__init__.py": "2876ea30b70c0bcc61e5f0af1e4c050f7a1c461a",
     "engine/sd_p4_weak_shift/action.py": "de1968846e858c2c5a4209d7bdcbe6bdad21a948",
     "engine/sd_p4_weak_shift/geometry_solver.py": "c4887b779c31063722b243c9c82654dc71e7d04a",
@@ -429,7 +429,7 @@ AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS = {
     "engine/sd_p4_weak_shift/shift_proposal.py": "3fddda221817497e1b925366e4e61165875f3718",
     "engine/sd_p4_weak_shift/wall_ops.py": "3abd71d0ef6d40b29e3bb1a9b6315b0b8f64ab96",
     "engine/sd_p4_weak_shift/wall_ops5.py": "5bb9963d686bf8cfe9eec471caf5df181b315dda",
-    "engine/sd_p4_weak_shift/wall_solved.py": "602ae6c9a9768aab4c9e33bb081198ae8bcf33bd",
+    "engine/sd_p4_weak_shift/wall_solved.py": "952d5724f72d220886e837a65944a2f712917dff",
 }
 
 

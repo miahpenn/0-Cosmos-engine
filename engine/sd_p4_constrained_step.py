@@ -47,9 +47,10 @@ SLOPE = 1e-6                    # the CB2 input gate's cap on the start's true s
 # "solved wall" is wall_solved: the equations hold on the wall itself, A is its own integral, and the matter's basis fits a round wall. By name only, and none of them cover it either.
 SOLVED = "solved wall"
 WALLS = MappingProxyType({"degree 4": closed, "degree 5": closed5, SOLVED: wall_solved.closure})
-# Its solve has no face rows: the two borders are H and the lapse equation on the wall.
-SOLVED_LIMITS = MappingProxyType(dict(H=1e-12, M=1e-13, Hwall=1e-12, cmc=1e-12, Cwall=1e-12, step=1e-10, shift=1e-12, velocity=1e-12))
-ROWS = 256                      # the standard number of rows for now (Jeremiah, Dec 23 2026). The solved wall holds to it outside made-up scopes; the older walls keep what they ran with
+# Its solve has no face rows: the two borders are H and the lapse equation on the wall. Aintegral is A against its own integral. It is not the momentum constraint: that is read by
+# differences, on its own, as M_raw in the stage's wall record.
+SOLVED_LIMITS = MappingProxyType(dict(H=1e-12, Aintegral=1e-13, Hwall=1e-12, cmc=1e-12, Cwall=1e-12, step=1e-10, shift=1e-12, velocity=1e-12))
+ROWS = 256                      # the standard number of rows for now (Jeremiah, Dec 23 2026). The least the solved wall will take outside made-up scopes; the older walls keep what they ran with
 MADE_UP = "made up"             # a scope that begins so may run without a receipt, and stays unqualified
 PINS = MappingProxyType({
     "action.py": "557e35da901e28f103142c5a19e4f05a2f87236438d86aa5156443392ab1d113",
@@ -143,6 +144,8 @@ class Settings:
         _need(type(self.scope) is str and self.scope.strip(), "scope")
         _need(type(self.wall) is str and self.wall in WALLS, "a wall operator by its name")
         _need(self.wall != SOLVED or self.m >= ROWS or self.scope.startswith(MADE_UP), f"the solved wall takes {ROWS} rows or more outside made-up scopes")
+        # its basis would bend a start to q''' + 2 q''/R = 0 at the wall without a word, and a SlopeReceipt says nothing about that
+        _need(self.wall != SOLVED or self.scope.startswith(MADE_UP), "the solved wall is for made-up scopes only, until a receipt vouches for q''' + 2 q''/R = 0 at the wall as well as the slope")
         return self
 
     def identity(self):
