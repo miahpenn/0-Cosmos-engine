@@ -389,7 +389,8 @@ def test_off_by_default_and_called_by_nothing():
     x = step.initialize(s, *pulse(96), NEAR, enabled=True)
     with pytest.raises(step.Refused, match="off by default"):
         step.trial(s, x)
-    assert [p.name for p in (ROOT / "engine").rglob("*.py") if "sd_p4_packet_step" in p.read_text() and p.name != "sd_p4_packet_step.py"] == []
+    users = {p.name for p in (ROOT / "engine").rglob("*.py") if "sd_p4_packet_step" in p.read_text()} - {"sd_p4_packet_step.py"}
+    assert users <= {"sd_p4_scalar_step.py"}                # the same step with phi moving, itself off and called by nothing
 
 
 def test_refusals(met):
