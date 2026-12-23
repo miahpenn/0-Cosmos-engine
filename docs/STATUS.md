@@ -1,5 +1,53 @@
 # Engineering status
 
+## Verified update — 2026-12-23 UTC
+
+Source checked at [`4a373778`](https://github.com/miahpenn/0-Cosmos-engine/commit/4a373778619a7455df0b9912cf7db733cc09c8ec) (merged packet-reader correction). The December 15 snapshot and earlier overlays remain below as dated records. Use [live main](https://github.com/miahpenn/0-Cosmos-engine/commits/main/), [Issue #135](https://github.com/miahpenn/0-Cosmos-engine/issues/135) and the [opt-in index](OPT_IN_INDEX.md) for source, gates and selectors respectively.
+
+**Scientific admission and acceptance-oracle flags remain false. No live production run or activation was cleared by these results.** The current integrated S/D build is at P4 spatial hookup (step 2 of research → spatial hookup → P3 live hookup → activation). The constrained research step and the ordinary production engine are distinct callers and charts.
+
+### Source and scope
+
+| Area | Merged implementation and limit |
+| --- | --- |
+| Earlier native wall path | [#676](https://github.com/miahpenn/0-Cosmos-engine/pull/676) adds the explicit R3 install/checkpoint; [#678](https://github.com/miahpenn/0-Cosmos-engine/pull/678) guards stale tensor bindings. The installed evidence ends at tick 6; no tick 7 inferred. |
+| F21/F22 earlier trial | [#687](https://github.com/miahpenn/0-Cosmos-engine/pull/687) is the detached zero-shift field-only trial; [#688](https://github.com/miahpenn/0-Cosmos-engine/pull/688) adds atomic manufactured checkpoint/acceptance. Neither is the new isotropic-with-shift packet caller. Do not transfer a verdict across these paths. |
+| F32 measure bridge | [#690](https://github.com/miahpenn/0-Cosmos-engine/pull/690), fresh-start-only, default off, corrects regular-centre dust shell volume for dark matter and baryons. Native V1 remains the destination; restart/ledger, ring-band miss and central residual remain separate open items. |
+| F23 constrained field step | [#691](https://github.com/miahpenn/0-Cosmos-engine/pull/691) re-solves geometry from the same-stage canonical matter and wall number on the shifted isotropic chart; [#693](https://github.com/miahpenn/0-Cosmos-engine/pull/693) adds an opt-in veto before consuming stage rates and a manufactured-only caller. [Contract](../research/sd_p4_f23/CONTRACT.md). Off by default, no ordinary production caller; fixed medium. |
+| F20 constrained packets | [#694](https://github.com/miahpenn/0-Cosmos-engine/pull/694), main `006f4fd1`, adds gravity-only thin shells with explicit jump/kink terms, exact meeting checks, and empty-roster delegation. [Packet contract](../research/sd_p4_f20/PACKETS.md). [#695](https://github.com/miahpenn/0-Cosmos-engine/pull/695) expands the diagnostic reader's exclusion to the actual swept packet interval and its stencil dependencies, and corrects the F23 wall-note attribution. No change to stepping arithmetic or default selection. |
+
+### Scoped evidence and retained counterexamples
+
+The following are completed bounded research experiments, not a claim that the shared equations are physically established. Empirical refinement and reference allowances are not rigorous continuum error bounds. Results are recorded from the archived evidence packages; the archives themselves are not embedded in this repository.
+
+| Witness | Outcome and limit |
+| --- | --- |
+| F23 / CB1 / CB2 | Original F23 **FAIL** (archived start incompatible with reflecting wall); CB1 **FAIL** (64-row centre H′ cap). CB2 **PASS 17/17** for one smooth closed-box, sizing-model-selected control, ω=1.85, phase π/4. Max absolute H′ at 64/128/256 rows: at t=0, 1.69e−8 / 1.23e−9 / 7.9e−11; t=16, 3.17e−8 / 2.20e−9 / 1.35e−10. 24 frames retained; counted frozen prediction ratios 0.963–1.008. Scope amendment accepts CB2 only within its input and resolution limits; prior FAILs stand. F31 is no longer a dependency of that scoped control, not a stellar pass. The Neumann-cubic wall error remains separate and open. |
+| N1 field-only, original unsmoothed pulse | **PASS 6/6** on `df8606f0`: moving versus held geometry, common wall proper time, areal aperture 0.25. First energy peak later by 2.0129e−3 ± 1.1e−5 (0.12%) and lower by 4.9198e−7 ± 2.7e−11 (1.04%); allowances empirical. All 26,880 stage checks within their gates. Independent current/response readback met F16 and F18 for this 128-row field-only path; 64-row momentum miss and wall floor retained. Most of the peak change is box motion and clock, not strong self-gravity. |
+| F16 recipe with packets | **MET 14/14** on first slice only at 128 rows, 768/1536 shells; no evolution or checkpoint. All-row H′ with probe error 1.1e−8 versus 1e−7; corrected native M including correction allowance ≈1.9e−13 versus 2e−12, solve M ≤7e−18. Raw native M ≈1.01e−8 is recorded; correction is the native stencil's error on the declared packet shear away from crossings. The 64-row corrected M ≈3.33e−12 fails and remains diagnostic. F18/F21/F22 for the packet path were met on the manufactured cases of the reviewed #694 head only, not automatically on other callers. |
+| F20 recipe machinery | **PASS 11/11**, one offline attempt on `006f4fd1`, card `9663f30b`, no retry or retuning. No-packet parity first: 11,730 exact entries on 769 rows against the accepted N1 log `2bb04642`. Worst combined reference gap plus entire coarse–fine reference change **43.90%** of budget (meeting radius); own refinement **13.33%** (central D). At 128 rows H ≤3.44e−11 (limit 2e−10), corrected M ≤1.01e−12 (limit 8e−12), solve M ≤1.43e−17 (limit 2e−12). One meeting at wall time 1.218219, areal radius 3.715521; law error ≤6e−15. Restart cut and continuous saved indices verified. Independent saved-data readback checked both archive hashes, all 210 manifest entries, exact N1 values, and all 11 score lines. |
+| F20 diagnostic limits | 64-row corrected M reaches 9.3e−12; late base M′ reaches 8.5e−6; judged-run H′ reaches about 2e−6. These were reported, not promoted into moving-run caps after the readout. Packet-on versus moving/no-packet N1: first peak 0.006007 wall-time units later, 2.059% lower; diagnostic only, dominated by box response. This is not the same contrast as moving-vs-held N1, not a measurement of local transfer, and the thin shells do not establish S/D quanta. No reflection, production, or moving-medium qualification follows. |
+
+### Evidence identifiers
+
+Keep the original results and their failures; hashes identify archived bytes, not scientific correctness or a replacement for the original files.
+
+| Archived package | SHA-256 |
+| --- | --- |
+| F23-CB2 committed result ZIP | `11e3c7aeff08044140d20a15dfc879a42ee437e94ae79a451236e2c9a72bac7f` |
+| `F23-N1-result-bigL.zip` | `e69debf57e0b59ce7f49cf826d91622a0c4165af913415df6c0d6feba268c21a` |
+| `F16-recipe-slice-result-bigL.zip` | `940f80c462d559ed1fa8fad7fd9203860ac7f3934a749ff3255be2625a6a18ff` |
+| `F20-run-card-bigL-r2.zip` | `f5ffdc65a0ee88aa184b2c40451a5a3f013c7ae1d54da680d352115f55854000` |
+| `F20-result-bigL.zip` | `82cc6e3df04e3bcef764b59d5a7f1d3d47700d2b227bb9380ff2f595b11effb7` |
+| `F20-result-snapshots-bigL.zip` | `e10d7495d9d7e550b5711f6248e00b3d0fefaf1b50f40b8964b91a760542ec9a` |
+
+### Next boundary
+
+The current build target is a moving φ on the constrained step, explicitly default off, with F30a's existing equation and conventions carried forward for review rather than rederived. Prior F30a's same-stage closure and byte restart do not establish an independently enclosed nonzero exchange at restart; that check remains unresolved. Keep true φ-disabled parity distinct from β=0 coupling-off, and bind the shared exchange and normal-rate/shift mapping on the same consumed stage. F30b (floor-on turnaround control) is removed from the immediate build checklist by the owner; this does not modify an existing floor selector or constitute a turnaround verdict.
+
+No new recipe step, live pair, P3 live hookup, or activation is authorized by the offline F20 result. The next contract and exact-head evidence must close their own scope. Preserve distinct clocks, separate exchange owners, and negative/unresolved evidence; do not require a new run merely for documentation.
+
+
 ## Verified snapshot — 2026-12-15 UTC
 
 Source checked at [`577eb068`](https://github.com/miahpenn/0-Cosmos-engine/commit/577eb068a2cf9605d384c7dcfc1d0ca6f3234c19) (P4 wall refinement documentation). Use [live main](https://github.com/miahpenn/0-Cosmos-engine/commits/main/) for the latest source, [Issue #135](https://github.com/miahpenn/0-Cosmos-engine/issues/135) for active gates and ownership, and the [opt-in index](OPT_IN_INDEX.md) for defaults and entry points. This snapshot records durable changes, not a complete PR or run log.
