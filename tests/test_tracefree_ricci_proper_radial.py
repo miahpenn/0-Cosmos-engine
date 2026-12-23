@@ -1310,7 +1310,7 @@ def test_p4_constrained_step_authorizes_only_the_reviewed_blobs(tmp_path):
     )
 
     expected = {
-        "engine/sd_p4_constrained_step.py": "3eb43870e9336788b5e9ced18e554e3aa0cac6b0",
+        "engine/sd_p4_constrained_step.py": "e10715e4fdd09d688c040f1ef8e1122ad25918d4",
         "engine/sd_p4_weak_shift/__init__.py": "2876ea30b70c0bcc61e5f0af1e4c050f7a1c461a",
         "engine/sd_p4_weak_shift/action.py": "de1968846e858c2c5a4209d7bdcbe6bdad21a948",
         "engine/sd_p4_weak_shift/geometry_solver.py": "c4887b779c31063722b243c9c82654dc71e7d04a",

@@ -16,7 +16,7 @@ Every stage records the fits, as a diagnostic.
 Field only, fixed medium, no packets, no uniform background, reflecting wall. This is not F21 (sd_p4_coupled_step.py: zero shift, free evolution)
 and it does not use, change or inherit anything from it or from F22. No registered, installed or live entry route.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
@@ -359,32 +359,50 @@ class Trial:
     row: bytes
 
 
-def trial(s, state, *, enabled=False):
-    """One step. Returns a candidate and changes nothing, on disk or in `state`."""
+def trial(s, state, *, enabled=False, check=None):
+    """One step. Returns a candidate and changes nothing, on disk or in `state`.
+
+    An optional check(tag, tau, q, p, x_w, stage) must return True before
+    each solved stage is used, including the endpoint. Exceptions and any
+    other result refuse the trial. Checks see detached, read-only arrays.
+    """
     _need(enabled is True, "off by default")
     _need(type(state) is State and state.identity == s.identity(), "another setting, grid or code")
     _need(state.receipt or s.scope.startswith(MADE_UP), "unqualified: no receipt for the start's slope at the wall")
+    _need(check is None or callable(check), "stage check must be callable")
     h, stages, warm = s.dt, [], state.warm
 
-    def ask(q, p, x_w, tag):
+    def ask(q, p, x_w, tag, fraction):
         nonlocal warm
         g = solve_stage(s, q, p, x_w, warm, f"{state.index}:{tag}")
         _need(g.inputs_sha == inputs_sha(q, p, x_w) and all(g.sha() != o.sha() for o in stages), "a stage that belongs to other matter")
         r = np.arange(s.m + 1) * R / s.m
         shift = float(np.abs(r[:, None] * (shift_basis(s.m, R, np.minimum(r, R))[0] @ g.b)[:, None]).max())
         _need(h * (float((g.shell_N * g.shell_X).max()) + shift) <= REACH * R / s.n, "time step past the stable reach of the finest shell")
+        if check is not None:
+            def snapshot(a):
+                return np.frombuffer(a.tobytes(), dtype=a.dtype).reshape(a.shape)
+
+            view = replace(g, **{k: snapshot(v) for k in g.__slots__
+                                if isinstance(v := getattr(g, k), np.ndarray)})
+            try:
+                verdict = check(tag, (state.index + fraction) * h,
+                                snapshot(q), snapshot(p), float(x_w), view)
+            except Exception as exc:
+                raise Refused(f"stage check raised at {state.index}:{tag}") from exc
+            _need(verdict is True, f"stage check refused at {state.index}:{tag}")
         stages.append(g)
         warm = g.warm
         return g
 
     q, p, w = state.q, state.p, state.x_w
-    k1 = ask(q, p, w, "k1")
-    k2 = ask(q + h / 2 * k1.dq, p + h / 2 * k1.dp, w + h / 2 * k1.dx_w, "k2")
-    k3 = ask(q + h / 2 * k2.dq, p + h / 2 * k2.dp, w + h / 2 * k2.dx_w, "k3")
-    k4 = ask(q + h * k3.dq, p + h * k3.dp, w + h * k3.dx_w, "k4")
+    k1 = ask(q, p, w, "k1", 0.)
+    k2 = ask(q + h / 2 * k1.dq, p + h / 2 * k1.dp, w + h / 2 * k1.dx_w, "k2", .5)
+    k3 = ask(q + h / 2 * k2.dq, p + h / 2 * k2.dp, w + h / 2 * k2.dx_w, "k3", .5)
+    k4 = ask(q + h * k3.dq, p + h * k3.dp, w + h * k3.dx_w, "k4", 1.)
     mean = lambda f: h / 6 * (f(k1) + 2 * f(k2) + 2 * f(k3) + f(k4))
     q, p, w = q + mean(lambda g: g.dq), p + mean(lambda g: g.dp), w + mean(lambda g: g.dx_w)
-    end = ask(q, p, w, "end")
+    end = ask(q, p, w, "end", 1.)
     drift = dict(X=(end.x - k1.x) - mean(lambda g: g.Xdot), A=(end.A - k1.A) - mean(lambda g: g.Adot), K=(end.K - k1.K) - mean(lambda g: g.Kdot),
                  wall=(end.wall["mass"] - k1.wall["mass"]) - mean(lambda g: g.wall["power"]))
     row = _canon(dict(index=state.index + 1, before=state.sha(), stages=[g.sha() for g in stages],
