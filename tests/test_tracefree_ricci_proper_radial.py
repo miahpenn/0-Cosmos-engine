@@ -1310,13 +1310,14 @@ def test_p4_constrained_step_authorizes_only_the_reviewed_blobs(tmp_path):
     )
 
     expected = {
-        "engine/sd_p4_constrained_step.py": "e10715e4fdd09d688c040f1ef8e1122ad25918d4",
+        "engine/sd_p4_constrained_step.py": "d7ea03763ea5043731bc645cd7dd210081d5f1e3",
         "engine/sd_p4_weak_shift/__init__.py": "2876ea30b70c0bcc61e5f0af1e4c050f7a1c461a",
         "engine/sd_p4_weak_shift/action.py": "de1968846e858c2c5a4209d7bdcbe6bdad21a948",
         "engine/sd_p4_weak_shift/geometry_solver.py": "c4887b779c31063722b243c9c82654dc71e7d04a",
         "engine/sd_p4_weak_shift/scaling_proposal.py": "969cbfe856119b1cde396dd7e5fb97ed5eb324a1",
         "engine/sd_p4_weak_shift/shift_proposal.py": "3fddda221817497e1b925366e4e61165875f3718",
         "engine/sd_p4_weak_shift/wall_ops.py": "3abd71d0ef6d40b29e3bb1a9b6315b0b8f64ab96",
+        "engine/sd_p4_weak_shift/wall_ops5.py": "5bb9963d686bf8cfe9eec471caf5df181b315dda",
     }
     assert AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS == expected
     for path in expected:
@@ -1331,7 +1332,7 @@ def test_p4_packet_step_authorizes_only_the_reviewed_blob(tmp_path):
         SOURCE_BLOBS,
     )
 
-    expected = {"engine/sd_p4_packet_step.py": "3263a187fee775733af234bf30308920c66e7c91"}
+    expected = {"engine/sd_p4_packet_step.py": "f4b0562c9433ecb982b6eeb2e002bf59120dc87e"}
     assert AUTHORIZED_P4_PACKET_STEP_HEAD_BLOBS == expected
     for path in expected:
         assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS

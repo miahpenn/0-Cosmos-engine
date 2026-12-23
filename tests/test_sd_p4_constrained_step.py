@@ -1,6 +1,8 @@
 """The F23 constrained step on made-up matter, and the old CB2 numbers through the installed operator. No N1, archived or live state is stepped here."""
 from dataclasses import replace
+from fractions import Fraction as F
 import hashlib
+from math import prod
 import os
 from pathlib import Path
 import subprocess
@@ -8,9 +10,10 @@ import sys
 
 import numpy as np
 import pytest
+from scipy.optimize import brentq
 
 from engine import atomic_io, sd_p4_constrained_step as step
-from engine.sd_p4_weak_shift import geometry_solver
+from engine.sd_p4_weak_shift import geometry_solver, wall_ops5
 from engine.sd_p4_weak_shift.action import Action
 from engine.sd_p4_weak_shift.wall_ops import closed
 
@@ -414,3 +417,77 @@ def test_hook_is_still_off_by_default(two):
     assert not seen
     with pytest.raises(step.Refused, match="stage check must be callable"):
         step.trial(s, x, enabled=True, check=True)
+
+
+# ---------- the other wall rows (wall_ops5, #696), by name only
+def test_degree_five_wall_rows_are_exact_and_only_the_wall_moves():
+    for z in (F(0), F(1, 2), F(3, 2)):
+        w = wall_ops5.extension(z)
+        assert all(sum(a * t**k for a, t in zip(w, wall_ops5.NODES)) == z**k for k in wall_ops5.POWERS)
+        # the same weights by another route: Lagrange's polynomial for each node times 1 + s (z - node), s set by a zero slope at the wall
+        for a, node in zip(w, wall_ops5.NODES):
+            others = [t for t in wall_ops5.NODES if t != node]
+            L = lambda x: prod(((x - t) / (node - t) for t in others), start=F(1))
+            d = L(F(0)) * sum(-1 / t for t in others)
+            assert a == L(z) * (1 - d / (L(F(0)) - node * d) * (z - node))
+    for m in (8, 32, 128):
+        new, old = wall_ops5.closed5(m), closed(m)
+        assert all(a[:-2].tobytes() == b[:-2].tobytes() and a[-2:].tobytes() != b[-2:].tobytes() for a, b in zip(new[:3], old[:3]))
+        assert not any(np.any(a[-2:, :m - 5]) for a in new[:3]) and not np.any(new[3][:-5])     # five rows deep: nearer the wall than a packet may come
+    with pytest.raises(ValueError):
+        wall_ops5.closed5(7)
+
+
+def test_the_wall_is_the_old_one_unless_named_and_the_two_do_not_mix(two, tmp_path):
+    s, x, t = two
+    assert s.wall == "degree 4" and step.Settings(*(getattr(s, k) for k in s.__slots__[:7])) == s
+    new = replace(s, wall="degree 5")
+    y = step.initialize(new, *bump(s.n), enabled=True)
+    u = step.trial(new, y, enabled=True)
+    assert all(a.tobytes() == b.tobytes() for a, b in zip(step._grid(s.m, s.n, s.wall)["ops"], closed(s.m)))
+    assert all(a.tobytes() == b.tobytes() for a, b in zip(step._grid(s.m, s.n, new.wall)["ops"], wall_ops5.closed5(s.m)))
+    assert new.identity() != s.identity() and u.stages[-1].sha() != t.stages[-1].sha()
+    assert [g.sha() for g in step.trial(s, x, enabled=True).stages] == [g.sha() for g in t.stages]     # after the other one has run
+    path = tmp_path / "c.json"
+    f = step.seal_initial(new, path, y, enabled=True)
+    assert step.accept(new, path, u, expected=f, enabled=True) == step.frontier(u.after) == step.frontier(step.resume(new, path.read_bytes(), expected=step.frontier(u.after)))
+    with pytest.raises(step.Refused):
+        step.resume(s, path.read_bytes(), expected=step.frontier(u.after))
+    with pytest.raises(step.Refused, match="another setting"):
+        step.trial(s, y, enabled=True)
+    for bad in ("", "degree 6", None, closed):
+        with pytest.raises(step.Refused, match="by its name"):
+            replace(s, wall=bad).check()
+
+
+def test_degree_five_wall_gains_an_order_in_a_whole_stage():
+    """Matter that touches the wall and keeps its conditions. The same q and p on every grid, one solved stage each. K and the wall mass against 128 rows of the new wall."""
+    n = 512
+    r = (np.arange(n) + .5) * 12 / n
+    k = [brentq(lambda x: np.sin(x) - x * np.cos(x), np.pi * (i + .01), np.pi * (i + .4999)) / 12 for i in (1, 2, 3)]      # zero slope at 12, and what follows from it
+    b = [np.sin(a * r) / (a * r) for a in k]
+    q = np.column_stack([.05 + .1 * b[0] + .05 * b[1], np.sqrt(2) + .15 * b[0] - .05 * b[2]])
+    v = np.column_stack([.03 - .1 * b[0] + .05 * b[1], .02 + .1 * b[1]])
+    one, got = np.ones(n), {}
+    p = np.asarray(Action(12., one, one, one, one, np.zeros(8), -.04, order=16).lift(q, v))
+    for m, wall in ((16, "degree 4"), (32, "degree 4"), (16, "degree 5"), (32, "degree 5"), (128, "degree 5")):
+        warm = np.zeros(3 * m + 2)
+        warm[2 * m] = -.02
+        g = step.solve_stage(replace(setting(m, n), wall=wall), q, p, 0., warm, "static")
+        got[m, wall] = np.array([g.K, g.wall["mass"]])
+    e = {i: np.abs(a - got[128, "degree 5"]) for i, a in got.items()}
+    assert np.all(e[16, "degree 5"] > 20 * e[32, "degree 5"]), e        # fifth order would be 32, fourth 16
+    assert np.all(e[32, "degree 5"] < e[32, "degree 4"]), e
+
+
+def test_the_outside_reader_still_has_the_old_wall_rows():
+    """readback() closes the wall its own way (lattice_wall, the degree-four ghosts). On a stage solved with the new rows its raw H and M show that difference, and nothing else."""
+    s = replace(setting(32, 256), wall="degree 5")
+    x = step.initialize(s, *full(s.n), enabled=True)
+    g = step.solve_stage(s, x.q, x.p, x.x_w, x.warm, "reader")
+    z = np.r_[g.x, g.A, g.K, g.N1, g.Kdot]
+    gap = geometry_solver.equations(z, g.source, closed(32)) - geometry_solver.equations(z, g.source, wall_ops5.closed5(32))
+    read = step.readback(s, g, x.q, x.p, x.x_w)
+    for raw, d in ((read["H"], gap[:32]), (read["M"], gap[32:64])):
+        assert np.abs(raw[-2:]).max() > 5 * np.abs((raw - d)[-2:]).max()
+        assert not np.any(d[:-2])

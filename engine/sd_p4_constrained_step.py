@@ -32,6 +32,7 @@ from .sd_p4_weak_shift.action import Action, basis, shift_basis
 from .sd_p4_weak_shift.scaling_proposal import scaled_candidate
 from .sd_p4_weak_shift.shift_proposal import candidate
 from .sd_p4_weak_shift.wall_ops import closed
+from .sd_p4_weak_shift.wall_ops5 import closed5
 
 R = 12.
 SCHEMA = "p4-f23-constrained-step-1"
@@ -42,6 +43,8 @@ LIMITS = MappingProxyType(dict(H=1e-12, M=1e-13, Xface=1e-14, cmc=1e-12, Nface=1
 REACH = .75
 CHART = "isotropic, r in [0, 12], shells at (i + 1/2) 12/n"
 SLOPE = 1e-6                    # the CB2 input gate's cap on the start's true slope at the wall. It is judged on a receipt, never on a fit
+# The operator's last two rows. "degree 4" is what CB2, N1 and F20 ran on, and the default. "degree 5" is wall_ops5: only when asked for by name, and none of their verdicts cover it.
+WALLS = MappingProxyType({"degree 4": closed, "degree 5": closed5})
 MADE_UP = "made up"             # a scope that begins so may run without a receipt, and stays unqualified
 PINS = MappingProxyType({
     "action.py": "557e35da901e28f103142c5a19e4f05a2f87236438d86aa5156443392ab1d113",
@@ -77,7 +80,7 @@ def _fix(a, shape, name):
 def operator_sha():
     """What is on disk now, for the record and for the restart identity."""
     here = Path(__file__).resolve().parent
-    out = {k: _sha((here / "sd_p4_weak_shift" / k).read_bytes()) for k in (*PINS, "wall_ops.py")}
+    out = {k: _sha((here / "sd_p4_weak_shift" / k).read_bytes()) for k in (*PINS, "wall_ops.py", "wall_ops5.py")}
     _need(all(out[k] == v for k, v in PINS.items()), "the operator is not the one CB2 judged")
     out["sd_p4_constrained_step.py"] = _sha(Path(__file__).read_bytes())
     return out
@@ -127,17 +130,19 @@ class Settings:
     medium: float               # fixed
     beta: float
     scope: str                  # what this run is allowed to be, in words. Goes into the identity
+    wall: str = "degree 4"      # which of WALLS. Goes into the identity
 
     def check(self):
         _need(type(self.m) is int and type(self.n) is int and self.m >= 8 and self.n % self.m == 0 and self.n // self.m >= 4, "rows and shells")
         _need(all(type(x) is float and np.isfinite(x) for x in (self.dt, self.unit, self.medium, self.beta)) and min(self.dt, self.unit, self.medium) > 0, "numbers")
         _need(type(self.scope) is str and self.scope.strip(), "scope")
+        _need(type(self.wall) is str and self.wall in WALLS, "a wall operator by its name")
         return self
 
     def identity(self):
         self.check()
         return _sha(_canon(dict(schema=SCHEMA, clock=CLOCK, m=self.m, n=self.n, dt=self.dt.hex(), unit=self.unit.hex(), medium=self.medium.hex(),
-                                beta=self.beta.hex(), scope=self.scope, operator=operator_sha())))
+                                beta=self.beta.hex(), scope=self.scope, wall=self.wall, operator=operator_sha())))
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,14 +231,14 @@ def no_current(j):
 _grids = {}
 
 
-def _grid(m, n):
-    if (m, n) not in _grids:
+def _grid(m, n, wall):
+    if (m, n, wall) not in _grids:
         r = (np.arange(m) + .5) * R / m
         z = r[-6:] - R                                      # six rows, no assumption about the slope at the wall
         V = np.linalg.inv(np.vander(z / (R / m), 6, increasing=True))
-        _grids[m, n] = dict(r=r, ops=closed(m), P=basis(n, R, r), Pw=basis(n, R, np.array([R])), F=shift_basis(m, R, r), Fw=shift_basis(m, R, np.array([R])),
+        _grids[m, n, wall] = dict(r=r, ops=WALLS[wall](m), P=basis(n, R, r), Pw=basis(n, R, np.array([R])), F=shift_basis(m, R, r), Fw=shift_basis(m, R, np.array([R])),
                             value=V[0], slope=V[1] / (R / m))
-    return _grids[m, n]
+    return _grids[m, n, wall]
 
 
 def to_shells(d, n, wall):
@@ -246,7 +251,7 @@ def to_shells(d, n, wall):
 def solve_stage(s, q, p, x_w, warm, tag, *, background=None):
     """Everything on one stage from one (q, p, x_w). `background` is for the static comparison with CB2 only; the step never passes it."""
     m, n = s.m, s.n
-    g = _grid(m, n)
+    g = _grid(m, n, s.wall)
     D1, D2, DA, face = g["ops"]
     r = g["r"]
     mu = np.full(n, s.medium)
@@ -424,7 +429,7 @@ def readback(s, stage, q, p, x_w, *, probe=2.**-10):
     def at(e):
         x, A, K, w = stage.x + e * stage.Xdot, stage.A + e * stage.Adot, stage.K + e * stage.Kdot, x_w + e * stage.dx_w
         xf = 1 + to_shells(x, s.n, w)
-        src = s.unit * Action(R, stage.shell_N, 1 / xf, 1 / xf, mu, zero, s.beta, order=16).point(q + e * stage.dq, p + e * stage.dp, _grid(s.m, s.n)["r"], 1 / (1 + x), np.full(s.m, s.medium))
+        src = s.unit * Action(R, stage.shell_N, 1 / xf, 1 / xf, mu, zero, s.beta, order=16).point(q + e * stage.dq, p + e * stage.dp, _grid(s.m, s.n, s.wall)["r"], 1 / (1 + x), np.full(s.m, s.medium))
         g = SimpleNamespace(a=one, b=one, X=1 + x, Aa=A, K=np.full(s.m, K), Lambda=zero, alpha=1 + stage.N1, beta=zero, B=zero)
         c = native_bssn_constraints(lattice_wall.bind(grid, g), g, rho=src[0], radial_momentum_source=src[1], kappa=1.)
         return np.array([c["H"], c["M"]])
