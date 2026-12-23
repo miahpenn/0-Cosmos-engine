@@ -431,6 +431,12 @@ AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS = {
 }
 
 
+# F20 packet step on the F23 constrained step: default-off, no caller, exact blob only.
+AUTHORIZED_P4_PACKET_STEP_HEAD_BLOBS = {
+    "engine/sd_p4_packet_step.py": "828d1bbf0cb06a1170b8a3a0444aaad7d6e95cc7",
+}
+
+
 # Bound wall source: narrow permit for the reviewed opt-in guard.
 AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS = {
     "engine/sd_p4_zero_step.py": "d935f605b07b017f67c6ccb4b29010ccfb5b128a",
@@ -449,6 +455,7 @@ def _drop_authorized_off_audit_paths(changed_paths: list[str], head_blob_of) -> 
             AUTHORIZED_P4_WALL_INSTALL_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS.get(path),
+            AUTHORIZED_P4_PACKET_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_BOUND_WALL_SOURCE_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_ZERO_STEP_HEAD_BLOBS.get(path),
             AUTHORIZED_P4_STAGE_CONSUMER_HEAD_BLOBS.get(path),

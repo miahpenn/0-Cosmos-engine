@@ -1,0 +1,42 @@
+none: 64 rows, 768 shells, step 1/128, code d42a9542, 129 common times
+   off the second code: wall X 2.1e-09, wall mass 9.1e-09, K 3.2e-09, S centre 0.0e+00, N centre 5.5e-09, r 1 9.2e-10, p 1 1.5e-10, clock 1 1.1e-09, areal 1 6.1e-09, r 2 6.8e-10, p 2 1.1e-10, clock 2 9.9e-10, areal 2 6.9e-09, meeting t 7.3e-10, meeting R 4.5e-09
+   solves: H 1.6e-15, M 1.4e-17, Xface 5.2e-18, cmc 2.3e-16, Nface 4.2e-22, step 1.0e-14, shift 5.8e-15, velocity 9.7e-27, shell balance 1.9e-13, drift X 3.8e-12, drift A 7.0e-13, drift K 4.8e-12, drift wall 1.4e-11
+   read back at 17 times: engine's reader on rows no packet cuts H' 2.4e-10, M' 3.4e-08; the solve's rows, all H' 2.7e-08, M' 4.1e-10
+   the jumps read from the rows on each side alone: no reading at 15 of 17 times, when the packets are too near each other. At the other 2, off the packets' own by 1.4e-04 of themselves. The shell balance holds to 2e-13 at every stage
+   the meeting off its exact law: speeds 8e-16, inside 9e-16, between 9e-16, outside 6e-16
+none: the second code against itself refined, [600, 256] to [1200, 512] (points, steps a unit): wall X 4.4e-11, wall mass 4.9e-08, r 1.4e-09, p 4.1e-10, S centre 0.0e+00, N centre 1.3e-07, meeting t 1.5e-09
+pulse: 32 rows, 384 shells, step 1/64, code d42a9542, 129 common times
+   off the second code: wall X 2.5e-08, wall mass 3.3e-07, K 1.1e-07, S centre 9.7e-07, N centre 2.0e-07, r 1 4.5e-08, p 1 2.8e-07, clock 1 9.5e-08, areal 1 1.5e-07, r 2 4.2e-08, p 2 4.5e-07, clock 2 1.9e-07, areal 2 3.1e-07, meeting t 2.0e-08, meeting R 7.3e-08
+   solves: H 3.9e-16, M 4.3e-18, Xface 3.5e-18, cmc 5.5e-17, Nface 1.7e-21, step 3.3e-15, shift 1.5e-14, velocity 3.2e-16, shell balance 1.8e-13, drift X 1.4e-08, drift A 5.3e-08, drift K 2.0e-08, drift wall 5.9e-08
+   read back at 17 times: engine's reader on rows no packet cuts H' 4.0e-05, M' 1.4e-05; the solve's rows, all H' 4.0e-05, M' 1.4e-05
+   the jumps read from the rows on each side alone: no reading at 17 of 17 times, when the packets are too near each other. The shell balance holds to 2e-13 at every stage
+   the meeting off its exact law: speeds 2e-15, inside 1e-16, between 2e-16, outside 2e-16
+pulse: 64 rows, 768 shells, step 1/128, code d42a9542, 129 common times
+   off the second code: wall X 8.1e-10, wall mass 3.0e-08, K 9.9e-09, S centre 2.0e-07, N centre 2.0e-08, r 1 9.0e-09, p 1 3.5e-08, clock 1 1.2e-08, areal 1 2.9e-08, r 2 6.8e-09, p 2 3.3e-08, clock 2 1.3e-08, areal 2 3.1e-08, meeting t 1.3e-08, meeting R 1.8e-08
+   solves: H 2.3e-15, M 9.0e-18, Xface 3.5e-18, cmc 2.8e-16, Nface 6.4e-22, step 9.2e-15, shift 3.4e-14, velocity 3.5e-16, shell balance 1.8e-13, drift X 1.2e-09, drift A 2.6e-09, drift K 2.1e-09, drift wall 6.4e-09
+   read back at 17 times: engine's reader on rows no packet cuts H' 3.8e-06, M' 2.4e-06; the solve's rows, all H' 3.8e-06, M' 2.4e-06
+   the jumps read from the rows on each side alone: no reading at 15 of 17 times, when the packets are too near each other. At the other 2, off the packets' own by 1.2e-03 of themselves. The shell balance holds to 2e-13 at every stage
+   the meeting off its exact law: speeds 5e-15, inside 3e-16, between 3e-16, outside 1e-16
+pulse: 64 rows, 768 shells, step 1/256, code d04335e4, 129 common times
+   off the second code: wall X 8.1e-10, wall mass 3.0e-08, K 1.0e-08, S centre 2.3e-07, N centre 2.0e-08, r 1 9.0e-09, p 1 3.5e-08, clock 1 1.2e-08, areal 1 2.9e-08, r 2 6.8e-09, p 2 3.3e-08, clock 2 1.3e-08, areal 2 3.1e-08, meeting t 1.3e-08, meeting R 2.0e-08
+   solves: H 2.0e-15, M 1.1e-17, Xface 5.2e-18, cmc 2.3e-16, Nface 4.2e-22, step 1.2e-14, shift 3.5e-14, velocity 4.0e-16, drift X 7.9e-10, drift A 1.4e-09, drift K 1.3e-09, drift wall 3.9e-09
+   read back at 17 times: engine's reader on rows no packet cuts H' 3.8e-06, M' 2.4e-06; the solve's rows, all H' 3.8e-06, M' 2.4e-06
+   the meeting off its exact law: speeds 7e-15, inside 4e-16, between 2e-16, outside 9e-16
+pulse: 64 rows, 1536 shells, step 1/256, code d04335e4, 129 common times
+   off the second code: wall X 1.6e-09, wall mass 3.0e-08, K 1.0e-08, S centre 3.3e-08, N centre 2.0e-08, r 1 1.4e-08, p 1 3.5e-08, clock 1 1.4e-08, areal 1 2.5e-08, r 2 9.6e-09, p 2 3.4e-08, clock 2 1.3e-08, areal 2 2.5e-08, meeting t 1.9e-08, meeting R 7.2e-09
+   solves: H 2.0e-15, M 1.1e-17, Xface 5.2e-18, cmc 2.8e-16, Nface 6.4e-22, step 1.0e-14, shift 3.3e-14, velocity 3.7e-16, drift X 5.9e-10, drift A 1.2e-09, drift K 1.0e-09, drift wall 3.0e-09
+   read back at 17 times: engine's reader on rows no packet cuts H' 3.8e-06, M' 2.4e-06; the solve's rows, all H' 3.8e-06, M' 2.4e-06
+   the meeting off its exact law: speeds 1e-15, inside 4e-16, between 4e-16, outside 1e-15
+pulse: 128 rows, 1536 shells, step 1/256, code d42a9542, 129 common times
+   off the second code: wall X 5.7e-10, wall mass 9.5e-09, K 3.1e-09, S centre 3.3e-08, N centre 4.4e-09, r 1 4.1e-10, p 1 2.3e-09, clock 1 5.6e-10, areal 1 6.3e-09, r 2 3.2e-10, p 2 1.7e-09, clock 2 7.5e-10, areal 2 6.5e-09, meeting t 4.3e-10, meeting R 3.4e-09
+   solves: H 1.0e-14, M 6.2e-17, Xface 5.2e-18, cmc 1.1e-15, Nface 1.6e-22, step 3.3e-14, shift 1.1e-13, velocity 3.7e-16, shell balance 2.0e-13, drift X 3.1e-10, drift A 2.7e-10, drift K 5.8e-10, drift wall 1.7e-09
+   read back at 17 times: engine's reader on rows no packet cuts H' 7.2e-07, M' 3.4e-07; the solve's rows, all H' 7.5e-07, M' 3.4e-07
+   the jumps read from the rows on each side alone: no reading at 10 of 17 times, when the packets are too near each other. At the other 7, off the packets' own by 3.6e-04 of themselves. The shell balance holds to 2e-13 at every stage
+   the meeting off its exact law: speeds 2e-14, inside 8e-16, between 4e-16, outside 8e-16
+pulse: the second code against itself refined, [1200, 256] to [2400, 512] (points, steps a unit): wall X 1.1e-12, wall mass 2.8e-10, r 1.3e-10, p 7.4e-11, S centre 4.0e-08, N centre 2.9e-09, meeting t 1.0e-10
+slices: 40 random ones, 1 to 4 packets, 32 rows, 384 shells. Most off the second code (1200 points): X 1.3e-07, N 1.6e-07, A 1.1e-06, X_r 1.5e-07, dr 3.2e-07, dp 1.1e-06, dclock 1.5e-07, K 3.4e-07, Kdot 3.3e-09, wall mass 5.9e-07, (largest wall mass) 8.7e-02
+slices: 40 random ones, 1 to 4 packets, 64 rows, 768 shells. Most off the second code (1200 points): X 2.0e-08, N 1.4e-08, A 7.9e-08, X_r 1.2e-08, dr 3.3e-08, dp 1.3e-07, dclock 1.5e-08, K 8.1e-08, Kdot 3.8e-10, wall mass 1.1e-07, (largest wall mass) 8.7e-02
+slices: 40 random ones, 1 to 4 packets, 128 rows, 1536 shells. Most off the second code (1200 points): X 4.1e-09, N 9.8e-10, A 5.8e-09, X_r 1.1e-09, dr 3.7e-09, dp 8.8e-09, dclock 1.3e-09, K 2.1e-08, Kdot 9.8e-11, wall mass 2.8e-08, (largest wall mass) 8.7e-02
+first slice, pulse, 32 rows, 384 shells: engine's reader on 23 clear rows H 2.9e-10, M 4.8e-08 (7.8e-12 less its own difference error), H' 1.3e-06, M' 3.0e-06 | the solve's rows, all H 1.1e-16, M 2.9e-19, H' 3.5e-06, M' 7.7e-06 | shell balance 4e-14
+first slice, pulse, 64 rows, 768 shells: engine's reader on 52 clear rows H 3.9e-10, M 2.0e-07 (1.9e-11 less its own difference error), H' 2.5e-07, M' 4.6e-07 | the solve's rows, all H 4.8e-16, M 5.7e-18, H' 2.5e-07, M' 5.8e-07 | shell balance 1e-13
+first slice, pulse, 128 rows, 1536 shells: engine's reader on 116 clear rows H 4.3e-11, M 2.2e-08 (1.4e-12 less its own difference error), H' 1.8e-08, M' 3.1e-08 | the solve's rows, all H 2.7e-15, M 1.0e-17, H' 2.8e-08, M' 4.0e-08 | shell balance 4e-14

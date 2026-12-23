@@ -393,6 +393,15 @@ jobs:
               unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
             fi
           done
+          # F20 packet step on the F23 constrained step: default-off, no caller, exact blob only.
+          declare -A authorized_p4_packet_step_heads=(
+            ["engine/sd_p4_packet_step.py"]="828d1bbf0cb06a1170b8a3a0444aaad7d6e95cc7"
+          )
+          for path in "${!authorized_p4_packet_step_heads[@]}"; do
+            if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_packet_step_heads[$path]}" ]; then
+              unexpected="$(printf '%s\n' "$unexpected" | grep -Fxv "$path" || true)"
+            fi
+          done
           if [ -n "$unexpected" ]; then
             printf 'Unexpected production/vendor/dependency changes:\n%s\n' "$unexpected"
             exit 1
