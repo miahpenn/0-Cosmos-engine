@@ -433,7 +433,7 @@ AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS = {
 
 # F20 packet step on the F23 constrained step: default-off, no caller, exact blob only.
 AUTHORIZED_P4_PACKET_STEP_HEAD_BLOBS = {
-    "engine/sd_p4_packet_step.py": "828d1bbf0cb06a1170b8a3a0444aaad7d6e95cc7",
+    "engine/sd_p4_packet_step.py": "4c38b4b8255bd193451dc1fda1b29ef592a954c2",
 }
 
 

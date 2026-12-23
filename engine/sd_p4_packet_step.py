@@ -559,7 +559,8 @@ def junctions(s, stage):
 def readback(s, stage, q, p, x_w, y, *, probe=2.**-10):
     """H, M and their rates on every row, two ways, as S.readback does it: geometry, matter and packets are moved by their own rates, both ways by `probe`, and nothing is solved again.
     H, M, Hdot, Mdot: the engine's own reader. It knows nothing of packets, so it says something only on the rows in `clear`, whose stencil no packet cuts.
-    rows_H, rows_M and their rates: the solve's own rows, kinks and all, on every row but those a packet goes over within the probe (`passed`)."""
+    rows_H, rows_M and their rates: the solve's own rows, kinks and all. A row that a packet may go over within the probe has no rate there, nor has any row whose stencil holds
+    that one: they are named in `passed`."""
     from types import SimpleNamespace
     from . import lattice_wall
     from .native_geometry import native_bssn_constraints
@@ -584,9 +585,11 @@ def readback(s, stage, q, p, x_w, y, *, probe=2.**-10):
 
     now, rate = at(0.), [(at(e) - at(-e)) / (2 * e) for e in (probe, 2 * probe)]
     far = np.abs(r[:, None] - y[:, 0]).min(1)
+    over = far <= 4 * probe
+    passed = over | np.any([abs(o) @ (1. * over) > 0 for o in S._grid(f.m, f.n)["ops"][:3]], axis=0)
     names = ("H", "M", "rows_H", "rows_M")
     return MappingProxyType(dict(zip(names, now), **{f"{a}dot": b for a, b in zip(names, rate[0])}, **{f"{a}dot2": b for a, b in zip(names, rate[1])},
-                                 clear=far > 3 * R / f.m, passed=far <= 4 * probe))
+                                 clear=far > 3 * R / f.m, passed=passed))
 
 
 # ---------- checkpoint
