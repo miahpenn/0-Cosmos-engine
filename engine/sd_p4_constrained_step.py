@@ -263,6 +263,8 @@ def to_shells(d, n, wall):
 
 def solve_stage(s, q, p, x_w, warm, tag, *, background=None):
     """Everything on one stage from one (q, p, x_w). `background` is for the static comparison with CB2 only; the step never passes it."""
+    if s.wall == SOLVED:                                    # callers may come here directly: its refusals hold here too
+        s.check()
     m, n = s.m, s.n
     g = _grid(m, n, s.wall)
     D1, D2, DA, face = g["ops"]

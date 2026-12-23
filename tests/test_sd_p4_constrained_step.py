@@ -618,6 +618,8 @@ def test_solved_wall_is_by_name_whole_and_separate(two, tmp_path):
         step.initialize(solved(step.ROWS, 1024, scope="a real one"), *bump(1024), enabled=True)
     with pytest.raises(step.Refused, match="made-up scopes only"):
         step.trial(solved(step.ROWS, 1024, scope="a real one"), y, enabled=True)
+    with pytest.raises(step.Refused, match="made-up scopes only"):
+        step.solve_stage(solved(step.ROWS, 1024, scope="a real one"), y.q, y.p, 0., y.warm, "straight in")
     with pytest.raises(step.Refused, match="CB2"):
         step.solve_stage(new, x.q, x.p, 0., y.warm, "static", background=np.zeros((5, 1)))
     # a wall value that jumps must not throw the solve off the K < 0 branch

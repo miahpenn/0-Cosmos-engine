@@ -421,7 +421,7 @@ AUTHORIZED_P4_REFLECTING_FIELD_HEAD_BLOBS = {
 
 # F23 constrained step and its CB2 operator: default-off, no caller, exact blobs only.
 AUTHORIZED_P4_CONSTRAINED_STEP_HEAD_BLOBS = {
-    "engine/sd_p4_constrained_step.py": "351712c0c045fbc5dfeb155a0aac57765f741162",
+    "engine/sd_p4_constrained_step.py": "7bc766b7e95f43893829703bfa6987d9d9aacf1f",
     "engine/sd_p4_weak_shift/__init__.py": "2876ea30b70c0bcc61e5f0af1e4c050f7a1c461a",
     "engine/sd_p4_weak_shift/action.py": "de1968846e858c2c5a4209d7bdcbe6bdad21a948",
     "engine/sd_p4_weak_shift/geometry_solver.py": "c4887b779c31063722b243c9c82654dc71e7d04a",
