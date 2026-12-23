@@ -1331,7 +1331,7 @@ def test_p4_packet_step_authorizes_only_the_reviewed_blob(tmp_path):
         SOURCE_BLOBS,
     )
 
-    expected = {"engine/sd_p4_packet_step.py": "5614197b0db8215478351bf8955e897e8d0c4636"}
+    expected = {"engine/sd_p4_packet_step.py": "828d1bbf0cb06a1170b8a3a0444aaad7d6e95cc7"}
     assert AUTHORIZED_P4_PACKET_STEP_HEAD_BLOBS == expected
     for path in expected:
         assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS
