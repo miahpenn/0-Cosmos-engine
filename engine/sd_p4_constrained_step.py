@@ -27,7 +27,7 @@ import numpy as np
 from scipy.interpolate import CubicSpline
 
 from . import atomic_io
-from .sd_p4_weak_shift import geometry_solver as solver
+from .sd_p4_weak_shift import geometry_solver as solver, wall_solved
 from .sd_p4_weak_shift.action import Action, basis, shift_basis
 from .sd_p4_weak_shift.scaling_proposal import scaled_candidate
 from .sd_p4_weak_shift.shift_proposal import candidate
@@ -39,12 +39,18 @@ SCHEMA = "p4-f23-constrained-step-1"
 CLOCK = "wall-proper"
 # The first six are the limits the CB2 producer applied to its solves; shift and velocity are this file's. Judged on the returned stage, with its sources formed again there.
 LIMITS = MappingProxyType(dict(H=1e-12, M=1e-13, Xface=1e-14, cmc=1e-12, Nface=1e-14, step=1e-10, shift=1e-12, velocity=1e-12))
-# Largest frequency of the field basis is 3.189 / shell width; classical fourth order is stable to 2.8284 of it, so to 0.887 shells a step.
+# Largest frequency of the field basis is 3.189 / shell width, 3.191 on the solved wall; classical fourth order is stable to 2.8284 of it, so to 0.887 shells a step.
 REACH = .75
 CHART = "isotropic, r in [0, 12], shells at (i + 1/2) 12/n"
 SLOPE = 1e-6                    # the CB2 input gate's cap on the start's true slope at the wall. It is judged on a receipt, never on a fit
 # The operator's last two rows. "degree 4" is what CB2, N1 and F20 ran on, and the default. "degree 5" is wall_ops5: only when asked for by name, and none of their verdicts cover it.
-WALLS = MappingProxyType({"degree 4": closed, "degree 5": closed5})
+# "solved wall" is wall_solved: the equations hold on the wall itself, A is its own integral, and the matter's basis fits a round wall. By name only, and none of them cover it either.
+SOLVED = "solved wall"
+WALLS = MappingProxyType({"degree 4": closed, "degree 5": closed5, SOLVED: wall_solved.closure})
+# Its solve has no face rows: the two borders are H and the lapse equation on the wall. Aintegral is A against its own integral. It is not the momentum constraint: that is read by
+# differences, on its own, as M_raw in the stage's wall record.
+SOLVED_LIMITS = MappingProxyType(dict(H=1e-12, Aintegral=1e-13, Hwall=1e-12, cmc=1e-12, Cwall=1e-12, step=1e-10, shift=1e-12, velocity=1e-12))
+ROWS = 256                      # the standard number of rows for now (Jeremiah, Dec 23 2026). The least the solved wall will take outside made-up scopes; the older walls keep what they ran with
 MADE_UP = "made up"             # a scope that begins so may run without a receipt, and stays unqualified
 PINS = MappingProxyType({
     "action.py": "557e35da901e28f103142c5a19e4f05a2f87236438d86aa5156443392ab1d113",
@@ -80,7 +86,7 @@ def _fix(a, shape, name):
 def operator_sha():
     """What is on disk now, for the record and for the restart identity."""
     here = Path(__file__).resolve().parent
-    out = {k: _sha((here / "sd_p4_weak_shift" / k).read_bytes()) for k in (*PINS, "wall_ops.py", "wall_ops5.py")}
+    out = {k: _sha((here / "sd_p4_weak_shift" / k).read_bytes()) for k in (*PINS, "wall_ops.py", "wall_ops5.py", "wall_solved.py")}
     _need(all(out[k] == v for k, v in PINS.items()), "the operator is not the one CB2 judged")
     out["sd_p4_constrained_step.py"] = _sha(Path(__file__).read_bytes())
     return out
@@ -137,6 +143,9 @@ class Settings:
         _need(all(type(x) is float and np.isfinite(x) for x in (self.dt, self.unit, self.medium, self.beta)) and min(self.dt, self.unit, self.medium) > 0, "numbers")
         _need(type(self.scope) is str and self.scope.strip(), "scope")
         _need(type(self.wall) is str and self.wall in WALLS, "a wall operator by its name")
+        _need(self.wall != SOLVED or self.m >= ROWS or self.scope.startswith(MADE_UP), f"the solved wall takes {ROWS} rows or more outside made-up scopes")
+        # its basis would bend a start to q''' + 2 q''/R = 0 at the wall without a word, and a SlopeReceipt says nothing about that
+        _need(self.wall != SOLVED or self.scope.startswith(MADE_UP), "the solved wall is for made-up scopes only, until a receipt vouches for q''' + 2 q''/R = 0 at the wall as well as the slope")
         return self
 
     def identity(self):
@@ -236,7 +245,11 @@ def _grid(m, n, wall):
         r = (np.arange(m) + .5) * R / m
         z = r[-6:] - R                                      # six rows, no assumption about the slope at the wall
         V = np.linalg.inv(np.vander(z / (R / m), 6, increasing=True))
-        _grids[m, n, wall] = dict(r=r, ops=WALLS[wall](m), P=basis(n, R, r), Pw=basis(n, R, np.array([R])), F=shift_basis(m, R, r), Fw=shift_basis(m, R, np.array([R])),
+        ops, on = WALLS[wall](m), wall == SOLVED
+        field = wall_solved.basis if on else basis
+        if on:
+            ops, closure = (ops["D1"], ops["D2"], ops["DA"], None), ops
+        _grids[m, n, wall] = dict(r=r, ops=ops, solved=closure if on else None, action=wall_solved.WallAction if on else Action, P=field(n, R, r), Pw=field(n, R, np.array([R])), F=shift_basis(m, R, r), Fw=shift_basis(m, R, np.array([R])),
                             value=V[0], slope=V[1] / (R / m))
     return _grids[m, n, wall]
 
@@ -250,9 +263,13 @@ def to_shells(d, n, wall):
 
 def solve_stage(s, q, p, x_w, warm, tag, *, background=None):
     """Everything on one stage from one (q, p, x_w). `background` is for the static comparison with CB2 only; the step never passes it."""
+    if s.wall == SOLVED:                                    # callers may come here directly: its refusals hold here too
+        s.check()
     m, n = s.m, s.n
     g = _grid(m, n, s.wall)
     D1, D2, DA, face = g["ops"]
+    on, act, limits = g["solved"], g["action"], SOLVED_LIMITS if g["solved"] else LIMITS
+    _need(not on or background is None, "the static comparison is with CB2, not with the solved wall")
     r = g["r"]
     mu = np.full(n, s.medium)
     zero = np.zeros(m)
@@ -262,25 +279,29 @@ def solve_stage(s, q, p, x_w, warm, tag, *, background=None):
         x, _, _, n1, _ = solver.split(z)
         xf, nf = 1 + to_shells(x, n, x_w), 1 + to_shells(n1, n, 0.)
         _need(min(xf.min(), nf.min(), (1 + x).min(), (1 + n1).min()) > 0 and np.isfinite(z).all(), "X and N have to stay positive")
-        t = Action(R, nf, 1 / xf, 1 / xf, mu, zero, s.beta, order=16)
-        return bg + s.unit * t.point(q, p, r, 1 / (1 + x), np.full(m, s.medium)), t, xf, nf
+        t = act(R, nf, 1 / xf, 1 / xf, mu, zero, s.beta, order=16)
+        # on the solved wall: the sources at r = 12 as well, and the integral that gives A
+        more = (s.unit * t.point(q, p, np.array([R]), np.array([1 / (1 + x_w)]), np.array([s.medium]))[:, 0], s.unit * t.moment(q, p, m)) if on else None
+        return bg + s.unit * t.point(q, p, r, 1 / (1 + x), np.full(m, s.medium)), t, xf, nf, more
 
-    def rows(z, src):
+    def rows(z, src, more):
+        if on:
+            return wall_solved.equations(z, src, *more, on, x_w)
         e = solver.equations(z, src, g["ops"])
         e[2 * m] -= x_w
         return e
 
-    z, last = np.array(warm), np.inf
+    z, last = wall_solved.first(warm, on, x_w) if on else np.array(warm), np.inf
     for _ in range(25):
-        src = sources(z)[0]
-        d = np.linalg.solve(solver.jacobian(z, src, g["ops"]), -rows(z, src))
+        src, *_, more = sources(z)
+        d = np.linalg.solve(wall_solved.jacobian(z, src, more[1], on, x_w) if on else solver.jacobian(z, src, g["ops"]), -rows(z, src, more))
         z = z + d
         size = float(np.abs(d).max())
         if size <= 1e-15 or (size <= 1e-12 and size > .5 * last):     # as small as rounding lets it get. Judged below, not here
             break
         last = size
-    src, t, xf, nf = sources(z)                             # formed again on the returned stage
-    left = solver.blocks(rows(z, src))
+    src, t, xf, nf, more = sources(z)                       # formed again on the returned stage
+    left = (wall_solved if on else solver).blocks(rows(z, src, more))
     x, A, K, n1, Kd = solver.split(z)
     _need(K < 0, "the branch with K < 0")
 
@@ -290,21 +311,25 @@ def solve_stage(s, q, p, x_w, warm, tag, *, background=None):
     a = t.solve(p)
     load = -s.unit * (t.S.T @ (t.w * -((t.P @ a) * (t.G @ q)).sum(1)))
     b, _ = scaled_candidate(W, load)
-    t = Action(R, nf, 1 / xf, 1 / xf, mu, b, s.beta, order=16)
+    t = act(R, nf, 1 / xf, 1 / xf, mu, b, s.beta, order=16)
     e = t.evaluate(q, p)
     # and CB2's own solve, from the velocity this stage has just found: the same shift, or this stage is not that operator's
-    again, _, miss, _ = candidate(q, e["dq"], nf, xf, mu, s.beta, m, s.unit, scaled=True, audit=lambda _: None)
+    if on:
+        again, miss = wall_solved.candidate(q, e["dq"], nf, xf, mu, s.beta, m, s.unit)
+    else:
+        again, _, miss, _ = candidate(q, e["dq"], nf, xf, mu, s.beta, m, s.unit, scaled=True, audit=lambda _: None)
     top = max(float(np.abs(b).max()), 1e-300)
     left.update(step=size, shift=float(np.abs(again - b).max()) / top if np.any(load) else 0., velocity=float(np.abs(miss).max()) / max(1., float(np.abs(e["dq"]).max())))
-    bad = [k for k in LIMITS if not left[k] <= LIMITS[k]]
+    bad = [k for k in limits if not left[k] <= limits[k]]
     _need(not bad, f"stage {tag}: over its limit in {', '.join(f'{k} {left[k]:.1e}' for k in bad)}")
 
     X, N, f = 1 + x, 1 + n1, g["F"][0] @ b
-    B, dx, ddx, dn, ddn = f * r, D1 @ x, D2 @ x, D1 @ n1, D2 @ n1
+    y = x - x_w if on else x                                # the solved wall's rows are for X less its wall value
+    B, dx, ddx, dn, ddn = f * r, D1 @ y, D2 @ y, D1 @ n1, D2 @ n1
     Xdot = X * N * K / 3 - X * (N * A / 2 + f) + B * dx
     Adot = 2 / 3 * X * X * (N * (ddx - dx / r) / X - (ddn - dn / r) - 2 * dn * dx / X) + N * K * A - 2 / 3 * N * (src[2] - src[3]) + B * (DA @ A)
-    A_w = float(face @ (r**3 * A)) / R**3
     X_w = 1 + x_w
+    A_w = X_w**3 * float(more[1][-1]) / R**3 if on else float(face @ (r**3 * A)) / R**3
 
     # wall traces, read by a fit through the last six rows that assumes no slope
     val, slo = lambda y: float(g["value"] @ y[-6:]), lambda y: float(g["slope"] @ y[-6:])
@@ -322,9 +347,11 @@ def solve_stage(s, q, p, x_w, warm, tag, *, background=None):
                 slope_rate_expected=wall_defect(X_w, j_w, R_M, delta),
                 q_lean=float(np.abs(lean(q)).max()), v_lean=float(np.abs(lean(e["dq"])).max()), j_lean=-s.unit * float(aw @ lean(q)), p_r=pr_w, areal_radius=ra, areal_speed=speed, mass=ra * speed**2 / 2,
                 power=-.5 * ra**2 * pr_w * speed)
+    if on:
+        wall.update(wall_solved.raw(z, src, *more, on, x_w))
     no_current(j_w)                                         # the basis makes this zero whatever the shells hold: not evidence that none flows
     fz = lambda v: _fix(np.asarray(v), np.shape(v), "stage")
-    return Stage(tag, inputs_sha(q, p, x_w), fz(x), fz(n1), fz(A), float(K), float(Kd), fz(b), fz(xf), fz(nf), fz(src[:4]), MappingProxyType({k: left[k] for k in LIMITS}),
+    return Stage(tag, inputs_sha(q, p, x_w), fz(x), fz(n1), fz(A), float(K), float(Kd), fz(b), fz(xf), fz(nf), fz(src[:4]), MappingProxyType({k: left[k] for k in limits}),
                  fz(e["dq"]), fz(e["dp"]), float(X_w * (K / 3 - A_w / 2)), fz(Xdot), fz(Adot), MappingProxyType(wall), fz(z))
 
 
@@ -337,15 +364,15 @@ def initialize(s, q, velocity, *, receipt=None, enabled=False):
     _need(receipt is None or type(receipt) is SlopeReceipt, "a SlopeReceipt")
     _need(receipt is not None or s.scope.startswith(MADE_UP), "unqualified: no receipt for the start's slope at the wall")
     seal = "" if receipt is None else receipt.judge(q, v)
-    one, mu = np.ones(s.n), np.full(s.n, s.medium)
-    p = np.asarray(Action(R, one, one, one, mu, np.zeros(s.m), s.beta, order=16).lift(q, v))
-    energy = s.unit * float(Action(R, one, one, one, mu, np.zeros(s.m), s.beta, order=16).evaluate(q, p)["proper"].sum()) / (4 / 3 * np.pi * R**3)
+    one, mu, act = np.ones(s.n), np.full(s.n, s.medium), _grid(s.m, s.n, s.wall)["action"]
+    p = np.asarray(act(R, one, one, one, mu, np.zeros(s.m), s.beta, order=16).lift(q, v))
+    energy = s.unit * float(act(R, one, one, one, mu, np.zeros(s.m), s.beta, order=16).evaluate(q, p)["proper"].sum()) / (4 / 3 * np.pi * R**3)
     _need(energy > 0, "no positive energy to set the branch K < 0")
     warm = np.zeros(3 * s.m + 2)
     warm[2 * s.m] = -np.sqrt(3 * energy)
     for k in range(40):
         g = solve_stage(s, q, p, 0., warm, f"start-{k}")
-        new = np.asarray(Action(R, g.shell_N, 1 / g.shell_X, 1 / g.shell_X, mu, g.b, s.beta, order=16).lift(q, v))
+        new = np.asarray(act(R, g.shell_N, 1 / g.shell_X, 1 / g.shell_X, mu, g.b, s.beta, order=16).lift(q, v))
         gap, p, warm = float(np.abs(new - p).max()), new, g.warm
         if gap <= 1e-15 * max(1., float(np.abs(p).max())):
             break
@@ -411,7 +438,7 @@ def trial(s, state, *, enabled=False, check=None):
     drift = dict(X=(end.x - k1.x) - mean(lambda g: g.Xdot), A=(end.A - k1.A) - mean(lambda g: g.Adot), K=(end.K - k1.K) - mean(lambda g: g.Kdot),
                  wall=(end.wall["mass"] - k1.wall["mass"]) - mean(lambda g: g.wall["power"]))
     row = _canon(dict(index=state.index + 1, before=state.sha(), stages=[g.sha() for g in stages],
-                      residual={k: max(g.residual[k] for g in stages).hex() for k in LIMITS},
+                      residual={k: max(g.residual[k] for g in stages).hex() for k in stages[0].residual},
                       drift={k: float(np.abs(v).max()).hex() for k, v in drift.items()}, slope_rate=float(end.wall["slope_rate"]).hex(), head=state.head))
     after = State(state.identity, state.index + 1, (state.index + 1) * h, _fix(q, (s.n, 2), "q"), _fix(p, (s.n, 2), "p"), float(w), end.warm, _sha(row), state.receipt)
     return Trial(frontier(state), after, tuple(stages), MappingProxyType(drift), row)
@@ -429,7 +456,7 @@ def readback(s, stage, q, p, x_w, *, probe=2.**-10):
     def at(e):
         x, A, K, w = stage.x + e * stage.Xdot, stage.A + e * stage.Adot, stage.K + e * stage.Kdot, x_w + e * stage.dx_w
         xf = 1 + to_shells(x, s.n, w)
-        src = s.unit * Action(R, stage.shell_N, 1 / xf, 1 / xf, mu, zero, s.beta, order=16).point(q + e * stage.dq, p + e * stage.dp, _grid(s.m, s.n, s.wall)["r"], 1 / (1 + x), np.full(s.m, s.medium))
+        src = s.unit * _grid(s.m, s.n, s.wall)["action"](R, stage.shell_N, 1 / xf, 1 / xf, mu, zero, s.beta, order=16).point(q + e * stage.dq, p + e * stage.dp, _grid(s.m, s.n, s.wall)["r"], 1 / (1 + x), np.full(s.m, s.medium))
         g = SimpleNamespace(a=one, b=one, X=1 + x, Aa=A, K=np.full(s.m, K), Lambda=zero, alpha=1 + stage.N1, beta=zero, B=zero)
         c = native_bssn_constraints(lattice_wall.bind(grid, g), g, rho=src[0], radial_momentum_source=src[1], kappa=1.)
         return np.array([c["H"], c["M"]])

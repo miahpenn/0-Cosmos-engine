@@ -542,3 +542,10 @@ def test_a_named_wall_reaches_every_row_the_packets_use(monkeypatch):
     a, t = run(bare, pulse, (), 1)
     b = field_only.initialize(s.field, *pulse(s.field.n), enabled=True)
     assert [g.field.sha() for g in t[0].stages] == [g.sha() for g in field_only.trial(s.field, b, enabled=True).stages]
+
+
+def test_no_packets_on_the_solved_wall_yet():
+    s = setting()
+    for roster in (s.roster, ()):
+        with pytest.raises(step.Refused, match="solved wall"):
+            replace(s, field=replace(s.field, wall=field_only.SOLVED), roster=roster).check()
