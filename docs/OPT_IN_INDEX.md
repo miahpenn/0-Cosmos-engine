@@ -1,6 +1,6 @@
 # Opt-in, opt-out and reference modes
 
-Inventory checked against `main` at [`c932c32d`](https://github.com/miahpenn/0-Cosmos-engine/commit/c932c32d68d6f09d1e85fde335710307662645c4) on 2026-12-15 UTC. Start here when a run, fixture, or proposal names a switch. The entry point is the source of truth for the default and input checks. [Engineering status](STATUS.md) and [Issue #135](https://github.com/miahpenn/0-Cosmos-engine/issues/135) track evidence and admission.
+Inventory checked against `main` at [`c932c32d`](https://github.com/miahpenn/0-Cosmos-engine/commit/c932c32d68d6f09d1e85fde335710307662645c4) on 2026-12-15 UTC. P4 rows for F21/F22, F23 and the constrained packet step were rechecked against [`4a373778`](https://github.com/miahpenn/0-Cosmos-engine/commit/4a373778619a7455df0b9912cf7db733cc09c8ec) on 2026-12-23 UTC. Start here when a run, fixture, or proposal names a switch. The entry point is the source of truth for the default and input checks. [Engineering status](STATUS.md) and [Issue #135](https://github.com/miahpenn/0-Cosmos-engine/issues/135) track evidence and admission.
 
 **On main** means the code exists. **Wired** means an existing caller can select it. **Research/reference** means it requires a named, separate entry point or fixture. **Held** means no active path is exposed or authorized. A successful test or an available option is not authorization to run it or scientific admission.
 
