@@ -1,8 +1,8 @@
 from fractions import Fraction as F
 import numpy as np
-from .candidate import closed5, control, extension, NODES, POWERS, R
-from .audit import audit
-from .fixed_source import check as fixed_check
+from research.sd_p4_wall_closure.candidate import closed5, control, extension, NODES, POWERS, R
+from research.sd_p4_wall_closure.audit import audit
+from research.sd_p4_wall_closure.fixed_source import check as fixed_check
 
 def test_exact_reconstruction_moments():
     for z in (F(0), F(1,2), F(3,2)):
