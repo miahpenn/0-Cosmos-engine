@@ -334,3 +334,83 @@ def test_late_veto_and_failed_write_change_nothing(tmp_path, monkeypatch):
             step.accept(s, path, t, expected=f, enabled=True)
     assert path.read_bytes() == raw and [p.name for p in tmp_path.iterdir()] == ["c.json"]
     assert step.accept(s, path, t, expected=f, veto=lambda y: True, enabled=True) == step.frontier(t.after)
+
+
+# ---------- optional pre-consumption stage check
+def test_stage_check_same_inputs_tag_time_and_no_op_parity(two):
+    s, x, unchecked = two
+    seen = []
+
+    def check(tag, tau, q, p, x_w, stage):
+        assert stage.tag == f"0:{tag}"
+        assert stage.inputs_sha == step.inputs_sha(q, p, x_w)
+        assert stage.sha() == unchecked.stages[len(seen)].sha()
+        assert not q.flags.writeable and not p.flags.writeable
+        assert not stage.dq.flags.writeable
+        seen.append((tag, tau, stage.inputs_sha))
+        return True
+
+    checked = step.trial(s, x, enabled=True, check=check)
+    assert [(tag, tau) for tag, tau, _ in seen] == [
+        ("k1", 0.), ("k2", s.dt / 2), ("k3", s.dt / 2),
+        ("k4", s.dt), ("end", s.dt),
+    ]
+    assert seen[1][2] != seen[2][2] and seen[3][2] != seen[4][2]
+    assert checked.row == unchecked.row
+    assert step.encode(s, checked.after) == step.encode(s, unchecked.after)
+    assert [g.sha() for g in checked.stages] == [g.sha() for g in unchecked.stages]
+
+
+@pytest.mark.parametrize("verdict", (False, None, "unresolved", 1))
+def test_bad_midpoint_is_not_used(two, tmp_path, monkeypatch, verdict):
+    s, x, _ = two
+    path = tmp_path / "c.json"
+    frontier = step.seal_initial(s, path, x, enabled=True)
+    raw = path.read_bytes()
+    solved, checked = [], []
+    solve = step.solve_stage
+
+    def record(s, q, p, w, warm, tag):
+        solved.append(tag)
+        return solve(s, q, p, w, warm, tag)
+
+    def check(tag, *_):
+        checked.append(tag)
+        return True if tag == "k1" else verdict
+
+    monkeypatch.setattr(step, "solve_stage", record)
+    with pytest.raises(step.Refused, match="stage check refused at 0:k2"):
+        step.trial(s, x, enabled=True, check=check)
+    assert solved == ["0:k1", "0:k2"]
+    assert checked == ["k1", "k2"]
+    assert path.read_bytes() == raw and step.frontier(x) == frontier
+    assert step.frontier(step.resume(s, raw, expected=frontier)) == frontier
+
+
+def test_endpoint_check_and_exceptions_refuse(two, tmp_path):
+    s, x, _ = two
+    path = tmp_path / "c.json"
+    frontier = step.seal_initial(s, path, x, enabled=True)
+    raw = path.read_bytes()
+    with pytest.raises(step.Refused, match="stage check refused at 0:end"):
+        step.trial(s, x, enabled=True, check=lambda tag, *_: tag != "end")
+
+    for pick in (2, 3, 5):
+        def mutate(*args):
+            arg = args[pick]
+            (arg.dq if pick == 5 else arg).setflags(write=True)
+            return True
+        with pytest.raises(step.Refused, match="stage check raised at 0:k1") as exc:
+            step.trial(s, x, enabled=True, check=mutate)
+        assert isinstance(exc.value.__cause__, ValueError)
+    assert path.read_bytes() == raw and step.frontier(x) == frontier
+
+
+def test_hook_is_still_off_by_default(two):
+    s, x, _ = two
+    seen = []
+    with pytest.raises(step.Refused, match="off by default"):
+        step.trial(s, x, check=lambda *args: seen.append(args) or True)
+    assert not seen
+    with pytest.raises(step.Refused, match="stage check must be callable"):
+        step.trial(s, x, enabled=True, check=True)
