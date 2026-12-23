@@ -346,6 +346,16 @@ def test_a_row_a_packet_goes_over_spoils_its_neighbours_rates():
     assert size["beside"] < 10 * size["clear"], size
 
 
+def test_a_fast_packet_spoils_the_rows_it_is_moved_over():
+    """Finch, Dec 23 2026: the reader moves a packet by its own dr/dt, and nothing holds that below 2. The mask only: one solved stage, with other speeds written into it."""
+    s, r, probe = setting(m=64, n=384, dt=1 / 64), (np.arange(64) + .5) * 12 / 64, 2.**-10
+    x, g = stage(s, pulse, ((r[16] + 5 * probe, .9), (6.3, -.6)))
+    passed = lambda *speeds: np.flatnonzero(step.readback(s, replace(g, packets=MappingProxyType({**g.packets, "dr": np.array(speeds)})), x.q, x.p, x.x_w, x.y, probe=probe)["passed"])
+    assert not len(passed(.5, -.4)) and not len(passed(2.4, -.4))
+    for fast in (2.6, -2.6):
+        assert list(passed(fast, -.4)) == [14, 15, 16, 17, 18]
+
+
 def test_the_jumps_are_on_the_rows_and_a_planted_one_shows():
     """Six rows on each side of a packet and nothing from the packet. A momentum one part in a thousand off shows, with its sign and size."""
     s = setting(m=96)

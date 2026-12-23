@@ -395,7 +395,7 @@ jobs:
           done
           # F20 packet step on the F23 constrained step: default-off, no caller, exact blob only.
           declare -A authorized_p4_packet_step_heads=(
-            ["engine/sd_p4_packet_step.py"]="4c38b4b8255bd193451dc1fda1b29ef592a954c2"
+            ["engine/sd_p4_packet_step.py"]="3263a187fee775733af234bf30308920c66e7c91"
           )
           for path in "${!authorized_p4_packet_step_heads[@]}"; do
             if [ -n "$unexpected" ] && [ "$(git rev-parse "HEAD:$path" 2>/dev/null)" = "${authorized_p4_packet_step_heads[$path]}" ]; then
