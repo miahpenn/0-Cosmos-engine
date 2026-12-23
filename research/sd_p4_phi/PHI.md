@@ -6,7 +6,7 @@
 
 ## 1. What is new, and what is not
 
-New: one file. Changed: `Kinks.__init__` in `sd_p4_packet_step.py` takes an optional argument, `step=None`, used in five of its lines. With the default the step gives the same bytes as main's (`f4b0562c`): 335 stage records, the states, three meetings and three readbacks, on both walls.
+New: one file. Changed: `Kinks.__init__` in `sd_p4_packet_step.py` takes an optional argument, `step=None`, used in five of its lines. With the default the step gives the same bytes as main's (`b7806f1b`, with #699 in): 335 stage records, the states, three meetings and three readbacks, on both walls.
 
 A φ that is zero and feels nothing (β = 0) goes through every line of the new file and leaves the packet step's bits, on both walls. With no packet it leaves the field-only step's.
 
@@ -71,7 +71,7 @@ Three units of time with S, D, φ and two packets moving. The packets meet at t 
 | 64 × 512 | 8.1e-7 | 2.4e-7 | 2.8e-7 | 3.7e-7 | 3.3e-7 | 2.8e-7 |
 | 128 × 1024 | 2.0e-7 | 6.1e-8 | 1.7e-7 | 1.2e-7 | 9.8e-8 | 8.2e-8 |
 
-Fields without packets, and packets without S and D pulses, do as well or better. All of it is in `compare.txt`.
+Fields without packets, and packets without S and D pulses, do as well or better. All of it is in `compare.txt`. Those runs were made before the refusals in section 6 reached `solve_stage()` (the file was `7d27c31b` then). The file as it is now gives the same bytes: 335 stage records of three such runs.
 
 **Rows or shells?** The same run with 1024 shells and the same time step, and only the rows changed:
 
@@ -85,13 +85,13 @@ Fields without packets, and packets without S and D pulses, do as well or better
 | H′, largest up to t = 2.4 | 5.5e-5 | 4.3e-6 | 2.4e-6 |
 | H′, largest from 2.4 to 3 | 9.1e-5 | 2.9e-5 | 3.1e-5 |
 
-So the shells set where everything ends up. 256 rows make N, M′ and most of H′ better, and don't change the motion.
+So the shells set where everything ends up. 256 rows make N, M′ and most of H′ better, and don't change the motion. 256 is the standard for now (Jeremiah, Dec 23).
 
 **H′ in motion** is largest where the waves come together at the centre: 1.1e-3, 1.0e-4 and 2.9e-5 at 32, 64 and 128 rows. Without packets it is 1.3e-3, 1.0e-4 and 2.1e-5.
 
 ## 6. Refused, with nothing changed
 
-Everything the packet step refuses, and: any scope that isn't made up, because no slope receipt covers φ yet. A roster entry without a mass. A checkpoint without φ or its momentum, with another one, or from the other wall.
+Everything the packet step refuses, and: any scope that isn't made up, because no slope receipt covers φ yet. Any wall but `degree 4` and `degree 5`, the two φ was tried on. Both hold when `solve_stage()` is called directly. A roster entry without a mass. A checkpoint without φ or its momentum, with another one, or from the other wall.
 
 ## 7. Not covered
 
@@ -99,7 +99,7 @@ Everything the packet step refuses, and: any scope that isn't made up, because n
 * **The bump's own width.** A packet reads its own φ blurred, so its mass is off by a part that falls only with the first power of the shell width. It goes with cβ². With ten times the coupling (β = −0.4) it is the largest error there is: 4.5e-6 in u and 1.6e-6 in r at 128 × 1024, falling about 2.4 times per doubling. At β = −0.04 it is below the rest
 * **H′ has a floor where packets are.** In a row beside one it is about 1e-6 here, 2e-6 at most, at 128 and 256 rows alike: the shells hold the kink's shape to half a percent (its flow's to 1.4%), and that error passes the row in the time the packet needs for a few shells. It goes with cβ times φ's own slope. And when what the start still gives off reaches the centre, at t = 2.9, H′ in the innermost row goes to 3e-5, or 7e-5 at β = −0.4, whatever the rows
 * **A meeting is no longer at rounding.** The jumps in φ″ change at once when two packets change places, as the forces do, and the rows are told before φ itself has moved. The meeting's own check reads 1e-11, or 1e-10 at β = −0.4, against a limit of 1e-9. Without φ it is 2e-14
-* **The wall.** No wave here reaches it: the runs stop before. The shells' last slope is one-sided, which the wall lane has shown to be first order there, and φ sits on the same shells with a weight 40 times that of S and D
+* **The wall.** No wave here reaches it: the runs stop before. The shells' last slope is one-sided, which the wall lane has shown to be first order there, and φ sits on the same shells with a weight 40 times that of S and D. The solved wall of #699 cures that for S and D alone. Neither φ nor packets are worked out for it, so both refuse it
 * β = −0.04 is the borrowed coupling. This step takes it as given
 * a start on a recipe: φ's slope at the wall needs a receipt first. Nothing here is sized for F20's recipe, where φ would move by at most 3e-4 (an estimate from its saved states)
 

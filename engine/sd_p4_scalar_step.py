@@ -41,6 +41,7 @@ from .sd_p4_weak_shift.scaling_proposal import scaled_candidate
 
 SCHEMA = "p4-scalar-step-1"
 SPECIES = MappingProxyType(dict(d=(0., 2.), free_s=(1., 3.)))           # bare and pull
+WALLS = ("degree 4", "degree 5")                                        # the walls phi was tried on. Any other is refused, whatever the field-only step can do with it
 WIDE = 3                                                                # shells to a unit of `bump`, which is six units wide
 
 
@@ -63,6 +64,7 @@ class Settings:
         _need(type(self.field) is S.Settings and type(self.roster) is tuple and all(type(k) is Packet for k in self.roster), "field settings and a tuple of Packets")
         self.field.check()
         _need(self.field.scope.startswith(MADE_UP), "made-up scopes only: no receipt covers phi")
+        _need(self.field.wall in WALLS, f"phi was tried on these walls only: {', '.join(WALLS)}")
         for k in self.roster:
             _need(type(k.name) is str and k.name.strip() and all(type(x) is float and np.isfinite(x) for x in (k.count, k.bare, k.pull, k.L2)), "packet: a name and floats")
             _need(k.count >= 0 and k.bare >= 0 and k.pull >= 0 and k.bare + k.pull > 0 and k.L2 >= 0, "packet: count, bare, pull, L2")
@@ -291,6 +293,7 @@ class OnRows:
 
 def solve_stage(s, q, p, phi, pi, x_w, y, order, warm, tag):
     """T.solve_stage with phi in it. Same unknowns, same rows, same shift solve, same limits."""
+    s.check()                                               # callers may come here directly: its refusals hold here too
     f, (c, bare, pull, L2) = s.field, s.columns()
     m, n, unit, beta, a, pr = f.m, f.n, f.unit, f.beta, y[:, 0], y[:, 1]
     _need(np.isfinite(y).all() and np.isfinite([phi, pi]).all() and (not len(a) or a.min() >= INNER * R / m and a.max() <= R - OUTER * R / m), f"stage {tag}: a packet too near the centre or the wall")

@@ -1326,14 +1326,17 @@ def test_p4_constrained_step_authorizes_only_the_reviewed_blobs(tmp_path):
     _check_p4_exact_permits(tmp_path, expected, "authorized_p4_constrained_step_heads")
 
 
-def test_p4_packet_step_authorizes_only_the_reviewed_blob(tmp_path):
+def test_p4_packet_step_authorizes_only_the_reviewed_blobs(tmp_path):
     from tools.audit_tracefree_ricci_proper_radial import (
         AUTHORIZED_P4_PACKET_STEP_HEAD_BLOBS,
         AUTHORIZED_RUNTIME_PATHS,
         SOURCE_BLOBS,
     )
 
-    expected = {"engine/sd_p4_packet_step.py": "b7806f1bb74cc7a7b084e48d3b6a366abeb00f2f"}
+    expected = {
+        "engine/sd_p4_packet_step.py": "3999160192bf7972b9565e8adeef07dc9e684ae6",
+        "engine/sd_p4_scalar_step.py": "edf90549fcc35ba01779cdd665c329145246918c",
+    }
     assert AUTHORIZED_P4_PACKET_STEP_HEAD_BLOBS == expected
     for path in expected:
         assert path not in SOURCE_BLOBS and path not in AUTHORIZED_RUNTIME_PATHS

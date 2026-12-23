@@ -409,6 +409,21 @@ def test_refusals(met):
         step.trial(fast, begin(fast), enabled=True)
 
 
+def test_a_direct_stage_solve_refuses_another_wall_and_another_scope(met, monkeypatch):
+    """solve_stage can be called straight. A wall that phi wasn't tried on is refused there, whatever the field-only step has under that name, and so is a scope that isn't made up:
+    before anything is read or solved."""
+    s, x, _, _ = met
+    monkeypatch.setattr(field_only, "WALLS", MappingProxyType({**field_only.WALLS, "solved wall": None, "one more": None}))
+    monkeypatch.setattr(step, "packets_in", lambda *_: pytest.fail("it went on"))
+    for change, why in ((dict(wall="solved wall"), "tried on these walls only"), (dict(wall="one more"), "tried on these walls only"), (dict(scope="F20"), "made-up scopes only")):
+        for roster in (s.roster, ()):
+            bad = replace(s, field=replace(s.field, **change), roster=roster)
+            with pytest.raises(step.Refused, match=why):
+                step.solve_stage(bad, x.q, x.p, x.phi, x.pi, x.x_w, x.y[:len(roster)], x.order[:len(roster)], x.warm, "straight")
+            with pytest.raises(step.Refused, match=why):
+                step.initialize(bad, x.q, 0 * x.q, x.phi, x.phi, NEAR[:len(roster)], enabled=True)
+
+
 def test_the_stage_check_sees_every_stage_and_changes_nothing(met):
     s, x, _, out = met
     seen = []
