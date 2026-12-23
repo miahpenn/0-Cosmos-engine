@@ -84,7 +84,9 @@ One thing refined at a time, T = 0.5 (`refine.py`, `refine.txt`):
 
 So K's second order is the shells alone: the shell-wise constant metric, F23's declared limit.
 
-**Matter at the wall:** H′ there falls only by about 2 per doubling of the rows (2.7e-8 at 64, 1.4e-8 at 128). In a one-step probe its largest value sat in the last two rows. That is the open first-order wall remainder. It is not cured here.
+**Matter at the wall:** H′ there falls only by about 2 per doubling of the rows (2.7e-8 at 64, 1.4e-8 at 128). In a one-step probe its largest value sat in the last two rows.
+
+**Corrected Dec 23, 2026:** this section first called that slow fall "the open first-order wall remainder". It came from the made-up start, which breaks q''' = -(2/R) q'' at the wall. The slow part reproduces, and by T = 0.5 it sits at r = 11.16 and 11.39, so it has moved in from the wall. With a start of the same size that keeps the conditions, the three outer rows fall 6 to 8 times per doubling (`7_coupled.txt` in `F23-wall-rule-bigL-r3.zip`). So it's no evidence of a wall error in the step. The operator's own wall error (Neumann cubic) is separate and stays open.
 
 The wall balance is signed: m = r_a U^2/2 at the wall (X' = 0 there), dm/dt = -(1/2) r_a^2 p_r U, with r_a = 12/X_w and U = -r_a (K/3 - A_w/2). Pressures carry the coupling.
 
@@ -99,7 +101,7 @@ Order in time, alone: 3.94 (bump) and 3.96 (matter at the wall).
 * a judged boundary rule for later stages (section 2)
 * packets; the archived background or its evolution; a moving medium (held fixed here)
 * long times, and a wave arriving from outside and focusing at the centre: T was at most 1 in the prototype and 0.5 here, and the bump already sits at the centre at the start
-* the first-order wall remainder: seen, separate, not cured
+* the operator's own wall error (Neumann cubic): separate, open. This line first read "the first-order wall remainder: seen"; what was seen came from the start (section 5)
 
 ## 7. Before any N1 use (Finch, Dec 22)
 

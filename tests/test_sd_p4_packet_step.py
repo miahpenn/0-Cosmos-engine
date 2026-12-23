@@ -330,6 +330,32 @@ def test_the_constraints_and_their_rates_are_read_back():
     assert all(top[32][k] / top[64][k] > 4 for k in ("Hdot", "Mdot", "rows_Hdot", "rows_Mdot")), top
 
 
+def test_a_row_a_packet_goes_over_spoils_its_neighbours_rates():
+    """Found while sizing F16, Dec 23 2026. A packet 2^-12 from a row passes it within the probe. That row and every row whose stencil holds it are named, and the rates on the rest are the ones a
+    packet in the clear gives. Naming that row alone, as before, left rates ten thousand times too large among its neighbours."""
+    s, r = setting(m=64, n=384, dt=1 / 64), (np.arange(64) + .5) * 12 / 64
+    size = {}
+    for name, a in (("beside", r[16] + 2.**-12), ("clear", r[16] + 6 / 64)):
+        x, g = stage(s, pulse, ((a, .9), (6.3, -.6)))
+        b = step.readback(s, g, x.q, x.p, x.x_w, x.y)
+        size[name] = np.abs(b["rows_Hdot"][~b["passed"]]).max()
+        near = np.abs(r - a) <= 4 * 2.**-10
+        assert b["passed"].sum() == (5 if name == "beside" else 0) and (b["passed"] >= near).all()
+        if name == "beside":
+            assert np.abs(b["rows_Hdot"][b["passed"] & ~near]).max() > 1e4 * size[name]
+    assert size["beside"] < 10 * size["clear"], size
+
+
+def test_a_fast_packet_spoils_the_rows_it_is_moved_over():
+    """Finch, Dec 23 2026: the reader moves a packet by its own dr/dt, and nothing holds that below 2. The mask only: one solved stage, with other speeds written into it."""
+    s, r, probe = setting(m=64, n=384, dt=1 / 64), (np.arange(64) + .5) * 12 / 64, 2.**-10
+    x, g = stage(s, pulse, ((r[16] + 5 * probe, .9), (6.3, -.6)))
+    passed = lambda *speeds: np.flatnonzero(step.readback(s, replace(g, packets=MappingProxyType({**g.packets, "dr": np.array(speeds)})), x.q, x.p, x.x_w, x.y, probe=probe)["passed"])
+    assert not len(passed(.5, -.4)) and not len(passed(2.4, -.4))
+    for fast in (2.6, -2.6):
+        assert list(passed(fast, -.4)) == [14, 15, 16, 17, 18]
+
+
 def test_the_jumps_are_on_the_rows_and_a_planted_one_shows():
     """Six rows on each side of a packet and nothing from the packet. A momentum one part in a thousand off shows, with its sign and size."""
     s = setting(m=96)
