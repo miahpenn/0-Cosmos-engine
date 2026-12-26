@@ -12,6 +12,12 @@ from raw_start import verify
 from wall_runner import guard_packets,leg_eval
 from wall_scorer import score_flux,score_profile,score_characteristic
 from numpy.polynomial import Polynomial as Poly
+from functools import lru_cache
+@lru_cache(None)
+def flat_operator(n):
+    from wall_runner import ArmA
+    from mesh import Mesh
+    a=ArmA(n,Mesh);return a.A,a.K
 def near(a,b,tol=1e-11):
     require(np.shape(a)==np.shape(b) and np.all(np.isfinite(a)) and np.all(np.isfinite(b)) and mx(np.asarray(a)-b)<=tol,'operand discrepancy')
 def equal(a,b):require(np.array_equal(a,b),'exact operand discrepancy')
@@ -35,10 +41,15 @@ def inspect_row(d,row,arm,n,t):
     require(np.all(np.isfinite(z)) and np.all(np.isfinite(rhs)),'nonfinite row')
     ap=ap_reconstruct(d,arm,n)
     for k,v in ap.items():near(v,row['aperture'][k],1e-11)
-    if arm=='A':pan=flat_panels(z);args=(0.,0.,0.,0.);Aw=0.
+    if arm=='A':
+        equal(rhs[:n],z[n:]);M,Kflat=flat_operator(n)
+        near(M@rhs[n:]+Kflat@z[:n],np.zeros(n),1e-10)
+        pan=flat_panels(z);args=(0.,0.,0.,0.);Aw=0.
     else:
         require(float(d['state_sha256']==row['state_sha256'])==1.,'primitive state digest')
         guard_packets(z[-5:-3],-1,12/n,t,arm=arm)
+        equal(rhs[-5:-3],d['rt']);near(rhs[-1],z[-1]*(float(d['K'])/3-float(d['Aw'])/2),1e-15)
+        require(mx(d['res'])<=P.CAPS['solve_res'] and abs(mx(d['res'])-row['res'])<=1e-15,'stage solve residual binding')
         pan,err=compact_panels(d);args=[float(d[k]) for k in ('K','Kt','k','beta')];Aw=float(d['Aw'])
         if arm=='B':
             require(np.all(d['X']==1) and np.all(d['N']==1) and np.all(d['B']==0) and np.all(d['A']==0) and args[0]==args[1]==Aw==0,'nonflat B collar')
@@ -131,7 +142,7 @@ def score_arm(path,expected,arm,n,per):
                     trial=lastz if i==1 else lastz+dt*off*ks[-1];equal(s['trial'],trial)
                     if arm=='A':equal(s['z'],trial);equal(s['rhs'],s['chart'])
                     else:
-                        near(s['z'],project(trial,F,s['C'],n),1e-11)
+                        near(s['z'],project(trial,F,s['C'],n),1e-11);near(s['C']@s['z'][:n+2],np.zeros(s['C'].shape[0]),1e-10)
                         k=s['rhs'].copy();sl=slice(n+2,2*n+4);lam=np.linalg.solve((s['C']@F[1]).T,F[1].T@k[sl])
                         k[sl]-=s['C'].T@lam;k[-3:-1]-=s['Cr'].T@lam;k[:n+2]-=F[1]@(F[0]@k[:n+2]);near(k,s['chart'],1e-11)
                     ks.append(s['chart']);rows.append(a)

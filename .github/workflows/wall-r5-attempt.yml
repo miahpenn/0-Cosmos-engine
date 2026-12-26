@@ -27,7 +27,7 @@ jobs:
       EXPECTED_SOURCE: ${{ inputs.expected_source }}
       EVENT_BEFORE: ${{ github.event.before }}
       ATTEMPT: ${{ inputs.attempt }}
-      SOURCE_SHA: 1cfa184a28b9444a5672e984650699cd20b18e537ae07312d9251773414362db
+      SOURCE_SHA: 05b87f02bb6575c2b4dbc8f597c962abc6c890a0bd83230515cc6cf7b1efe0a7
       APPROVED_CARD_SHA: 15ad6e00bde18a322a666120671b651efe7bd72b48666953554fba0078ed485b
     steps:
       - name: Bind single-use research launch

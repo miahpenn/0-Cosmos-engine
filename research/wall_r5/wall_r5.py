@@ -32,7 +32,7 @@ def compact(raw):
     # Direct 1:1 chart; any unexpected dynamic cut in collar is refused.
     require(len(ids)>0 and np.array_equal(raw['act'][ids],np.arange(raw['act'][ids][0],n+1)),'collar raw parent topology')
     require(not np.any(raw['q_on'][:,raw['act'][ids]]),'collar has moving correction')
-    return {k:np.asarray(raw[k])[ids] for k in PANEL_KEYS}|dict(parent=raw['act'][ids],z=raw['z'],rhs=raw['rhs'],K=raw['K'],Kt=raw['Kt'],Aw=raw['Aw'],FAw=raw['FAw'],k=raw['k'],beta=raw['beta'],rt=raw['rt'],p=raw['p'],role=raw['role'],state_sha256=raw['state_sha256'])
+    return {k:np.asarray(raw[k])[ids] for k in PANEL_KEYS}|dict(parent=raw['act'][ids],z=raw['z'],rhs=raw['rhs'],K=raw['K'],Kt=raw['Kt'],Aw=raw['Aw'],FAw=raw['FAw'],k=raw['k'],beta=raw['beta'],rt=raw['rt'],p=raw['p'],res=raw['res'],role=raw['role'],state_sha256=raw['state_sha256'])
 def compact_panels(d):
     z=d['z'];n=(len(z)-9)//6;m=mesh(n);parents=d['parent']
     require(np.array_equal(parents,np.arange(np.searchsorted(m.edge,12-max(COLLARS),side='right')-1,n+1)),'missing or extra collar panel')
