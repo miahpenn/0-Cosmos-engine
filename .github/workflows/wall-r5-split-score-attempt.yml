@@ -50,9 +50,9 @@ jobs:
           printf '%s\n' "repo=$GITHUB_REPOSITORY" "ref=$GITHUB_REF" "head=$GITHUB_SHA" "before=$EVENT_BEFORE" "run=$GITHUB_RUN_ID" "run_attempt=$GITHUB_RUN_ATTEMPT" "pick=$ATTEMPT" "lane=$LANE" "original_run=51911023112" "artifact=17911306128" "original_head=944e9831701ba364ec386eca9f89cb6f2862cfc8" "source=$SOURCE_SHA" "card=$APPROVED_CARD_SHA" > "$O/identity.txt"
           test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
           test "$GITHUB_EVENT_NAME" = push
-          test "$GITHUB_REF" = refs/heads/research/wall-r5-split-score-20261226
+          test "$GITHUB_REF" = refs/heads/research/wall-r5-m16-score-retry-20261226
           test "$GITHUB_RUN_ATTEMPT" = 1
-          case "$LANE" in Curved_n256_m8|Curved_n256_m16) ;; *) exit 1 ;; esac
+          test "$LANE" = Curved_n256_m16
           [[ "$ATTEMPT" =~ ^([1-9]|10)$ ]]
           [[ "$EXPECTED_SOURCE" =~ ^[0-9a-f]{40}$ ]]
           test "$EVENT_BEFORE" = "$EXPECTED_SOURCE"
@@ -67,7 +67,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD^)" = "$EXPECTED_SOURCE"
-          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/wall-r5-split-score-host.yml
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/wall-r5-m16-retry-host.yml
           O="$RUNNER_TEMP/score-evidence"
           base64 -d research/wall_r5/source.zip.b64 > "$RUNNER_TEMP/source.zip"
           echo "$SOURCE_SHA  $RUNNER_TEMP/source.zip" | sha256sum -c
