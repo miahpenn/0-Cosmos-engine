@@ -1,0 +1,134 @@
+name: P4 detached r3 qualified attempt
+'on':
+  workflow_call:
+    inputs:
+      expected_source:
+        type: string
+        required: true
+      attempt:
+        type: number
+        required: true
+    outputs:
+      cpu_receipt:
+        value: ${{ jobs.candidate.outputs.cpu_receipt }}
+      run_receipt:
+        value: ${{ jobs.candidate.outputs.run_receipt }}
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      cpu_receipt: ${{ steps.cpu.outputs.receipt }}
+      run_receipt: ${{ steps.motion.outputs.receipt }}
+    env:
+      LC_ALL: C
+      EXPECTED_SOURCE: ${{ inputs.expected_source }}
+      EVENT_BEFORE: ${{ github.event.before }}
+      ATTEMPT: ${{ inputs.attempt }}
+      SOURCE_SHA: d74be3aa67c6dca320310ad35f82b68c5aaa27ff897470435fcf3cd1d8e4c1e2
+      APPROVED_CARD_SHA: 48be2dc4dbd395c9a370af69b5cef7d3d421a130c4317ea31745c564745d0a49
+    steps:
+      - name: Bind single-use research launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/crossing-evidence"
+          O="$RUNNER_TEMP/crossing-evidence"
+          printf '%s\n' "repo=$GITHUB_REPOSITORY" "ref=$GITHUB_REF" "head=$GITHUB_SHA" "before=$EVENT_BEFORE" "run=$GITHUB_RUN_ID" "run_attempt=$GITHUB_RUN_ATTEMPT" "pick=$ATTEMPT" "runner=$RUNNER_NAME" "source=$SOURCE_SHA" "card=$APPROVED_CARD_SHA" > "$O/identity.txt"
+          test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/research/crossing-r3-run-20261225
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$ATTEMPT" =~ ^([1-9]|10)$ ]]
+          [[ "$EXPECTED_SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          test "$EVENT_BEFORE" = "$EXPECTED_SOURCE"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify pinned branch and source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_SOURCE"
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/crossing-r3-host.yml
+          O="$RUNNER_TEMP/crossing-evidence"
+          base64 -d research/crossing_r3/source.zip.b64 > "$RUNNER_TEMP/source.zip"
+          echo "$SOURCE_SHA  $RUNNER_TEMP/source.zip" | sha256sum -c
+          mkdir "$RUNNER_TEMP/crossing-code"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/crossing-code"
+          cd "$RUNNER_TEMP/crossing-code/source"
+          sha256sum -c SOURCE.sha256 | tee "$O/source-verification.txt"
+          cp SOURCE.sha256 "$O/source.sha256"
+          cp INPUTS.sha256 "$O/input-pins.sha256"
+      - name: Classify complete online CPU set
+        id: cpu
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/crossing-evidence"
+          verdict=$(/usr/bin/python3 -I -S -B "$RUNNER_TEMP/crossing-code/source/qualify_cpu.py" "$O")
+          case "$verdict" in MATCH) code=2 ;; MISS) code=1 ;; *) exit 1 ;; esac
+          receipt="$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ATTEMPT:$code"
+          printf '%s\n' "$receipt" | tee "$O/cpu-receipt.txt"
+          printf 'code=%s\nreceipt=%s\n' "$code" "$receipt" >> "$GITHUB_OUTPUT"
+      - name: Set up exact numerical runtime
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b
+        with:
+          python-version: '3.12.16'
+      - name: Install and freeze version-pinned wheels
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/crossing-evidence"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          python -VV | tee "$O/python-setup.txt"
+          test "$(python -c 'import platform; print(platform.python_version())')" = 3.12.16
+          python -m venv "$RUNNER_TEMP/crossing-venv"
+          source "$RUNNER_TEMP/crossing-venv/bin/activate"
+          echo "$RUNNER_TEMP/crossing-venv/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP/crossing-code/source"
+          mkdir "$RUNNER_TEMP/wheels"
+          python -m pip download --only-binary=:all: --no-deps -r requirements-motion.txt -d "$RUNNER_TEMP/wheels" 2>&1 | tee "$O/download.log"
+          (cd "$RUNNER_TEMP/wheels"; sha256sum *.whl) | tee "$O/wheels.sha256"
+          python -m pip install --no-index --find-links="$RUNNER_TEMP/wheels" --no-deps -r requirements-motion.txt 2>&1 | tee "$O/install.log"
+          python -m pip check | tee "$O/pip-check.txt"
+          python -m pip freeze > "$O/pip-freeze.txt"
+      - name: Execute exactly the reviewed detached roster
+        id: motion
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        shell: bash
+        timeout-minutes: 95
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/crossing-evidence"
+          cd "$RUNNER_TEMP/crossing-code/source"
+          bash run-reviewed-r3.sh "$O"
+          receipt="$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ATTEMPT:PASS"
+          printf '%s\n' "$receipt" > "$O/run-receipt.txt"
+          printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
+      - name: Seal retained evidence on success or refusal
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/crossing-evidence"
+          test -s "$O/identity.txt"
+          cd "$O"
+          find . -type f ! -name evidence.sha256 -print0 | sort -z | xargs -0 sha256sum > evidence.sha256
+      - name: Retain the original independent stdout and all receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: crossing-r3-pick-${{ inputs.attempt }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/crossing-evidence
+          if-no-files-found: error
+          retention-days: 30
+
