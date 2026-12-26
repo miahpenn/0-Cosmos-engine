@@ -215,9 +215,9 @@ def main():
             for k,(x,y) in enumerate(zip(v[op],w[op])):
                 if arm=='A' and k:continue
                 judge(x,y,C.WEAK_FLOOR,f'{arm} {ni}->{nj} {key} {op} {k}')
+          for op in ('measure_rate','measure_prefix'):judge(v[op],w[op],C.VOLUME_FLOOR,f'{arm} {ni}->{nj} {key} {op}')
           if arm=='Curved':
             for k,(x,y) in enumerate(zip(v['hcm'],w['hcm'])):judge(x,y,C.HCM_FLOOR,f'{arm} {ni}->{nj} {key} HCM {k}')
-            for op in ('measure_rate','measure_prefix'):judge(v[op],w[op],C.VOLUME_FLOOR,f'{arm} {ni}->{nj} {key} {op}')
         if arm=='Curved':judge(a['wall_ledger'],b['wall_ledger'],P.CAPS['ledger_floor'],f'{arm} ledger {ni}->{nj}')
         if arm=='A':
             for k in ('rel_err_incident','rel_err_return','rel_err_ratio'):judge(a['flux'][k],b['flux'][k],P.FLUX_FLOOR,f'A flux {k} {ni}->{nj}')
