@@ -1,0 +1,135 @@
+name: P4 detached wall r5 qualified attempt
+'on':
+  workflow_call:
+    inputs:
+      expected_source:
+        type: string
+        required: true
+      attempt:
+        type: number
+        required: true
+    outputs:
+      cpu_receipt:
+        value: ${{ jobs.candidate.outputs.cpu_receipt }}
+      run_receipt:
+        value: ${{ jobs.candidate.outputs.run_receipt }}
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      cpu_receipt: ${{ steps.cpu.outputs.receipt }}
+      run_receipt: ${{ steps.motion.outputs.receipt }}
+    env:
+      LC_ALL: C
+      EXPECTED_SOURCE: ${{ inputs.expected_source }}
+      EVENT_BEFORE: ${{ github.event.before }}
+      ATTEMPT: ${{ inputs.attempt }}
+      SOURCE_SHA: 1cfa184a28b9444a5672e984650699cd20b18e537ae07312d9251773414362db
+      APPROVED_CARD_SHA: 15ad6e00bde18a322a666120671b651efe7bd72b48666953554fba0078ed485b
+    steps:
+      - name: Bind single-use research launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/wall-evidence"
+          O="$RUNNER_TEMP/wall-evidence"
+          printf '%s\n' "repo=$GITHUB_REPOSITORY" "ref=$GITHUB_REF" "head=$GITHUB_SHA" "before=$EVENT_BEFORE" "run=$GITHUB_RUN_ID" "run_attempt=$GITHUB_RUN_ATTEMPT" "pick=$ATTEMPT" "runner=$RUNNER_NAME" "source=$SOURCE_SHA" "card=$APPROVED_CARD_SHA" > "$O/identity.txt"
+          test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/research/wall-r5-run-20261225
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$ATTEMPT" =~ ^([1-9]|10)$ ]]
+          [[ "$EXPECTED_SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          test "$EVENT_BEFORE" = "$EXPECTED_SOURCE"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify pinned branch and source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_SOURCE"
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/wall-r5-host.yml
+          O="$RUNNER_TEMP/wall-evidence"
+          base64 -d research/wall_r5/source.zip.b64 > "$RUNNER_TEMP/source.zip"
+          echo "$SOURCE_SHA  $RUNNER_TEMP/source.zip" | sha256sum -c
+          mkdir "$RUNNER_TEMP/wall-code"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/wall-code"
+          cd "$RUNNER_TEMP/wall-code/source"
+          sha256sum -c SOURCE.sha256 | tee "$O/source-verification.txt"
+          cp SOURCE.sha256 "$O/source.sha256"
+          cp dependencies/card5-archive/pins6.sha256 "$O/input-pins.sha256"
+          echo "$APPROVED_CARD_SHA  CARD.md" | sha256sum -c
+      - name: Classify complete online CPU set
+        id: cpu
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          verdict=$(/usr/bin/python3 -I -S -B "$RUNNER_TEMP/wall-code/source/qualify_cpu.py" "$O")
+          case "$verdict" in MATCH) code=2 ;; MISS) code=1 ;; *) exit 1 ;; esac
+          receipt="$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ATTEMPT:$code"
+          printf '%s\n' "$receipt" | tee "$O/cpu-receipt.txt"
+          printf 'code=%s\nreceipt=%s\n' "$code" "$receipt" >> "$GITHUB_OUTPUT"
+      - name: Set up exact numerical runtime
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+      - name: Install and freeze version-pinned wheels
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          python -VV | tee "$O/python-setup.txt"
+          test "$(python -c 'import platform; print(platform.python_version())')" = 3.12.16
+          python -m venv "$RUNNER_TEMP/wall-venv"
+          source "$RUNNER_TEMP/wall-venv/bin/activate"
+          echo "$RUNNER_TEMP/wall-venv/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP/wall-code/source"
+          mkdir "$RUNNER_TEMP/wheels"
+          python -m pip download --only-binary=:all: --no-deps -r requirements-motion.txt -d "$RUNNER_TEMP/wheels" 2>&1 | tee "$O/download.log"
+          (cd "$RUNNER_TEMP/wheels"; sha256sum *.whl) | tee "$O/wheels.sha256"
+          python -m pip install --no-index --find-links="$RUNNER_TEMP/wheels" --no-deps -r requirements-motion.txt 2>&1 | tee "$O/install.log"
+          python -m pip check | tee "$O/pip-check.txt"
+          python -m pip freeze > "$O/pip-freeze.txt"
+      - name: Execute exactly the reviewed detached roster
+        id: motion
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        shell: bash
+        timeout-minutes: 320
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          cd "$RUNNER_TEMP/wall-code/source"
+          bash run-reviewed-r5.sh "$O"
+          receipt="$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ATTEMPT:PASS"
+          printf '%s\n' "$receipt" > "$O/run-receipt.txt"
+          printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
+      - name: Seal retained evidence on success or refusal
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          test -s "$O/identity.txt"
+          cd "$O"
+          find . -type f ! -name evidence.sha256 -print0 | sort -z | xargs -0 sha256sum > evidence.sha256
+      - name: Retain the original independent stdout and all receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wall-r5-pick-${{ inputs.attempt }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/wall-evidence
+          if-no-files-found: error
+          retention-days: 30
+
