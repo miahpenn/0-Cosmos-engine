@@ -1,0 +1,195 @@
+name: P4 detached wall r5 Curved256 m16 qualified attempt
+'on':
+  workflow_call:
+    inputs:
+      expected_source:
+        type: string
+        required: true
+      attempt:
+        type: number
+        required: true
+    outputs:
+      cpu_receipt:
+        value: ${{ jobs.candidate.outputs.cpu_receipt }}
+      run_receipt:
+        value: ${{ jobs.candidate.outputs.run_receipt }}
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    outputs:
+      cpu_receipt: ${{ steps.cpu.outputs.receipt }}
+      run_receipt: ${{ steps.motion.outputs.receipt }}
+    env:
+      LC_ALL: C
+      EXPECTED_SOURCE: ${{ inputs.expected_source }}
+      EVENT_BEFORE: ${{ github.event.before }}
+      ATTEMPT: ${{ inputs.attempt }}
+      SOURCE_SHA: e242659f49fad016e945fa879dcfcaf2c469b5c7eae991a6d9a25b292a784e78
+      APPROVED_CARD_SHA: 15ad6e00bde18a322a666120671b651efe7bd72b48666953554fba0078ed485b
+    steps:
+      - name: Bind single-use research launch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/wall-evidence"
+          O="$RUNNER_TEMP/wall-evidence"
+          printf '%s\n' "repo=$GITHUB_REPOSITORY" "ref=$GITHUB_REF" "head=$GITHUB_SHA" "before=$EVENT_BEFORE" "run=$GITHUB_RUN_ID" "run_attempt=$GITHUB_RUN_ATTEMPT" "pick=$ATTEMPT" "runner=$RUNNER_NAME" "source=$SOURCE_SHA" "card=$APPROVED_CARD_SHA" > "$O/identity.txt"
+          test "$GITHUB_REPOSITORY" = miahpenn/0-Cosmos-engine
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/research/wall-r5-curved256-m16-20261227
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$ATTEMPT" =~ ^([1-9]|10)$ ]]
+          [[ "$EXPECTED_SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          test "$EVENT_BEFORE" = "$EXPECTED_SOURCE"
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify pinned branch and source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$EXPECTED_SOURCE"
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/wall-r5-m16-host.yml
+          O="$RUNNER_TEMP/wall-evidence"
+          base64 -d research/wall_r5/source.zip.b64 > "$RUNNER_TEMP/source.zip"
+          echo "$SOURCE_SHA  $RUNNER_TEMP/source.zip" | sha256sum -c
+          mkdir "$RUNNER_TEMP/wall-code"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/wall-code"
+          cd "$RUNNER_TEMP/wall-code/source"
+          sha256sum -c SOURCE.sha256 | tee "$O/source-verification.txt"
+          cp SOURCE.sha256 "$O/source.sha256"
+          cp dependencies/card5-archive/pins6.sha256 "$O/input-pins.sha256"
+          echo "$APPROVED_CARD_SHA  CARD.md" | sha256sum -c
+      - name: Classify complete online CPU set
+        id: cpu
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          verdict=$(/usr/bin/python3 -I -S -B "$RUNNER_TEMP/wall-code/source/qualify_cpu.py" "$O")
+          case "$verdict" in MATCH) code=2 ;; MISS) code=1 ;; *) exit 1 ;; esac
+          receipt="$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ATTEMPT:$code"
+          printf '%s\n' "$receipt" | tee "$O/cpu-receipt.txt"
+          printf 'code=%s\nreceipt=%s\n' "$code" "$receipt" >> "$GITHUB_OUTPUT"
+      - name: Set up exact numerical runtime
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+      - name: Install and freeze version-pinned wheels
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          python -VV | tee "$O/python-setup.txt"
+          test "$(python -c 'import platform; print(platform.python_version())')" = 3.12.16
+          python -m venv "$RUNNER_TEMP/wall-venv"
+          source "$RUNNER_TEMP/wall-venv/bin/activate"
+          echo "$RUNNER_TEMP/wall-venv/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP/wall-code/source"
+          mkdir "$RUNNER_TEMP/wheels"
+          python -m pip download --only-binary=:all: --no-deps -r requirements-motion.txt -d "$RUNNER_TEMP/wheels" 2>&1 | tee "$O/download.log"
+          (cd "$RUNNER_TEMP/wheels"; sha256sum *.whl) | tee "$O/wheels.sha256"
+          cat > "$O/original-wheels.sha256" <<'EOF'
+          5c9eb73a69fc0a5df30f81fa9f1b53e8299148a2fb47ccb22447554097951d1f  jax-0.12.2-py3-none-any.whl
+          02954632e47ea21f273ce14dede115f6fdf98917612369aaa0c029c23c601468  jaxlib-0.12.2-cp312-cp312-manylinux_2_27_x86_64.whl
+          3c4e47f553a04d33886160a9600e2313e5bee8c1c3da997baa23c8fecbfab189  ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c  mpmath-1.3.0-py3-none-any.whl
+          0d8163f43acde9a73c2a33605353a4f1bc4798745a8b1d73183b28e5b435ae28  numpy-2.3.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          69bb92469f86a1565195ece4ac0323943e83477171b91d24c35afe028a90d7cd  opt_einsum-3.4.0-py3-none-any.whl
+          9eeb9b5f5997f75507814ed9d298ab23f62cf79f5a3ef90031b1ee2506abdb5b  scipy-1.17.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+          43a0b8fd5a2928500110039e43a5eed8480b918967083ea48dc3ab9f13c4a7fb  threadpoolctl-3.6.0-py3-none-any.whl
+          EOF
+          diff -u "$O/original-wheels.sha256" "$O/wheels.sha256"
+          python -m pip install --no-index --find-links="$RUNNER_TEMP/wheels" --no-deps -r requirements-motion.txt 2>&1 | tee "$O/install.log"
+          python -m pip check | tee "$O/pip-check.txt"
+          python -m pip freeze > "$O/pip-freeze.txt"
+      - name: Execute the one reviewed Curved256 m16 arm
+        id: motion
+        if: ${{ steps.cpu.outputs.code == '2' }}
+        shell: bash
+        timeout-minutes: 320
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          cd "$RUNNER_TEMP/wall-code/source"
+          test -d "$O"
+          test "$(cat "$O/cpu-verdict.txt")" = MATCH
+          out="$O"
+          export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 JAX_ENABLE_X64=True JAX_PLATFORMS=cpu PYTHONDONTWRITEBYTECODE=1
+          export WALL_R5_QUALIFIED=yes
+          python -VV > "$out/python-version.txt"
+          python - <<'PY' > "$out/runtime.txt"
+          import sys,importlib.metadata as M
+          import numpy as np,jax
+          assert sys.version_info[:3]==(3,12,16)
+          for line in open('requirements-motion.txt'):
+              name,v=line.strip().split('==');got=M.version(name);print(name,got);assert got==v
+          assert jax.config.read('jax_enable_x64') and jax.default_backend()=='cpu'
+          np.show_runtime();np.show_config()
+          PY
+          sha256sum -c SOURCE.sha256 > "$out/source-recheck.txt"
+          (cd dependencies/card5-archive; sha256sum -c pins6.sha256) > "$out/card5-input-pins.txt"
+          python -B controls_r5.py | tee "$out/inert-controls.stdout"
+          mkdir "$out/results"
+          name=Curved_n256_m16
+          printf 'NUMERICAL_BEGIN %s\n' "$name" | tee "$out/numerical-starts.txt"
+          set +e
+          python -Bu wall_r5.py --arm Curved --n 256 --per 16 --out "$out/results/$name" --enable-reviewed-motion 2> >(tee "$out/$name.stderr" >&2) | tee "$out/$name.stdout"
+          rc=${PIPESTATUS[0]}
+          set -e
+          printf '%s %s\n' "$name" "$rc" | tee "$out/numerical-exits.txt"
+          test "$rc" = 0
+          cp "$out/$name.stdout" "$out/expected-frontiers.log"
+          python -B - "$out" <<'PY'
+          import sys,hashlib,json
+          from pathlib import Path
+          import numpy as np
+          o=Path(sys.argv[1]);name="Curved_n256_m16";folder=o/"results"/name
+          lines=(o/"expected-frontiers.log").read_text().splitlines()
+          front=[l.split() for l in lines if l.startswith("FRONTIER ")]
+          assert len(front)==3073 and [int(a[2]) for a in front]==list(range(3073))
+          assert all(len(a)==4 and a[1]==name for a in front)
+          files=sorted(folder.glob("*.npz"));assert len(files)==3073
+          prev="GENESIS"
+          for j,(f,a) in enumerate(zip(files,front)):
+              assert f.name==f"{j:06d}.npz"
+              with f.open("rb") as fp: digest=hashlib.file_digest(fp,"sha256").hexdigest()
+              assert digest==a[3]
+              with np.load(f,allow_pickle=False) as arch: meta=json.loads(str(arch["meta"].item()))
+              assert meta["run"]==name and meta["arm"]=="Curved" and meta["n"]==256 and meta["per"]==16 and meta["steps"]==3072 and meta["step"]==j and meta["previous"]==prev
+              prev=digest
+          assert meta["endpoint"]["t"]==9.0
+          assert [l for l in lines if l.startswith("NUMERICAL_END ")]==[f"NUMERICAL_END {name} {prev}"]
+          print("COMPLETE DETACHED ARM",name,3072,meta["endpoint"]["t"],prev)
+          PY
+          receipt="$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT:$ATTEMPT:COMPLETE"
+          printf '%s\n' "$receipt" > "$O/run-receipt.txt"
+          printf 'receipt=%s\n' "$receipt" >> "$GITHUB_OUTPUT"
+      - name: Seal retained evidence on success or refusal
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          O="$RUNNER_TEMP/wall-evidence"
+          test -s "$O/identity.txt"
+          cd "$O"
+          find . -type f ! -name evidence.sha256 -print0 | sort -z | xargs -0 sha256sum > evidence.sha256
+      - name: Retain the original independent stdout and all receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: wall-r5-m16-pick-${{ inputs.attempt }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/wall-evidence
+          if-no-files-found: error
+          retention-days: 30
+
